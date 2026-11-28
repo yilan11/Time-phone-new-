@@ -19,13 +19,27 @@ const PROVIDERS={
  image:[['OpenAI','https://api.openai.com/v1'],['硅基流动','https://api.siliconflow.cn/v1'],['智谱 GLM','https://open.bigmodel.cn/api/paas/v4'],['自定义','']],
  voice:[['OpenAI','https://api.openai.com/v1'],['硅基流动','https://api.siliconflow.cn/v1'],['自定义','']]
 };
-const KIND_NAME={text:'文字 API',image:'图像 API',voice:'语音 API'};
-const CFG_KEY={image:'snowfall-image-api-v1',voice:'snowfall-voice-api-v1'};
+PROVIDERS.sub=PROVIDERS.text;
+const KIND_NAME={text:'文字 API',sub:'副文字 API',image:'图像 API',voice:'语音 API'};
+const CFG_KEY={sub:'snowfall-sub-api-v1',image:'snowfall-image-api-v1',voice:'snowfall-voice-api-v1'};
 const PRESET_KEY='snowfall-api-presets-v1',PROVIDER_KEY='snowfall-text-provider-v1';
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch{return d}};
 const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('保存失败：浏览器存储空间不足。');return false}};
+
+/* ---------- 时间敏感 / 状态栏 / 副文字 API（全局可用） ---------- */
+const TIME_KEY='snowfall-time-v1',STATUS_KEY='snowfall-statusbar-v1';
+function timeCfg(){const t=jget(TIME_KEY,{});return {aware:t.aware!==false,custom:typeof t.custom==='string'?t.custom:'',flow:t.flow!==false,setAt:+t.setAt||Date.now()}}
+window.snowTime={
+ aware:()=>timeCfg().aware,
+ now(){const t=timeCfg();if(t.aware||!t.custom)return new Date();const base=new Date(t.custom).getTime();if(isNaN(base))return new Date();return new Date(base+(t.flow?Date.now()-t.setAt:0))}
+};
+function statusShown(){return jget(STATUS_KEY,{show:true}).show!==false}
+function applyStatus(){document.documentElement.classList.toggle('no-statusbar',!statusShown())}
+applyStatus();
+// 副文字 API：填了就用它，没填就用主文字 API
+window.snowSubApi=()=>{const c=jget(CFG_KEY.sub,null);if(c&&c.base&&c.key&&c.model)return {enabled:true,base:c.base,key:c.key,model:c.model,sub:true};return window.snowApi?window.snowApi():jget('little-phone-api-v1',{})};
 const clean=u=>u.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');
 function checkUrl(u){const url=new URL(u);if(url.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(url.hostname))throw new Error('请用 https:// 开头的地址。');return u}
 async function req(base,key,path,opt={},ms=30000){
@@ -52,7 +66,7 @@ ${kind==='voice'?'<label>音色（可选）<input name="voice" autocomplete="off
 <div class="set-two"><button type="button" class="secondary set-preset">设为预设</button><button type="button" class="secondary set-test">测试连接</button></div>
 <div class="set-presets"></div>
 <p class="hint set-status" role="status" aria-live="polite"></p>
-${kind!=='text'?'<button type="button" class="secondary set-off">清除这个接口</button><p class="hint">'+(kind==='image'?'图像 API 用于以后的生图功能，目前先保存配置。':'语音 API 用于以后的朗读功能，目前先保存配置。')+'</p>':''}
+${kind==='sub'?'<button type="button" class="secondary set-off">清除这个接口</button><p class="hint">副文字 API 默认用来整理记忆、把桌面总 CSS 分类。不填就用主文字 API。可以填一个便宜的小模型省钱。</p>':''}${kind!=='text'&&kind!=='sub'?'<button type="button" class="secondary set-off">清除这个接口</button><p class="hint">'+(kind==='image'?'图像 API 用于以后的生图功能，目前先保存配置。':'语音 API 用于以后的朗读功能，目前先保存配置。')+'</p>':''}
 </form>`}
 
 function build(){
@@ -64,7 +78,8 @@ function build(){
 <section class="set-view scroll" data-v="main">
  <h3>设备</h3>
  <button type="button" class="set-card" data-view="profile"><span class="set-avatar" id="setAvatar"></span><span class="set-txt"><b id="setName"></b><small id="setQQ"></small></span><i>›</i></button>
- <h3>API</h3><div class="set-group">${row('text','文字 API','',`<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>`)}${row('image','图像 API','',`<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.5-4 3 2.5L16 12l3.5 3.5"/></svg>`)}${row('voice','语音 API','',`<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>`)}</div>
+ <h3>API</h3><div class="set-group">${row('text','文字 API','',`<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>`)}${row('sub','副文字 API','',`<svg viewBox="0 0 24 24"><path d="M5 7h10M5 12h14M5 17h8"/><path d="M17 15.5l2 2 3.5-4"/></svg>`)}${row('image','图像 API','',`<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.5-4 3 2.5L16 12l3.5 3.5"/></svg>`)}${row('voice','语音 API','',`<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>`)}</div>
+ <h3>显示</h3><div class="set-group">${row('time','时间','',`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`)}${row('statusbar','顶部状态栏','',`<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M9 6h6"/></svg>`)}</div>
  <h3>数据</h3><div class="set-group">${row('data','备份导入与导出','',`<svg viewBox="0 0 24 24"><path d="M8 4v14M4.5 14.5L8 18l3.5-3.5M16 20V6M12.5 9.5L16 6l3.5 3.5"/></svg>`)}</div>
  <h3>其他</h3><div class="set-group">${row('log','报错日志','',`<svg viewBox="0 0 24 24"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 16.8v.2"/></svg>`)}${row('mcp','MCP 工具','让角色查天气、点瑞幸',`<svg viewBox="0 0 24 24"><path d="M9 4v4M15 4v4M7 8h10v3a5 5 0 01-10 0zM12 16v4"/></svg>`)}</div>
  <p class="hint set-ver">雪落机 1.0</p>
@@ -81,6 +96,25 @@ function build(){
  </form>
 </section>
 <section class="set-view scroll" data-v="text" hidden><div id="setTextHost"></div></section>
+<section class="set-view scroll" data-v="sub" hidden>${apiForm('sub')}</section>
+<section class="set-view scroll" data-v="time" hidden>
+ <div class="api-form">
+  <label class="set-switch-row"><span><b>时间敏感</b><small>打开：角色知道现在真实的几点、隔了多久没聊。关闭：用你自定义的时间。</small></span><input type="checkbox" id="setTimeAware"></label>
+  <div id="setTimeCustom">
+   <label>自定义时间<input type="datetime-local" id="setTimeValue"></label>
+   <label class="remember"><input type="checkbox" id="setTimeFlow">从设定那一刻起让时间继续走</label>
+  </div>
+  <button type="button" class="set-save" id="setTimeSave">保存</button>
+  <p class="hint" id="setTimeStatus" role="status"></p>
+  <p class="hint">状态栏、桌面时钟和聊天里角色知道的时间都会跟着这里。</p>
+ </div>
+</section>
+<section class="set-view scroll" data-v="statusbar" hidden>
+ <div class="api-form">
+  <label class="set-switch-row"><span><b>显示顶部状态栏</b><small>关闭后，屏幕最上面那一行时间和信号就会消失。</small></span><input type="checkbox" id="setStatusShow"></label>
+  <p class="hint">状态栏的样子可以在「主题 → 桌面美化 → 分区 CSS → 状态栏」里改。</p>
+ </div>
+</section>
 <section class="set-view scroll" data-v="image" hidden>${apiForm('image')}</section>
 <section class="set-view scroll" data-v="voice" hidden>${apiForm('voice')}</section>
 <section class="set-view scroll" data-v="data" hidden>
@@ -122,16 +156,17 @@ function build(){
  /* 导航 */
  let view='main';
  const backBtn=header.querySelector('.back');
- function show(v){view=v;wrap.querySelectorAll('.set-view').forEach(s=>s.hidden=s.dataset.v!==v);title.textContent=v==='main'?'设置':v==='profile'?'个人资料':v==='data'?'备份导入与导出':v==='log'?'报错日志':v==='mcp'?'MCP 工具':KIND_NAME[v];
-  if(v==='main')renderMain();if(v==='log')renderLog();if(v==='profile')fillProfile();if(v==='text')renderPresets('text');
+ function show(v){view=v;wrap.querySelectorAll('.set-view').forEach(s=>s.hidden=s.dataset.v!==v);title.textContent=v==='main'?'设置':v==='profile'?'个人资料':v==='data'?'备份导入与导出':v==='log'?'报错日志':v==='mcp'?'MCP 工具':v==='time'?'时间':v==='statusbar'?'顶部状态栏':KIND_NAME[v];
+  if(v==='main')renderMain();if(v==='log')renderLog();if(v==='profile')fillProfile();if(v==='text')renderPresets('text');if(v==='time')fillTime();if(v==='statusbar')$('setStatusShow').checked=statusShown();
   const sec=wrap.querySelector(`[data-v="${v}"]`);if(sec)sec.scrollTop=0}
  wrap.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)show(b.dataset.view)});
  backBtn.addEventListener('click',e=>{if(view!=='main'){e.preventDefault();e.stopImmediatePropagation();show('main')}},true);
  document.querySelectorAll('[data-go="settings"]').forEach(b=>b.addEventListener('click',()=>show('main')));
 
  /* 主页摘要 */
- function apiSummary(kind){if(kind==='text'){const c=jget('little-phone-api-v1',null);return c&&c.enabled?((jget(PROVIDER_KEY,'')||'已启用')+' · '+(c.model||'')):'未连接'}const c=jget(CFG_KEY[kind],null);return c&&c.base?((c.provider||'已保存')+(c.model?' · '+c.model:'')):'未设置'}
- function renderMain(){['text','image','voice'].forEach(k=>{const b=wrap.querySelector(`[data-view="${k}"] .set-txt`);let s=b.querySelector('small');if(!s){s=el('small');b.append(s)}s.textContent=apiSummary(k)});
+ function apiSummary(kind){if(kind==='sub'){const c=jget(CFG_KEY.sub,null);return c&&c.base&&c.key?((c.provider||'已保存')+' · '+(c.model||'')):'未填 · 用主文字 API'}if(kind==='text'){const c=jget('little-phone-api-v1',null);return c&&c.enabled?((jget(PROVIDER_KEY,'')||'已启用')+' · '+(c.model||'')):'未连接'}const c=jget(CFG_KEY[kind],null);return c&&c.base?((c.provider||'已保存')+(c.model?' · '+c.model:'')):'未设置'}
+ function renderMain(){{const tb=wrap.querySelector('[data-view="time"] .set-txt');let s=tb.querySelector('small');if(!s){s=el('small');tb.append(s)}const t=timeCfg();s.textContent=t.aware?'时间敏感 · 真实时间':'自定义时间';const sb=wrap.querySelector('[data-view="statusbar"] .set-txt');let s2=sb.querySelector('small');if(!s2){s2=el('small');sb.append(s2)}s2.textContent=statusShown()?'显示':'已隐藏'}
+ ['text','sub','image','voice'].forEach(k=>{const b=wrap.querySelector(`[data-view="${k}"] .set-txt`);let s=b.querySelector('small');if(!s){s=el('small');b.append(s)}s.textContent=apiSummary(k)});
   const n=readLog().length;const lb=wrap.querySelector('[data-view="log"] .set-txt');let s=lb.querySelector('small');if(!s){s=el('small');lb.append(s)}s.textContent=n?n+' 条记录':'没有记录';
   const p=profile();$('setName').textContent=p.name||'我';$('setQQ').textContent='QQ号：'+(p.account&&p.account!=='local-user'?p.account:'未填写');paintAvatar($('setAvatar'),p)}
 
@@ -162,7 +197,7 @@ function build(){
   catch(e){st.textContent='测试失败：'+e.message;addLog('文字 API',e.message)}finally{bt.disabled=false}});
  bp.addEventListener('click',()=>savePreset('text',{provider:sel.value,base:clean(tBase.value),key:tKey.value.trim(),model:tModel.value.trim()},st));
  // 图像、语音
- ['image','voice'].forEach(kind=>{
+ ['sub','image','voice'].forEach(kind=>{
   const f=$('f-'+kind),s=f.querySelector('.set-status'),c=jget(CFG_KEY[kind],{});
   f.base.value=c.base||'';f.key.value=c.key||'';f.model.value=c.model||'';if(f.voice)f.voice.value=c.voice||'';
   fillProviders(f.provider,kind,c.provider||guess(kind,c.base));hookProvider(f.provider,f.base,kind);
@@ -171,12 +206,22 @@ function build(){
   f.addEventListener('submit',e=>{e.preventDefault();try{const base=clean(f.base.value);if(!base)throw new Error('请填写 URL。');checkUrl(base);if(!f.key.value.trim())throw new Error('请填写 key。');
    if(jset(CFG_KEY[kind],{provider:f.provider.value,base,key:f.key.value.trim(),model:f.model.value.trim(),voice:f.voice?f.voice.value.trim():undefined}))s.textContent='已保存在本机。'}catch(err){s.textContent='没保存：'+err.message}});
   f.querySelector('.set-test').addEventListener('click',async e=>{if(!f.base.value||!f.key.value){s.textContent='先填 URL 和 key。';return}s.textContent='正在测试…';e.target.disabled=true;
-   try{checkUrl(clean(f.base.value));const ids=await listModels(f.base.value,f.key.value.trim());const m=f.model.value.trim();s.textContent='连接成功，密钥可用'+(m?(ids.includes(m)?'，模型「'+m+'」存在。':'，但列表里没找到模型「'+m+'」，请检查。'):'。')+'（没有真的生成'+(kind==='image'?'图片':'语音')+'，不扣费）'}
+   try{checkUrl(clean(f.base.value));const ids=await listModels(f.base.value,f.key.value.trim());const m=f.model.value.trim();s.textContent='连接成功，密钥可用'+(m?(ids.includes(m)?'，模型「'+m+'」存在。':'，但列表里没找到模型「'+m+'」，请检查。'):'。')+'（没有真的生成'+(kind==='image'?'图片':kind==='sub'?'文字':'语音')+'，不扣费）'}
    catch(err){s.textContent='测试失败：'+err.message;addLog(KIND_NAME[kind],err.message)}finally{e.target.disabled=false}});
   f.querySelector('.set-preset').addEventListener('click',()=>savePreset(kind,{provider:f.provider.value,base:clean(f.base.value),key:f.key.value.trim(),model:f.model.value.trim(),voice:f.voice?f.voice.value.trim():undefined},s));
   f.querySelector('.set-off').addEventListener('click',()=>{if(!confirm('清除'+KIND_NAME[kind]+'的设置？'))return;localStorage.removeItem(CFG_KEY[kind]);f.reset();fillProviders(f.provider,kind,'');s.textContent='已清除。'});
   renderPresets(kind);
  });
+
+ /* 时间 */
+ function fillTime(){const t=timeCfg();$('setTimeAware').checked=t.aware;$('setTimeCustom').hidden=t.aware;$('setTimeFlow').checked=t.flow;
+  const d=window.snowTime.now();const pad=n=>String(n).padStart(2,'0');$('setTimeValue').value=t.custom&&!t.aware?`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`:(t.custom||`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);$('setTimeStatus').textContent=''}
+ $('setTimeAware').addEventListener('change',e=>{$('setTimeCustom').hidden=e.target.checked});
+ $('setTimeSave').addEventListener('click',()=>{const aware=$('setTimeAware').checked,custom=$('setTimeValue').value;
+  if(!aware&&(!custom||isNaN(new Date(custom).getTime()))){$('setTimeStatus').textContent='请选一个自定义时间。';return}
+  if(jset(TIME_KEY,{aware,custom,flow:$('setTimeFlow').checked,setAt:Date.now()})){$('setTimeStatus').textContent=aware?'已保存：使用真实时间。':'已保存：现在是 '+window.snowTime.now().toLocaleString('zh-CN',{hour12:false})+'。';if(window.snowClock)window.snowClock()}});
+ /* 状态栏 */
+ $('setStatusShow').addEventListener('change',e=>{jset(STATUS_KEY,{show:e.target.checked});applyStatus()});
  /* 预设 */
  function savePreset(kind,p,s){if(!p.base||!p.model){s.textContent='URL 和模型填好后才能设为预设。';return}const name=prompt('给这个预设起个名字',(p.provider||'')+' '+p.model);if(!name||!name.trim())return;const all=jget(PRESET_KEY,{});const list=(all[kind]||[]).filter(x=>x.name!==name.trim());list.push({...p,name:name.trim().slice(0,30)});all[kind]=list.slice(-20);if(jset(PRESET_KEY,all)){s.textContent='已存为预设「'+name.trim()+'」。';renderPresets(kind)}}
  function renderPresets(kind){const f=kind==='text'?form:$('f-'+kind);const box=f.querySelector('.set-presets');box.replaceChildren();const list=(jget(PRESET_KEY,{})[kind])||[];if(!list.length)return;box.append(el('small','','我的预设（点名字套用，再点「保存」）'));
