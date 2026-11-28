@@ -43,7 +43,7 @@ function build(){
   render();
 }
 function toggleMenu(){const m=$('wbMenu');m.hidden=!m.hidden;if(m.hidden)return;m.replaceChildren();
-  [['📖　新建世界书',()=>newBook()],['📄　导入 docx / txt',()=>pick('.docx,.txt,.md')],['🍺　导入酒馆 JSON',()=>pick('.json')]].forEach(([t,f])=>{const b=el('button','',t);b.onclick=()=>{m.hidden=true;f()};m.append(b)})}
+  [['新建世界书',()=>newBook()],['导入 docx / txt',()=>pick('.docx,.txt,.md')],['导入酒馆 JSON',()=>pick('.json')]].forEach(([t,f])=>{const b=el('button','',t);b.onclick=()=>{m.hidden=true;f()};m.append(b)})}
 function pick(acc){const f=$('wbFile');f.accept=acc;f.value='';f.click()}
 function back(){if(view==='entry'){view='book';render()}else if(view==='book'||view==='import'){view='list';curBook=null;draft=null;render()}else if(typeof go==='function')go('home')}
 function title(t){$('wbTitle').textContent=t;$('wbPlus').hidden=!(view==='list'||view==='book')}
@@ -71,23 +71,23 @@ function renderBook(body){const b=curBook;if(!b){view='list';return render()}tit
   const scopeBtn=el('button','wb-pill',b.scope==='global'?'全局':'局部');scopeBtn.onclick=()=>{b.scope=b.scope==='global'?'local':'global';tab=b.scope;save();render();if(b.scope==='local'&&!(b.roles||[]).length)bindRoles()};
   bar.append(scopeBtn);
   if(b.scope==='local'){const r=el('button','wb-pill',(b.roles||[]).length?'绑定：'+b.roles.map(roleName).join('、'):'＋ 绑定角色');r.onclick=bindRoles;bar.append(r)}
-  const more=el('button','wb-pill','⋯ 更多');more.onclick=()=>bookMenu(b);bar.append(more);body.append(bar);
+  const more=el('button','wb-pill','更多');more.onclick=()=>bookMenu(b);bar.append(more);body.append(bar);
   const q=el('input','wb-search');q.placeholder='⌕ 搜索条目标题、关键词、内容';body.append(q);
   const list=el('div','wb-list');body.append(list);
   const draw=()=>{list.replaceChildren();const k=q.value.trim().toLowerCase();const es=(b.entries||[]).slice().sort((x,y)=>(x.order||0)-(y.order||0)).filter(e=>!k||(e.title+' '+(e.keys||[]).join(' ')+' '+e.content).toLowerCase().includes(k));
     if(!es.length){list.append(el('p','wb-tip',(b.entries||[]).length?'没有匹配的条目。':'还没有条目，点右上角 ＋ 添加，或从 docx 导入。'))}
     es.forEach(e=>{const row=el('div','wb-entry');row.onclick=()=>editEntry(e);
       const t=el('div','wb-entry-top');t.append(el('span','wb-badge '+(e.mode==='always'?'always':'key'),e.mode==='always'?'常驻':'关键词'),el('b','',e.title||'（无标题）'),switchRow(e.enabled!==false,v=>{e.enabled=v;save()},'启用条目'));row.append(t);
-      if(e.mode!=='always')row.append(el('small','wb-keys',(e.keys||[]).length?'🔑 '+e.keys.join('、'):'⚠ 没有关键词，不会被触发'));
+      if(e.mode!=='always')row.append(el('small','wb-keys',(e.keys||[]).length?'关键词：'+e.keys.join('、'):'没有关键词，不会被触发'));
       row.append(el('p','',String(e.content||'').slice(0,80)));list.append(row)})};
   q.oninput=draw;draw();
 }
 function bookMenu(b){const m=$('wbMenu');m.replaceChildren();m.hidden=false;
-  [['✎　重命名',()=>{const n=prompt('新名字',b.name);if(n&&n.trim()){b.name=n.trim().slice(0,40);save();render()}}],
-   ['📄　往这本里导入 docx',()=>{draft={target:b.id};pick('.docx,.txt,.md')}],
-   ['⇩　导出 JSON',()=>exportBook(b)],
-   ['⧉　复制一本',()=>{const c=JSON.parse(JSON.stringify(b));c.id=uid();c.name=b.name+' 副本';c.entries.forEach(e=>e.id=uid());db.books.push(c);save();curBook=c;render()}],
-   ['🗑　删除这本世界书',()=>{if(!confirm('删除「'+b.name+'」和它的 '+(b.entries||[]).length+' 个条目？'))return;db.books=db.books.filter(x=>x!==b);save();curBook=null;view='list';render()}]
+  [['重命名',()=>{const n=prompt('新名字',b.name);if(n&&n.trim()){b.name=n.trim().slice(0,40);save();render()}}],
+   ['往这本里导入 docx',()=>{draft={target:b.id};pick('.docx,.txt,.md')}],
+   ['导出 JSON',()=>exportBook(b)],
+   ['复制一本',()=>{const c=JSON.parse(JSON.stringify(b));c.id=uid();c.name=b.name+' 副本';c.entries.forEach(e=>e.id=uid());db.books.push(c);save();curBook=c;render()}],
+   ['删除这本世界书',()=>{if(!confirm('删除「'+b.name+'」和它的 '+(b.entries||[]).length+' 个条目？'))return;db.books=db.books.filter(x=>x!==b);save();curBook=null;view='list';render()}]
   ].forEach(([t,f])=>{const x=el('button','',t);x.onclick=e=>{e.stopPropagation();m.hidden=true;f()};m.append(x)})}
 function bindRoles(){const b=curBook;const rs=roles();const m=$('wbMenu');m.replaceChildren();m.hidden=false;
   m.append(el('small','','选择用这本世界书的角色'));

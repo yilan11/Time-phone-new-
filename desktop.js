@@ -16,6 +16,9 @@ const widgetDefs=[
  {id:'quote',category:'记录与装饰',selector:'.widget',name:'文字',icon:'❞',description:'显示「美化」里设置的桌面文案',w:4,h:1,initial:{page:0,x:0,y:2}},
   {id:'bigtext',category:'记录与装饰',card:true,name:'大字',icon:'字',description:'角线框着一块色块，文字从上往下竖排',w:2,h:2,optional:true},
   {id:'panel',category:'记录与装饰',card:true,name:'蓝色面板',icon:'◈',description:'用自选头像、文字和底色装饰桌面',w:2,h:2,optional:true},
+  {id:'todo',category:'记录与装饰',create:()=>window.snowInsWidgets?.todo(),name:'清单',icon:'☑',description:'今天要做的几件小事，轻点圆圈打勾',w:2,h:2,optional:true},
+  {id:'polaroid',category:'记录与装饰',create:()=>window.snowInsWidgets?.polaroid(),name:'拍立得',icon:'▢',description:'一张带手写小字的照片，轻点换图、改字',w:2,h:2,optional:true},
+  {id:'letter',category:'通讯',create:()=>window.snowInsWidgets?.letter(),name:'来信',icon:'✉',description:'角色发来的最新一条消息，轻点直接回复',w:2,h:2,optional:true},
   {id:'music',category:'影音',create:()=>window.snowfallMusic?.createWidget(),name:'音乐',icon:'♪',description:'正在播放的歌，可直接暂停、切歌；连接网易云',w:2,h:2,optional:true}
 ];
 const home=document.getElementById('home'),inbox=home.querySelector('.app-grid');
@@ -271,7 +274,7 @@ const done=toolbar.querySelector('.desktop-done');
  function tapWidget(e){
   const node=e.target.closest('.desktop-item'),item=node&&items.get(node.dataset.desktopId);
   if(!item?.typeId)return false;
-  if(e.target.closest('[data-music-action],[data-music-open]'))return true;
+  if(e.target.closest('[data-music-action],[data-music-open],[data-widget-self]'))return true;
   if(item.typeId==='calendar'&&!e.target.closest('.mini-month'))return true;
   if(item.typeId==='quote'&&e.target.closest('[data-widget-field=homeTitle],[data-widget-field=homeSubtitle],strong,p')){
    const api=window.snowfallTheme;if(!api)return false;

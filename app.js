@@ -183,3 +183,5 @@ $('contactAvatarClear').onclick=()=>{contactAvatarData='';contactAvatarShow()};
 // 给小剧场等内嵌 App 读取接口配置与通讯角色（同源 iframe）。
 window.snowApi=()=>apiConfig;
 try{Object.defineProperty(window,"comm",{get:()=>comm,configurable:true})}catch{}
+
+window.commOpenChat=c=>commOpenChat(c);

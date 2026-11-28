@@ -64,9 +64,9 @@ function build(){
 <section class="set-view scroll" data-v="main">
  <h3>设备</h3>
  <button type="button" class="set-card" data-view="profile"><span class="set-avatar" id="setAvatar"></span><span class="set-txt"><b id="setName"></b><small id="setQQ"></small></span><i>›</i></button>
- <h3>API</h3><div class="set-group">${row('text','文字 API','','✎')}${row('image','图像 API','','▣')}${row('voice','语音 API','','♪')}</div>
- <h3>数据</h3><div class="set-group">${row('data','备份导入与导出','','⇅')}</div>
- <h3>其他</h3><div class="set-group">${row('log','报错日志','','!')}${row('mcp','MCP 工具','让角色查天气、点瑞幸','⚙')}</div>
+ <h3>API</h3><div class="set-group">${row('text','文字 API','',`<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>`)}${row('image','图像 API','',`<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.5-4 3 2.5L16 12l3.5 3.5"/></svg>`)}${row('voice','语音 API','',`<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>`)}</div>
+ <h3>数据</h3><div class="set-group">${row('data','备份导入与导出','',`<svg viewBox="0 0 24 24"><path d="M8 4v14M4.5 14.5L8 18l3.5-3.5M16 20V6M12.5 9.5L16 6l3.5 3.5"/></svg>`)}</div>
+ <h3>其他</h3><div class="set-group">${row('log','报错日志','',`<svg viewBox="0 0 24 24"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 16.8v.2"/></svg>`)}${row('mcp','MCP 工具','让角色查天气、点瑞幸',`<svg viewBox="0 0 24 24"><path d="M9 4v4M15 4v4M7 8h10v3a5 5 0 01-10 0zM12 16v4"/></svg>`)}</div>
  <p class="hint set-ver">雪落机 1.0</p>
 </section>
 <section class="set-view scroll" data-v="profile" hidden>
