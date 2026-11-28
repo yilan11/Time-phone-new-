@@ -342,3 +342,25 @@
 .wd-check{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--ins-rule);font-size:15px}
 .wd-check input{width:20px;height:20px}
 .screen .profile-comm-add{min-height:44px;border:0!important;border-radius:999px!important;background:var(--ins-ink)!important;color:#f6f8fb!important;font:inherit;font-weight:600}
+/* 聊天 ⋯ 菜单 + 翻译 */
+.screen .chat-more{width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;display:grid;place-items:center;border-radius:50%!important;color:var(--ins-ink)!important}
+.chat-more svg{width:22px;height:22px;fill:currentColor}
+.bubble-tr{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(113,135,155,.35);font-size:.92em;opacity:.85;white-space:pre-wrap}
+.chat-sheet{position:absolute;inset:0;z-index:40;background:rgba(47,69,89,.25);display:flex;align-items:flex-end}
+.chat-sheet-panel{width:100%;max-height:85%;overflow:auto;background:var(--ins-paper);border-radius:24px 24px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px}
+.chat-sheet-title{font-weight:600;font-size:16px;text-align:center;margin-bottom:4px}
+.screen .chat-sheet-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%!important;min-height:48px!important;padding:0 14px!important;border-radius:14px!important;background:var(--ins-surface-solid)!important;border:1px solid var(--ins-rule)!important;color:var(--ins-ink)!important;font:inherit;font-size:15px!important;box-shadow:none!important;margin:0!important;text-align:left}
+.chat-sheet-group{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.chat-sheet-select{border:1px solid var(--ins-rule);border-radius:999px;background:#fff;color:var(--ins-ink);font:inherit;font-size:15px;padding:6px 10px;max-width:60%}
+.chat-switch input{appearance:none;-webkit-appearance:none;flex:0 0 46px;width:46px;height:28px;border-radius:999px;background:#d8e1ea;position:relative;margin:0;transition:background .2s}
+.chat-switch input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(47,69,89,.25);transition:transform .2s}
+.chat-switch input:checked{background:var(--ins-ink)}.chat-switch input:checked::after{transform:translateX(18px)}
+.chat-sheet-tip{font-size:12px;color:var(--ins-ink-3);line-height:1.6;margin:2px 4px}
+.screen .chat-sheet-close{justify-content:center!important;color:var(--ins-ink-3)!important}
+/* 衣柜分类 */
+.wd-cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.wd-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--ins-rule);background:var(--ins-surface-solid);border-radius:16px;padding:10px 12px;font:inherit;color:var(--ins-ink);min-height:56px}
+.wd-chip b{font-weight:600;font-size:14px}.wd-chip small{font-size:12px;color:var(--ins-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.wd-chip-new{align-items:center;justify-content:center;color:var(--ins-ink-2);border-style:dashed}
+.wd-cat-info{display:flex;flex-direction:column;gap:4px}.wd-cat-info b{font-size:17px;font-weight:600}.wd-cat-info small{color:var(--ins-ink-3)}
+.wd-pick{width:100%;min-height:46px;border:1px solid var(--ins-rule);background:var(--ins-surface-solid);border-radius:14px;font:inherit;font-size:15px;color:var(--ins-ink);text-align:left;padding:0 14px}
