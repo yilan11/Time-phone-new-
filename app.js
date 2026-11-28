@@ -36,6 +36,7 @@ const endpoint=apiConfig.base.endsWith('/chat/completions')?apiConfig.base:apiCo
 const history=state.messages.filter(m=>!m.text.startsWith('【演示回复】')).slice(-30).map(m=>({role:m.mine?'user':'assistant',content:m.text}));
 let systemPrompt='你在虚构小手机中扮演角色。'+(comm.contacts.find(c=>c.id===activeContact)?.persona||'温和自然的阿遥')+'。不要声称能在网页关闭后行动、看到现实环境或主动推送消息。';
 try{if(window.snowWorld)systemPrompt+=window.snowWorld.inject(activeContact,history.slice(-6).map(h=>h.content).join('\n'))}catch(e){console.warn('世界书读取失败',e)}
+try{if(window.snowMemory)systemPrompt+=window.snowMemory.inject(activeContact,'通讯',{prevAt:state.messages.at(-2)?.time})}catch(e){console.warn('记忆读取失败',e)}
 if(activeContact==='kk')systemPrompt+=`
 用户问到雪落机美化时，按以下实际输入限制给出可手动复制的内容。未指定目标且无法判断时，问清是桌面、App 图标还是哪一种小组件。标注粘贴位置和保存步骤；不同输入框的片段分开。你只能给建议，不能声称自动修改或保存项目，也不能声称已发布或已替用户应用。
 桌面：主题 → 桌面美化 → 全局主题 CSS → 配色与文字，最多 1600 字符，仅允许 --ice-text、--ice-muted、--ice-50、--ice-100、--ice-200、--ice-300、--ice-glass、--ice-border、--ice-dock、--theme-accent，值必须是颜色，不用渐变。标题（30 字）、小字（60 字）、纯色背景和统一图标底色属于独立控件。填好后点「保存桌面美化」。
@@ -47,12 +48,12 @@ let reply;
 if(window.snowMcp&&window.snowMcp.active()){
 try{reply=await window.snowMcp.chat({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,onStatus:t=>{$('apiStatus').textContent=t;$('chatStatus').textContent=t}})}
 catch(err){if(err.status)throw new Error(err.message+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||''));throw err}
-message(reply.trim(),false);apiStatus('AI 回复成功。');
+message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
 }else{
 const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
 if(!response.ok)throw new Error('接口返回 HTTP '+response.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[response.status]||'请检查服务商状态。'));
 const data=await response.json();const reply=data?.choices?.[0]?.message?.content;if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
-message(reply.trim(),false);apiStatus('AI 回复成功。');
+message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
 }
 }catch(err){const reason=err.name==='AbortError'?'请求超时（60 秒）。':err instanceof TypeError?'网络请求失败，可能是跨域限制、地址错误或网络不可用。':err.message;apiStatus('回复失败：'+reason);alert('AI 回复失败：'+reason+'\n你的消息已保留，未生成模拟回复。')}finally{clearTimeout(timer);chatBusy=false;button.disabled=false;input.disabled=false;apiStatus($('apiStatus').textContent)}
 });
