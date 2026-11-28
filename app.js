@@ -184,4 +184,4 @@ $('contactAvatarClear').onclick=()=>{contactAvatarData='';contactAvatarShow()};
 window.snowApi=()=>apiConfig;
 try{Object.defineProperty(window,"comm",{get:()=>comm,configurable:true})}catch{}
 
-window.commOpenChat=c=>commOpenChat(c);
+
