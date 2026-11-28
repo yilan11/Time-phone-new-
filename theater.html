@@ -56,9 +56,9 @@ async function ai(input,opt={}){
   if(!c.enabled||!c.base||!c.model)throw new Error('还没有连接 AI。请回到桌面打开「设置 → 文字 API」，填好并点「保存」。');
   if(!c.key)throw new Error('文字 API 的 key 没有保存（刷新后需要重新填写）。请到「设置 → 文字 API」重新填写并保存，或勾选「在本机记住密钥」。');
   const endpoint=c.base.endsWith('/chat/completions')?c.base:c.base.replace(/\/+$/,'')+'/chat/completions';
-  const msgs=[];if(opt.system)msgs.push({role:'system',content:opt.system});
+  const msgs=[];let __cid=null;try{__cid=localStorage.getItem(CHAR_KEY)}catch{}const __P=host&&host.snowPresets;const __top=__P?__P.top('theater',__cid):'';if(opt.system||__top)msgs.push({role:'system',content:__top+(opt.system||'')});
   if(Array.isArray(input))input.forEach(m=>msgs.push({role:m.role==='assistant'?'assistant':m.role==='system'?'system':'user',content:Array.isArray(m.content)?m.content:String(m.content||'')}));else msgs.push({role:'user',content:String(input)});
-  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),10*60*1000);
+  if(__P){const __t=__P.tailText('theater',__cid);if(__t)msgs.push({role:'system',content:__t})}const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),10*60*1000);
   const send=async(withMax)=>{const body={model:c.model,messages:msgs,stream:false};if(withMax&&opt.max)body.max_tokens=Math.min(opt.max,16000);return fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify(body),signal:ctl.signal,credentials:'omit'})};
   try{
     let r=await send(true);

@@ -49,11 +49,11 @@ App：在主题 → App 美化选中 App，仅改桌面图标，不改 App 内�
 用于粘贴的 CSS 只给“属性: 值;”，不要添加选择器、:root、大括号、引号、HTML、脚本、url()、var() 或外部链接。使用可识别的 CSS 值，比如六位十六进制色值；说明文字写在代码片段之外。`;
 let reply;
 if(window.snowMcp&&window.snowMcp.active()){
-try{reply=await window.snowMcp.chat({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,onStatus:t=>{$('apiStatus').textContent=t;$('chatStatus').textContent=t}})}
+try{reply=await window.snowMcp.chat({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:(window.snowPresets?window.snowPresets.top('comm',activeContact):'')+systemPrompt},...history,...(window.snowPresets?window.snowPresets.tail('comm',activeContact):[])],signal:controller.signal,onStatus:t=>{$('apiStatus').textContent=t;$('chatStatus').textContent=t}})}
 catch(err){if(err.status)throw new Error(err.message+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||''));throw err}
 message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
 }else{
-const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
+const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:(window.snowPresets?window.snowPresets.top('comm',activeContact):'')+systemPrompt},...history,...(window.snowPresets?window.snowPresets.tail('comm',activeContact):[])],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
 if(!response.ok)throw new Error('接口返回 HTTP '+response.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[response.status]||'请检查服务商状态。'));
 const data=await response.json();const reply=data?.choices?.[0]?.message?.content;if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
 message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
@@ -104,7 +104,7 @@ async function advanceStory(text,choice){
  const system='你是中文互动小说的叙事者，扮演场景中的角色，与用户共同推进虚构剧情。角色设定：'+story.config.persona+'\n世界背景：'+story.config.world+'\n以细腻但简洁的叙事回应用户行动，每次约150至350字。不要替用户决定行动、台词和内心。保持角色与世界设定一致，结尾留出用户行动空间。历史中标为预设试玩的文本仅为体验素材。';
  const history=story.messages.slice(-40).map(m=>({role:m.mine?'user':'assistant',content:(m.demo?'【预设试玩】':'')+m.text}));
  let systemFull=system;try{if(window.snowWorld)systemFull+=window.snowWorld.inject(null,history.slice(-6).map(h=>h.content).join('\n'))}catch{}
- const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:systemFull},...history],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
+ const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:(window.snowPresets?window.snowPresets.top('enc',null):'')+systemFull},...history,...(window.snowPresets?window.snowPresets.tail('enc',null):[])],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
  if(!response.ok)throw new Error('HTTP '+response.status+'。'+({401:'请检查密钥。',403:'请检查权限。',404:'请检查地址和模型。',429:'请求过多或额度不足。'}[response.status]||'请检查服务商状态。'));
  const data=await response.json(),reply=data?.choices?.[0]?.message?.content;if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回文字。');
  story.messages.push({mine:false,text:reply.trim(),time:Date.now()});if(storySave())$('storyStatus').textContent='剧情已续写并保存在本机。';
