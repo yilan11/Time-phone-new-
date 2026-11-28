@@ -11,21 +11,24 @@
   <meta name="apple-mobile-web-app-title" content="雪落机">
   <title>雪落机</title>
   <link rel="stylesheet" href="style.css?v=world-1">
+  <script src="kk-knowledge.js?v=1" defer></script>
   <script src="settings.js?v=set-2" defer></script>
   <script src="mcp.js?v=mcp-2" defer></script>
-  <script src="app.js?v=fix-1" defer></script>
+  <script src="app.js?v=fix-3" defer></script>
   <script src="docx-reader.js?v=1" defer></script>
   <script src="worldbook.js?v=2" defer></script>
   <script src="memory.js?v=5" defer></script>
+  <script src="wardrobe.js?v=1" defer></script>
   <link rel="stylesheet" href="snowfall.css?v=1">
   <script src="snowfall.js?v=1" defer></script>
   <style>@keyframes sf-safety{to{visibility:hidden;pointer-events:none}}</style>
-  <script>if(/[?&]preview=desk\b/.test(location.search))document.documentElement.classList.add("snow-preview")</script>
+  <script>if(/[?&]preview=(desk|comm|enc)\b/.test(location.search))document.documentElement.classList.add("snow-preview")</script>
   <noscript><style>#snowfall-splash{display:none!important}</style></noscript>
 <link rel="stylesheet" href="wallet.css?v=1">
 <script defer src="wallet.js?v=2"></script>
 <link rel="stylesheet" href="profiles.css?v=1">
-<script defer src="profiles.js?v=pick-1"></script>
+<script defer src="vendor/qrcode.js?v=1"></script>
+<script defer src="profiles.js?v=comm-1"></script>
 <link rel="stylesheet" href="desktop.css?v=tap-4">
 <script defer src="music.js?v=vinyl-1"></script>
 <script defer src="desktop-widgets.js?v=tap-1"></script>
@@ -33,14 +36,14 @@
 <script defer src="desktop.js?v=time-1"></script>
   <link rel="stylesheet" href="theme.css?v=beauty-templates-1">
   <script defer src="theme.js?v=b1-1"></script>
-<script defer src="desktop-parts.js?v=4"></script>
-<script defer src="theme-preview.js?v=1"></script>
-<script defer src="css-presets.js?v=1"></script>
+<script defer src="theme-parts.js?v=1"></script>
+<script defer src="theme-preview.js?v=2"></script>
+<script defer src="css-presets.js?v=2"></script>
 <link rel="stylesheet" href="gomoku.css?v=1">
 <script defer src="gomoku.js?v=1"></script>
 <script defer src="image-picker.js?v=pick-2"></script>
 <link rel="stylesheet" href="html-apps.css?v=1">
-<link rel="stylesheet" href="ins.css?v=9">
+<link rel="stylesheet" href="ins.css?v=13">
 </head>
 <body>
   <main class="phone" aria-label="小手机原型">
@@ -118,10 +121,12 @@
     </section>
     <section class="screen" id="beauty">
       <header><button class="back" data-go="home" aria-label="返回">‹</button><div><b>主题</b><small>让这片小天地更像你</small></div></header>
-      <nav class="theme-nav" aria-label="美化分类">
-        <button type="button" aria-controls="themeDesktop" aria-pressed="true">桌面美化</button>
-        <button type="button" aria-controls="themeApps" aria-pressed="false">App 美化</button>
-        <button type="button" aria-controls="themeWidgets" aria-pressed="false">小组件美化</button>
+      <nav class="theme-nav theme-nav-5" aria-label="美化分类">
+        <button type="button" aria-controls="themeDesktop" aria-pressed="true">桌面</button>
+        <button type="button" aria-controls="themeComm" aria-pressed="false">通讯</button>
+        <button type="button" aria-controls="themeEncounter" aria-pressed="false">相遇</button>
+        <button type="button" aria-controls="themeApps" aria-pressed="false">App</button>
+        <button type="button" aria-controls="themeWidgets" aria-pressed="false">小组件</button>
       </nav>
       <section class="scroll settings-body theme-pane" id="themeDesktop" aria-labelledby="themeDesktopTitle">
         <h2 id="themeDesktopTitle">桌面美化</h2>
@@ -195,6 +200,89 @@ letter-spacing: 1px;
           <button type="submit">保存桌面美化</button><button type="button" id="beautyDefault" class="secondary">恢复默认桌面外观</button>
           <p id="beautyStatus" class="theme-note" role="status"></p>
         </form>
+      </section>
+      <section class="scroll settings-body theme-pane" id="themeComm" aria-labelledby="themeCommTitle" hidden>
+        <h2 id="themeCommTitle">通讯美化</h2>
+        <section class="theme-template" aria-labelledby="themeCommTemplateTitle">
+          <h3 id="themeCommTemplateTitle">通讯美化模板</h3>
+          <p>复制提示词发给 AI，告诉它想要的风格。把它给的 CSS 贴到下面对应的分区（或整段贴进「总 CSS」点「AI 分类」），再点保存。</p>
+          <button type="button" data-copy-theme-prompt>复制提示词</button>
+          <p class="theme-copy-status" role="status"></p>
+          <details><summary>查看提示词 / 手动复制</summary>
+            <textarea class="theme-prompt" aria-label="通讯美化 AI 提示词" rows="6" readonly spellcheck="false">请为「雪落机」（一个网页小手机）的「通讯」界面设计外观。我想要的风格：[换成你喜欢的颜色、氛围或风格]。
+
+请按分区输出，每个分区一个代码块，代码块上面写分区名，代码块里只能有「属性: 值;」，一行一条，不要写注释。不需要的分区不写。
+粘贴到：主题 → 通讯 → 同名的分区框（或者整段贴进「总 CSS」再点「AI 分类」），然后点「保存通讯美化」。每个分区最多 2000 字符。
+分区只有这些：
+· 顶栏：聊天页和通讯列表最上面那一栏
+· 聊天背景：聊天记录的背景
+· 我的气泡：我发的消息
+· 角色气泡：角色发的消息
+· 气泡时间：气泡里的小时间
+· 名字 / 备注旁：聊天页顶上的名字、列表里的名字
+· 头像框：头像外面的框
+· 底栏（输入框）：聊天页最下面的输入栏
+· 各种按键：发送键、资料键、搜索和加号
+· 列表行：通讯列表里每一行
+· 通讯底栏：通讯 / 通讯录 / 我 那一排
+· 红包 / 转账卡面：聊天里的红包、转账卡片
+聊天背景图片不要写代码，告诉我用「上传聊天背景图」。
+✅ 只能用这些属性：background、background-color、background-image（只用渐变）、background-size、background-position、background-repeat、color、border、border-color、border-width、border-style、border-radius、box-shadow、text-shadow、font-size、font-weight、font-family、font-style、letter-spacing、line-height、opacity、padding、backdrop-filter、text-align
+✅ 只能用这些函数：rgb()、rgba()、hsl()、hsla()、linear-gradient()、radial-gradient()、conic-gradient()、repeating-linear-gradient()、repeating-radial-gradient()、blur()、saturate()、brightness()、contrast()
+✅ 单位用 px、%、em；font-family 只写字体名，不加引号，例如 serif
+示例（我的气泡）：
+background: #e9dcf5;
+color: #3e3655;
+border-radius: 18px 18px 4px 18px;
+
+❌ 绝对不能用（用了会保存失败）：
+· 选择器和大括号，例如 .bubble { }、:root { }、#chat、*
+· !important、@import、@media、@font-face、@keyframes
+· url()、var()、calc()、expression()、引号包起来的内容
+· 动画和位置：animation、transition、transform、position、display、width、height、margin、top、left、z-index
+· HTML 标签、JavaScript、外部链接
+· 清单以外的任何属性</textarea>
+          </details>
+        </section>
+      </section>
+      <section class="scroll settings-body theme-pane" id="themeEncounter" aria-labelledby="themeEncounterTitle" hidden>
+        <h2 id="themeEncounterTitle">相遇美化</h2>
+        <section class="theme-template" aria-labelledby="themeEncounterTemplateTitle">
+          <h3 id="themeEncounterTemplateTitle">相遇美化模板</h3>
+          <p>复制提示词发给 AI，告诉它想要的风格。把它给的 CSS 贴到下面对应的分区（或整段贴进「总 CSS」点「AI 分类」），再点保存。</p>
+          <button type="button" data-copy-theme-prompt>复制提示词</button>
+          <p class="theme-copy-status" role="status"></p>
+          <details><summary>查看提示词 / 手动复制</summary>
+            <textarea class="theme-prompt" aria-label="相遇美化 AI 提示词" rows="6" readonly spellcheck="false">请为「雪落机」（一个网页小手机）的「相遇」界面设计外观。我想要的风格：[换成你喜欢的颜色、氛围或风格]。
+
+请按分区输出，每个分区一个代码块，代码块上面写分区名，代码块里只能有「属性: 值;」，一行一条，不要写注释。不需要的分区不写。
+粘贴到：主题 → 相遇 → 同名的分区框（或者整段贴进「总 CSS」再点「AI 分类」），然后点「保存相遇美化」。每个分区最多 2000 字符。
+分区只有这些：
+· 顶栏：最上面那一栏
+· 背景：故事区域的背景
+· 章节标题：故事名和章节小字
+· 故事段落：AI 写的叙事
+· 你的行动：你输入的行动
+· 选项按钮：可以点的剧情选项
+· 底栏（输入框）：最下面的输入栏
+
+✅ 只能用这些属性：background、background-color、background-image（只用渐变）、background-size、background-position、background-repeat、color、border、border-color、border-width、border-style、border-radius、box-shadow、text-shadow、font-size、font-weight、font-family、font-style、letter-spacing、line-height、opacity、padding、backdrop-filter、text-align
+✅ 只能用这些函数：rgb()、rgba()、hsl()、hsla()、linear-gradient()、radial-gradient()、conic-gradient()、repeating-linear-gradient()、repeating-radial-gradient()、blur()、saturate()、brightness()、contrast()
+✅ 单位用 px、%、em；font-family 只写字体名，不加引号，例如 serif
+示例（你的行动）：
+background: #e9dcf5;
+color: #3e3655;
+border-radius: 18px 18px 4px 18px;
+
+❌ 绝对不能用（用了会保存失败）：
+· 选择器和大括号，例如 .bubble { }、:root { }、#chat、*
+· !important、@import、@media、@font-face、@keyframes
+· url()、var()、calc()、expression()、引号包起来的内容
+· 动画和位置：animation、transition、transform、position、display、width、height、margin、top、left、z-index
+· HTML 标签、JavaScript、外部链接
+· 清单以外的任何属性</textarea>
+          </details>
+        </section>
       </section>
       <section class="scroll settings-body theme-pane" id="themeApps" aria-labelledby="themeAppsTitle" hidden>
         <h2 id="themeAppsTitle">App 美化</h2>
@@ -353,7 +441,7 @@ color: #3e3655;
     <section class="screen" id="app-album"><header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>相册</b></header><div class="app-placeholder"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3ZM3 17l6-6 4 4 3-3 5 5M17 8h.01"/></svg></span><h2>相册</h2><p>入口已就位，具体功能待完善。</p><button data-go="home">返回桌面</button></div></section>
     <section class="screen" id="app-theater">
       <header class="html-app-header"><button type="button" class="back" data-go="home" aria-label="返回桌面">‹</button><b>小剧场</b></header>
-      <iframe class="html-app-frame" style="display:block;flex:1 1 0;min-height:0;width:100%;border:0;box-sizing:border-box" src="theater.html?v=3" title="小剧场"></iframe>
+      <iframe class="html-app-frame" style="display:block;flex:1 1 0;min-height:0;width:100%;border:0;box-sizing:border-box" src="theater.html?v=4" title="小剧场"></iframe>
     </section>
     <section class="screen" id="app-schedule"><header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>课程表</b></header><div class="app-placeholder"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v17H4ZM4 9h16M9 9v12m6-12v12M4 15h16"/></svg></span><h2>课程表</h2><p>入口已就位，具体功能待完善。</p><button data-go="home">返回桌面</button></div></section>
     <section class="screen" id="app-tarot">

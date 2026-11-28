@@ -72,7 +72,7 @@ async function ai(input,opt={}){
 }
 function char(){const list=contacts();const id=localStorage.getItem(CHAR_KEY);return list.find(c=>c.id===id)||null}
 function me(){const p=comm().profile||{};return {name:p.name||'我',persona:p.persona||''}}
-window.rain={world:(roleId,text)=>{let o='';try{if(host&&host.snowWorld)o+=host.snowWorld.inject(roleId,text)}catch{}try{if(host&&host.snowMemory&&roleId)o+=host.snowMemory.inject(roleId,'小剧场')}catch{}return o},done:item=>{try{if(host&&host.snowMemory&&item&&item.charId)host.snowMemory.note(item.charId,'小剧场','一起演了小剧场《'+(item.title||'未命名')+'》：'+String(item.content||'').replace(/\s+/g,' ').slice(0,90)+'…')}catch{}},ai,char:async()=>char(),charList:()=>contacts(),setChar:id=>{try{localStorage.setItem(CHAR_KEY,id)}catch{}},me,
+window.rain={world:(roleId,text)=>{let o='';try{if(host&&host.snowWorld)o+=host.snowWorld.inject(roleId,text)}catch{}try{if(host&&host.snowMemory&&roleId)o+=host.snowMemory.inject(roleId,'小剧场')}catch{}try{if(host&&host.snowWardrobe&&roleId)o+=host.snowWardrobe.inject(roleId)}catch{}return o},done:item=>{try{if(host&&host.snowMemory&&item&&item.charId)host.snowMemory.note(item.charId,'小剧场','一起演了小剧场《'+(item.title||'未命名')+'》：'+String(item.content||'').replace(/\s+/g,' ').slice(0,90)+'…')}catch{}},ai,char:async()=>char(),charList:()=>contacts(),setChar:id=>{try{localStorage.setItem(CHAR_KEY,id)}catch{}},me,
   storage:{get:async k=>jget(k),set:async(k,v)=>{localStorage.setItem(k,JSON.stringify(v))}},
   theme:()=>null};
 try{if(host&&host.snowLog)window.addEventListener('error',e=>host.snowLog('小剧场',e.message))}catch{}

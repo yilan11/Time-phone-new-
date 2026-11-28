@@ -10,7 +10,6 @@ const KINDS=[
  ['#beautyGlobalCSS','desk-global','总 CSS'],
  ['#themeShapeCSS','app-shape','图标形态'],
  ['#themeIconCSS','app-icon','图标样式'],
- ['textarea[id^="deskPart-"]',t=>'desk-'+t.id.slice(9),t=>(t.closest('.desk-part')?.querySelector('.desk-part-name')?.textContent||'分区')],
  ['.widget-look-custom textarea','widget-css','小组件'],
  ['textarea[data-css-preset]',t=>t.dataset.cssPreset,t=>t.dataset.cssPresetName||'CSS']
 ];
@@ -43,6 +42,6 @@ function scan(root=document){
   for(const [sel,kind,label] of KINDS)root.querySelectorAll(sel).forEach(t=>{if(t.classList.contains('theme-prompt'))return;attach(t,typeof kind==='function'?kind(t):kind,typeof label==='function'?label(t):label)});
 }
 function start(){scan();let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;scan()})}).observe(document.body,{childList:true,subtree:true})}
-if(/[?&]preview=desk\b/.test(location.search))return;
+if(/[?&]preview=(desk|comm|enc)\b/.test(location.search))return;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(start,50));else setTimeout(start,50);
 })();
