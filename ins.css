@@ -128,7 +128,7 @@
 /* ---------- 少动一点 ---------- */
 @media (prefers-reduced-motion:reduce){.phone *,.phone *::before,.phone *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
-/* ================= 新小组件：清单 / 来信 / 拍立得 =================
+/* ================= 新小组件：清单 / 拍立得 =================
    和桌面上原有 ins 小组件同一套：半透明白、白色细边、一层柔和阴影、22px 圆角。 */
 .ins-w{container-type:size;position:relative;box-sizing:border-box;width:100%;height:100%;color:var(--ice-text,#2f4559);overflow:hidden;font-family:inherit}
 :is(#home,.widget-live) .ins-w:not([data-widget-look]){background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.9);border-radius:22px;box-shadow:0 8px 22px rgba(47,69,89,.09),0 1px 2px rgba(47,69,89,.05);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%)}
@@ -151,17 +151,6 @@
 .ins-todo-empty{font-size:clamp(10px,8cqmin,12px);color:#8a9cad;margin:auto 0}
 .ins-w .ins-todo-add{align-self:flex-start;margin-top:clamp(3px,3cqh,6px)!important;font-size:clamp(9px,7.4cqmin,11px)!important;color:#5c7389!important;padding:2px 0!important}
 
-/* 来信 */
-.ins-letter{display:flex;flex-direction:column;justify-content:flex-start;padding:clamp(10px,10cqmin,16px)!important;text-align:left}
-.ins-letter-mark{position:absolute;right:clamp(8px,8cqmin,14px);top:clamp(-6px,-2cqh,0px);font-family:Georgia,serif;font-size:clamp(40px,46cqmin,72px);line-height:1;color:#dce8f2;pointer-events:none}
-.ins-letter-top{display:flex;align-items:center;gap:clamp(6px,6cqmin,10px);position:relative}
-.ins-letter-face{flex:none;width:clamp(24px,22cqmin,36px);height:clamp(24px,22cqmin,36px);border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#eef3f8;color:#5c7389;font-size:clamp(11px,10cqmin,15px)}
-.ins-letter-face img{width:100%;height:100%;object-fit:cover}
-.ins-letter-who{min-width:0;display:grid}
-.ins-letter-who b{font-size:clamp(11px,9cqmin,14px);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ins-letter-who small{font-size:clamp(8px,6.6cqmin,10px);color:#71879b}
-.ins-letter-body{position:relative;margin:clamp(4px,4cqh,8px) 0 0;font-size:clamp(10px,8.6cqmin,13px);line-height:1.55;color:#3f566b;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-
 /* 拍立得 */
 .ins-polaroid{display:grid;place-items:center;padding:clamp(6px,6cqmin,10px)}
 :is(#home,.widget-live) .ins-polaroid:not([data-widget-look]){background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -183,3 +172,33 @@
 .comm-tabs .tab-symbol{display:inline-grid;place-items:center}
 .wallet-nav-icon,.wallet-shortcut-icon{display:grid;place-items:center;font-size:0}
 #walletSettings .ins-ico{width:22px;height:22px}
+
+/* ================= 音乐：黑胶唱片 =================
+   唱片用带蓝的墨色（不是纯黑），细纹路 + 一道柔光；封面做中间的圆标。播放时转、唱臂落下，暂停时停在原位。 */
+.snow-music-vinyl .snow-music-cover.snow-vinyl{position:relative;width:clamp(36px,min(54cqw,56cqh),150px);border-radius:50%;overflow:visible;background:none;box-shadow:none;animation:none!important}
+.snow-vinyl-disc,.music-vinyl{position:relative;width:100%;aspect-ratio:1;border-radius:50%;
+  background:
+    conic-gradient(from 20deg,rgba(255,255,255,0) 0deg,rgba(255,255,255,.16) 40deg,rgba(255,255,255,0) 90deg,rgba(255,255,255,0) 200deg,rgba(255,255,255,.1) 240deg,rgba(255,255,255,0) 290deg),
+    repeating-radial-gradient(circle,#344656 0 1px,#2b3b4a 1px 2.6px);
+  box-shadow:0 6px 16px rgba(47,69,89,.22),inset 0 0 0 2px #3a4e60;
+  display:grid;place-items:center;animation:snow-vinyl-spin 9s linear infinite;animation-play-state:paused}
+.snow-vinyl-disc img,.music-vinyl img{width:42%!important;height:42%!important;aspect-ratio:1;border-radius:50%!important;object-fit:cover;background:linear-gradient(150deg,#f0f5fa,#c9d9e7);box-shadow:0 0 0 2px rgba(255,255,255,.18)!important;display:block!important;margin:0;padding:0;grid-area:1/1}
+.snow-vinyl-disc img:not([src]),.music-vinyl img.is-empty{content:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 10 10%22/%3E')}
+.snow-vinyl-hole{grid-area:1/1;width:7%;aspect-ratio:1;border-radius:50%;background:#f6f8fb;box-shadow:inset 0 1px 1px rgba(47,69,89,.3);z-index:1}
+.snow-music-vinyl.is-playing .snow-vinyl-disc,.music-now.is-playing .music-vinyl{animation-play-state:running}
+@keyframes snow-vinyl-spin{to{transform:rotate(360deg)}}
+.snow-vinyl-arm{position:absolute;right:-6%;top:-6%;width:30%;height:50%;transform-origin:75% 13%;transform:rotate(-30deg);transition:transform .6s cubic-bezier(.22,1,.36,1);pointer-events:none;z-index:2}
+.snow-music-vinyl.is-playing .snow-vinyl-arm{transform:rotate(0deg)}
+.snow-vinyl-arm svg{width:100%;height:100%;overflow:visible;fill:none;stroke:#9db2c5;stroke-width:3;stroke-linecap:round}
+.snow-vinyl-arm circle{fill:#f6f8fb;stroke:#b8c9d8}
+.snow-vinyl-arm rect{fill:#c7d5e2;stroke:none}
+.snow-music-vinyl .snow-music-info{padding-left:clamp(6px,8cqw,14px);padding-top:2px}
+.snow-music-vinyl .snow-music-cover.is-empty::after{content:none}
+/* 播放键：线条图标 */
+.snow-music-ctrl button svg,.music-now-ctrl button svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+.snow-music-ctrl button svg .fill,.music-now-ctrl button svg .fill{fill:currentColor;stroke:none}
+/* 音乐 App 里的唱片 */
+.music-now{grid-template-columns:96px minmax(0,1fr)!important}
+.music-vinyl{width:96px}
+.music-vinyl .music-now-cover{box-shadow:none}
+@media (prefers-reduced-motion:reduce){.snow-vinyl-disc,.music-vinyl{animation:none}}

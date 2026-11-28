@@ -4,7 +4,7 @@ window.snowfallMusic=(()=>{
  'use strict';
  const KEY='snowfall-music-v1';
  const $=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
- const btn=(label,fn,cls='')=>{const b=$('button',cls,label);b.type='button';if(fn)b.addEventListener('click',fn);return b;};
+ const btn=(label,fn,cls='')=>{const b=$('button',cls);b.innerHTML=label;b.type='button';if(fn)b.addEventListener('click',fn);return b;};
  let st={api:'',cookie:'',user:null,queue:[],index:-1};
  try{const raw=JSON.parse(localStorage.getItem(KEY));if(raw&&typeof raw==='object'){
   st.api=typeof raw.api==='string'?raw.api:'';st.cookie=typeof raw.cookie==='string'?raw.cookie:'';
@@ -79,16 +79,16 @@ window.snowfallMusic=(()=>{
  }
  const ticks=new Set();function tick(){for(const fn of ticks)fn();}
  const fmt=s=>{s=Math.max(0,Math.floor(s||0));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
- const icon={play:'▶',pause:'❚❚',prev:'⏮',next:'⏭'};
+ const icon={play:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" class="fill"/></svg>',pause:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>',prev:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6v12M18 6.5v11l-8.5-5.5z"/></svg>',next:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6v12M6 6.5v11l8.5-5.5z"/></svg>'};
 
  /* ── 桌面小组件 ── */
  function createWidget(){
-  const node=$('div','snow-music'),cover=$('div','snow-music-cover'),img=$('img'),info=$('div','snow-music-info');
+  const node=$('div','snow-music snow-music-vinyl'),cover=$('div','snow-music-cover snow-vinyl'),disc=$('div','snow-vinyl-disc'),arm=$('span','snow-vinyl-arm'),img=$('img'),info=$('div','snow-music-info');
   const kicker=$('span','snow-widget-kicker','正在播放'),title=$('strong','snow-music-title'),artist=$('span','snow-music-artist'),line=$('span','snow-music-lyric');
   const bar=$('div','snow-music-bar'),fill=$('i');bar.append(fill);
   const ctrl=$('div','snow-music-ctrl'),bp=btn(icon.prev,e=>{e.stopPropagation();prev();}),bt=btn(icon.play,e=>{e.stopPropagation();toggle();},'is-main'),bn=btn(icon.next,e=>{e.stopPropagation();next();});
   for(const [b,a,l] of [[bp,'prev','上一首'],[bt,'toggle','播放或暂停'],[bn,'next','下一首']]){b.dataset.musicAction=a;b.setAttribute('aria-label',l);}
-  img.alt='';img.draggable=false;cover.append(img);cover.dataset.musicOpen='';title.dataset.musicOpen='';
+  img.alt='';img.draggable=false;arm.innerHTML='<svg viewBox="0 0 40 60" aria-hidden="true"><circle cx="30" cy="8" r="5"/><path d="M30 8 L30 34 Q30 44 21 50"/><rect x="15" y="47" width="9" height="6" rx="1.5" transform="rotate(35 19 50)"/></svg>';disc.append(img,$('i','snow-vinyl-hole'));cover.append(disc,arm);cover.dataset.musicOpen='';title.dataset.musicOpen='';
   cover.addEventListener('click',e=>{e.stopPropagation();if(typeof go==='function')go('app-music');});
   title.addEventListener('click',e=>{e.stopPropagation();if(typeof go==='function')go('app-music');});
   info.append(kicker,title,artist,line);ctrl.append(bp,bt,bn);node.append(cover,info,bar,ctrl);
@@ -99,7 +99,7 @@ window.snowfallMusic=(()=>{
    kicker.textContent=loading?'加载中…':audio.paused?'音乐':'正在播放';
    const src=t?.cover?`${t.cover}?param=300y300`:'';if(img.getAttribute('src')!==src){if(src)img.src=src;else img.removeAttribute('src');}
    cover.classList.toggle('is-empty',!src);node.classList.toggle('is-playing',!audio.paused);
-   bt.textContent=audio.paused?icon.play:icon.pause;
+   bt.innerHTML=audio.paused?icon.play:icon.pause;
   }
   const progress=()=>{fill.style.width=audio.duration?`${audio.currentTime/audio.duration*100}%`:'0%';};
   listeners.add(draw);ticks.add(progress);draw();
@@ -118,7 +118,7 @@ window.snowfallMusic=(()=>{
   const times=$('div','music-times'),t1=$('span','','0:00'),t2=$('span','','0:00');times.append(t1,t2);
   const nc=$('div','music-now-ctrl'),np=btn(icon.prev,prev),nb=btn(icon.play,toggle,'is-main'),nn=btn(icon.next,next);nc.append(np,nb,nn);
   ncov.alt='';const ntext=$('div','music-now-text');ntext.append(nt,na);
-  now.append(ncov,ntext,nl,range,times,nc);
+  const nvin=$('div','music-vinyl');nvin.append(ncov,$('i','snow-vinyl-hole'));now.append(nvin,ntext,nl,range,times,nc);
   let seeking=false;
   range.addEventListener('input',()=>{seeking=true;t1.textContent=fmt(range.value/1000*(audio.duration||0));});
   range.addEventListener('change',()=>{if(audio.duration)audio.currentTime=range.value/1000*audio.duration;seeking=false;});
@@ -253,7 +253,7 @@ window.snowfallMusic=(()=>{
    const t=current();nt.textContent=t?t.name:'还没有在放歌';na.textContent=t?t.artist:'在下面搜一首吧';
    nl.textContent=message||lyricLine||(loading?'加载中…':'');
    const src=t?.cover?`${t.cover}?param=400y400`:'';if(ncov.getAttribute('src')!==src){if(src)ncov.src=src;else ncov.removeAttribute('src');}
-   ncov.classList.toggle('is-empty',!src);nb.textContent=audio.paused?icon.play:icon.pause;now.classList.toggle('is-playing',!audio.paused);
+   ncov.classList.toggle('is-empty',!src);nb.innerHTML=audio.paused?icon.play:icon.pause;now.classList.toggle('is-playing',!audio.paused);
   }
   listeners.add(drawNow);drawNow();refreshWho();show('search');
  }

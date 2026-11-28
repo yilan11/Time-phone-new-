@@ -1,6 +1,10 @@
-/* 雪落机 · 新小组件（ins 浅色低饱和）：清单、来信、拍立得。
+/* 雪落机 · 新小组件（ins 浅色低饱和）：清单、拍立得。
    数据存 snowfall-inswidgets-v1。带 data-widget-self 的地方自己处理点击，不打开编辑面板。 */
 (function(){
+/* 「来信」小组件已删除：把桌面布局里留下的来信去掉，不然整个桌面布局会读不出来 */
+try{const L='snowfall-desktop-layout-v4',raw=localStorage.getItem(L);if(raw){const lay=JSON.parse(raw);let changed=false;
+ if(lay&&lay.widgets&&typeof lay.widgets==='object'){for(const [id,wd] of Object.entries(lay.widgets)){if(wd&&wd.typeId==='letter'){delete lay.widgets[id];if(lay.items)delete lay.items[id];changed=true}}}
+ if(changed)localStorage.setItem(L,JSON.stringify(lay))}}catch{}
 const KEY='snowfall-inswidgets-v1';
 let data={todo:[{t:'给角色回一句晚安',d:false},{t:'整理世界书',d:false},{t:'喝一杯热可可',d:true}],polaroid:{img:'',cap:'今天的雪很软'}};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v==='object')data={...data,...v}}catch{}
@@ -33,23 +37,6 @@ function todo(){
   reg(node,draw);draw();return {node,draw};
 }
 
-/* ---------- 来信：最新一条角色消息 ---------- */
-function ago(t){const m=Math.round((Date.now()-t)/60000);if(!t||isNaN(m))return'';if(m<1)return'刚刚';if(m<60)return m+' 分钟前';const hh=Math.round(m/60);if(hh<24)return hh+' 小时前';const d=new Date(t);return (d.getMonth()+1)+'月'+d.getDate()+'日'}
-function letter(){
-  const node=h('button','ins-w ins-letter');node.type='button';node.dataset.widgetSelf='';
-  const mark=h('span','ins-letter-mark','“');const top=h('div','ins-letter-top');const face=h('span','ins-letter-face');const who=h('div','ins-letter-who');const name=h('b');const when=h('small');who.append(name,when);top.append(face,who);
-  const body=h('p','ins-letter-body');node.append(mark,top,body);
-  let latest=null;
-  const draw=()=>{let best=null;try{(window.comm&&window.comm.contacts||[]).forEach(c=>{const ms=(c.messages||[]).filter(m=>!m.mine&&m.text);const m=ms[ms.length-1];if(m&&(!best||(m.time||0)>(best.m.time||0)))best={c,m}})}catch{}
-    latest=best;face.replaceChildren();
-    if(!best){name.textContent='还没有来信';when.textContent='';body.textContent='去通讯里和角色聊聊吧。';face.textContent='·';return}
-    const c=best.c;if(c.avatar&&/^data:image\/|^https?:|^snowfall-assets\//.test(c.avatar)){const im=h('img');im.src=c.avatar;im.alt='';face.append(im)}else face.textContent=(c.name||'?').slice(0,1);
-    name.textContent=c.name||'角色';when.textContent=ago(best.m.time);body.textContent=String(best.m.text).replace(/^【演示回复】/,'').slice(0,80);
-    node.setAttribute('aria-label','打开和'+(c.name||'角色')+'的聊天')};
-  node.onclick=act(()=>{if(latest&&window.commOpenChat){window.commOpenChat(latest.c);if(typeof go==='function')go('chat')}else if(typeof go==='function')go('communications')});
-  reg(node,draw);draw();return {node,draw};
-}
-
 /* ---------- 拍立得 ---------- */
 function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const k=Math.min(1,700/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.82))};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('图片读不出来'))};im.src=u})}
 function polaroid(){
@@ -67,7 +54,7 @@ function polaroid(){
     cap.textContent=data.polaroid.cap||'轻点写一句';const d=new Date();date.textContent=String(d.getFullYear()).slice(2)+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')};
   reg(node,draw);draw();return {node,draw};
 }
-window.snowInsWidgets={todo,letter,polaroid,refresh:redrawAll};
+window.snowInsWidgets={todo,polaroid,refresh:redrawAll};
 setInterval(redrawAll,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)redrawAll()});
 window.addEventListener('storage',e=>{if(e.key===KEY){try{data={...data,...JSON.parse(e.newValue)}}catch{}redrawAll()}});
 })();
