@@ -36,6 +36,7 @@ const endpoint=apiConfig.base.endsWith('/chat/completions')?apiConfig.base:apiCo
 const history=state.messages.filter(m=>!m.text.startsWith('【演示回复】')).slice(-30).map(m=>({role:m.mine?'user':'assistant',content:m.text}));
 let systemPrompt='你在虚构小手机中扮演角色。'+(comm.contacts.find(c=>c.id===activeContact)?.persona||'温和自然的阿遥')+'。不要声称能在网页关闭后行动、看到现实环境或主动推送消息。';
 try{if(window.snowWorld)systemPrompt+=window.snowWorld.inject(activeContact,history.slice(-6).map(h=>h.content).join('\n'))}catch(e){console.warn('世界书读取失败',e)}
+try{if(window.snowMasks&&activeContact!=='kk')systemPrompt+=window.snowMasks.inject()}catch(e){console.warn('面具读取失败',e)}
 try{if(window.snowWardrobe)systemPrompt+=window.snowWardrobe.inject(activeContact)}catch(e){console.warn('衣柜读取失败',e)}
 try{if(window.snowMemory)systemPrompt+=window.snowMemory.inject(activeContact,'通讯',{prevAt:state.messages.at(-2)?.time})}catch(e){console.warn('记忆读取失败',e)}
 if(activeContact==='kk'&&window.snowKKKnowledge)systemPrompt+=window.snowKKKnowledge;

@@ -20,7 +20,7 @@ const GROUPS={
   {id:'bg',name:'聊天背景',sel:'#chat .chat-messages',tip:'聊天记录的背景（背景图片请用上面的上传）',ex:'background: linear-gradient(180deg,#f7f2fb,#eef3f9);'},
   {id:'mine',name:'我的气泡',sel:'#chat .bubble.mine',tip:'我发的消息',ex:'background: #e9dcf5; color: #3e3655; border-radius: 18px 18px 4px 18px;'},
   {id:'theirs',name:'角色气泡',sel:'#chat .bubble:not(.mine)',tip:'角色发的消息',ex:'background: #ffffff; color: #3e3655; border-radius: 18px 18px 18px 4px;'},
-  {id:'time',name:'气泡时间',sel:'#chat .bubble small',tip:'气泡里的小时间',ex:'color: #a59bb5; font-size: 10px;',noDesc:true},
+  {id:'time',name:'消息时间 / 已读',sel:'#chat .msg-meta, #chat .msg-divider',tip:'气泡下面的时间、已读未读，以及中间的时间分隔',ex:'color: #a59bb5; font-size: 10px;',noDesc:true},
   {id:'name',name:'名字 / 备注旁',sel:'#chat>header b, #chat>header small, #communications .comm-row strong',tip:'聊天页顶上的名字、列表里的名字',ex:'color: #3e3655; letter-spacing: .5px;',noDesc:true},
   {id:'face',name:'头像框',sel:'#communications .comm-face, #chat .chat-face',tip:'头像外面的框',ex:'border: 2px solid #e9dcf5; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,.08);'},
   {id:'input',name:'底栏（输入框）',sel:'#chat .composer',tip:'聊天页最下面的输入栏',ex:'background: rgba(255,255,255,.8); border-radius: 22px;'},
