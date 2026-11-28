@@ -142,7 +142,7 @@ function render(){
   // 记住的事
   const mc=el('div','wb-card');const mh=el('div','mem-h-row');mh.append(el('div','mem-h',`记住的事 · ${r.mems.length}`));
   const add=el('button','wb-btn ghost mem-small','＋ 添加');add.type='button';add.onclick=()=>{const t=prompt('记住一件事（一句话）');if(t&&t.trim()){r.mems.push({id:uid(),text:t.trim().slice(0,120),at:Date.now(),src:'me'});save();render()}};mh.append(add);mc.append(mh);
-  if(!r.mems.length)mc.append(el('p','wb-tip','还没有。可以手动添加，或者点下面「让 AI 整理最近聊天」。'));
+  if(!r.mems.length)mc.append(el('p','wb-tip','还没有。可以手动添加，或者点下面「整理最近聊天」。'));
   r.mems.slice().sort((a,b2)=>(b2.pin?1:0)-(a.pin?1:0)||(b2.at||0)-(a.at||0)).forEach(m=>{
     const it=el('div','mem-item'+(m.pin?' is-pin':'')+(m.on===false?' is-off':''));
     const tx=el('div','mem-text',m.text);tx.contentEditable='plaintext-only';tx.spellcheck=false;
@@ -152,7 +152,7 @@ function render(){
     const del=el('button','mem-act','删除');del.type='button';del.onclick=()=>{r.mems=r.mems.filter(x=>x!==m);save();render()};
     meta.append(pin,del);it.append(tx,meta);mc.append(it)});
   b.append(mc);
-  const sum=el('button','wb-btn mem-wide',busy[cur]?'正在整理…':'让 AI 整理最近聊天');sum.type='button';sum.disabled=!!busy[cur];
+  const sum=el('button','wb-btn mem-wide',busy[cur]?'正在整理…':'整理最近聊天');sum.type='button';sum.disabled=!!busy[cur];
   sum.onclick=async()=>{sum.disabled=true;sum.textContent='正在整理…';try{const n=await summarize(cur);alert(n?`新记住了 ${n} 件事。`:'没有新的值得记住的事（或者没有新聊天）。')}catch(e){alert('整理失败：'+(e.message||e));if(window.snowLog)window.snowLog('记忆',e.message||String(e))}render()};
   b.append(sum);
   // 近况
