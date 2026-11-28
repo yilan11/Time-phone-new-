@@ -31,10 +31,10 @@ function parse(src){
   return out;
 }
 let data={};try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v==='object')data=v}catch{}
-function apply(){
-  let st=$('snowDesktopParts');if(!st){st=el('style');st.id='snowDesktopParts';document.head.append(st)}
+function apply(use){
+  const src=use||data;let st=$('snowDesktopParts');if(!st){st=el('style');st.id='snowDesktopParts';document.head.append(st)}
   const W='html:root:root:root body ',TEXT=/^(color|font-|letter-spacing|line-height|text-)/;
-  let text='';for(const p of PARTS){let rules=[];try{rules=parse(data[p.id]||'')}catch{rules=[]}if(!rules.length)continue;
+  let text='';for(const p of PARTS){let rules=[];try{rules=parse(src[p.id]||'')}catch{rules=[]}if(!rules.length)continue;
     const box=rules.filter(([k])=>!TEXT.test(k)),txt=rules.filter(([k])=>TEXT.test(k));const S=W+p.sel;
     if(box.length)text+=`${S}{${box.map(([k,v])=>k+':'+v).join(';')}}\n`;
     if(txt.length)text+=`${S}${p.id==='labels'?'':','+S+' *'}{${txt.map(([k,v])=>k+':'+v).join(';')}}\n`}
@@ -86,5 +86,5 @@ ${src.slice(0,8000)}`;
   };
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
-window.snowDesktopParts={apply,parse,PARTS};
+window.snowDesktopParts={apply,parse,PARTS,draft(){const o={};PARTS.forEach(p=>{const t=$('deskPart-'+p.id);if(t)o[p.id]=t.value});return o}};
 })();

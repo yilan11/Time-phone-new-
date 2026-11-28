@@ -54,9 +54,9 @@
   if(shape==='custom'&&!shapeCSS)delete result.shape;
   return result;
  }
- function readTheme(){
-  let raw;
-  try{raw=JSON.parse(localStorage.getItem(key));}catch{}
+ function readTheme(given){
+  let raw=given;
+  if(raw===undefined)try{raw=JSON.parse(localStorage.getItem(key));}catch{}
   if(!isRecord(raw))raw={};
   const wallpaper=dataImage(raw.wallpaper,imageKinds.wall)?raw.wallpaper:'';
   const bg=color(raw.bg)||raw.bg==='custom'&&wallpaper?raw.bg:'wallpaper';
@@ -323,6 +323,8 @@
  back.setAttribute('aria-label','返回桌面');
  applyDesktop();fillDesktop();collectApps();fillApp();fillBatch();
  // 桌面「文字」小组件点击即可改字：直接写回主题设置。
+ // 预览窗口里用：套用草稿但不保存
+ window.snowfallThemePreview=d=>{try{const keep=saved.apps;saved={...readTheme({...d,apps:{}}),apps:keep};applyDesktop();}catch(e){console.warn(e)}};
  window.snowfallTheme={getQuote:()=>({title:saved.title,subtitle:saved.subtitle}),setQuote(title,subtitle){const status={textContent:''};const next={...saved,title:asText(title,30).trim()||defaults.title,subtitle:asText(subtitle,60)};if(!save(next,status,'ok'))return status.textContent||'保存失败';applyDesktop();fillDesktop();return '';}};
  // 有些 App 会异步注册到原列表；只给新增按钮应用外观，不替换节点。
  if(inbox)new MutationObserver(()=>{

@@ -129,7 +129,11 @@ function render(){
       const cn=counts(ro);const cnt=el('span','mem-count',cn.todo+'/'+cn.total);cnt.title='还没整理的聊天层数 / 总聊天层数';card.append(avatarNode(ro),txt,cnt,el('span','mem-chev','›'));card.onclick=()=>{cur=ro.id;render();b.scrollTop=0};b.append(card)});
     const set=el('div','wb-card');const row=el('div','mem-line');row.append(el('span','','聊天时自动整理记忆'));
     const sw=el('label','wb-switch');const i=el('input');i.type='checkbox';i.checked=!!db.settings.auto;i.onchange=()=>{db.settings.auto=i.checked;save();render()};sw.append(i,el('i'));row.append(sw);set.append(row);
-    if(db.settings.auto){const r2=el('div','mem-line');r2.append(el('span','','每多少条新消息整理一次'));const s=el('select','mem-select');[10,20,40,80].forEach(n=>{const o=el('option','',String(n));o.value=n;if(+db.settings.every===n)o.selected=true;s.append(o)});s.onchange=()=>{db.settings.every=+s.value;save()};r2.append(s);set.append(r2)}
+    if(db.settings.auto){const r2=el('div','mem-line');r2.append(el('span','','每多少条新消息整理一次'));
+      const wrap=el('span','mem-every');const inp=el('input','mem-num');inp.type='number';inp.min=2;inp.max=500;inp.step=1;inp.inputMode='numeric';inp.value=db.settings.every;
+      const ok=()=>{let n=Math.round(+inp.value);if(!(n>=2))n=2;if(n>500)n=500;inp.value=n;db.settings.every=n;save()};inp.onchange=ok;inp.onblur=ok;
+      wrap.append(inp,el('span','mem-unit','条'));r2.append(wrap);set.append(r2);
+      const quick=el('div','mem-quick');[10,20,40,80].forEach(n=>{const q=el('button','mem-chip'+(+db.settings.every===n?' on':''),String(n));q.type='button';q.onclick=()=>{db.settings.every=n;save();render()};quick.append(q)});set.append(quick)}
     set.append(el('p','wb-tip','整理会调用你的文字 API，消耗少量 token。关掉后也可以在角色页手动整理。'));b.append(set);
     return;
   }
