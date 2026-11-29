@@ -5,7 +5,7 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 ## Required context
 1. Read `README.md`.
 2. Read `docs/architecture/AGENT_GUIDE.md`.
-3. Read `docs/architecture/ARCHITECTURE_MAP.md`, `DECISIONS.md`, `TASK_POOL.md` and `PROGRESS.md`.
+3. Read `docs/architecture/ARCHITECTURE_MAP.md`, `DEPENDENCY_INVENTORY.md`, `STORAGE_SCHEMA_INVENTORY.md`, `DECISIONS.md`, `TASK_POOL.md` and `PROGRESS.md`.
 4. Check the current branch, working tree and latest commits before editing. Never assume an old handoff is still current.
 
 ## Protected boundaries
@@ -33,7 +33,7 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 7. Update `TASK_POOL.md` and `PROGRESS.md` with evidence, commit the work, and leave `main` untouched unless explicitly requested.
 
 ## Current high-priority work
-Follow `docs/architecture/TASK_POOL.md` and `PROGRESS.md`; do not invent a parallel backlog. The desktop-layout and theme storage ownership migrations, read-only communications consumer boundary, profiles/masks deferred load order, duplicate image cleanup, shared photo-widget runtime and memory/wardrobe read migrations are complete and browser-verified on the current governance PR. Do not reopen them without new evidence. The next architecture priorities are completing generated dependency inventories, storage schema and backup/import contracts, the API-config backup-restore integration seam, and enforceable global/reference/selector boundaries. Read `DEPENDENCY_INVENTORY.md` before selecting a task.
+Follow `docs/architecture/TASK_POOL.md` and `PROGRESS.md`; do not invent a parallel backlog. The desktop-layout and theme storage ownership migrations, read-only communications consumer boundary, profiles/masks deferred load order, duplicate image cleanup, shared photo-widget runtime and memory/wardrobe read migrations are complete and browser-verified on the current governance PR. Do not reopen them without new evidence. The next architecture priorities are completing generated dependency inventories, storage schema and backup/import contracts, the API-config backup-restore integration seam, and enforceable global/reference/selector boundaries. Read `DEPENDENCY_INVENTORY.md` and `STORAGE_SCHEMA_INVENTORY.md` before selecting a task. The storage inventory records current data shapes, owners, startup migrations, backup inclusion gaps and high-risk seams; do not change a persisted contract from the inventory alone.
 
 ## Completion report
 For each task, report: branch and commit, files changed, behavior changed, tests actually run and results, tests not run and why, migration/rollback risks, and remaining tasks.
