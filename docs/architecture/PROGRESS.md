@@ -112,3 +112,12 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Added a browser contract that loads a profile fixture, verifies both public APIs and the mask-owned reference editor, and opens profile detail.
 - Validation: architecture check #46288521661 passed; browser run #46288521688 passed 14/14 tests.
 - No runtime change was needed; this was a verified deferred-initialization dependency rather than an actual load-order defect.
+
+
+## Checkpoint — 2026-11-30: duplicate image asset cleanup
+
+- Compared tracked image blobs by Git blob SHA and searched code references for each duplicate filename before deletion.
+- Removed ten byte-identical orphan files: root copies of `accent-marks.png`, `cat-crouch.png`, `cat-front.png`, `cat-leap.png`, `cat-pat-reference.png`, `paw-print.png`, `soft-dot.png`, `sparkle.png`, `star-outline.png`; and unused `snowfall-assets/blue-panel-avatar.png`.
+- Preserved the canonical referenced assets under `snowfall-assets/`, including `widget-panel-avatar.png` used by `desktop-widgets.js`.
+- Rechecked the tracked image tree: no remaining byte-identical image blobs were found.
+- No HTML/CSS/JS references were changed. Static HTML/CSS resource checks and browser smoke tests are being rerun against the deletions before this task is treated as validated.
