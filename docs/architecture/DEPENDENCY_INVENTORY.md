@@ -207,7 +207,7 @@ The count is 26 scripts (the earlier "25" count was stale). All are classic defe
 | Namespace / key | Canonical runtime owner | Readers / integrations | Status |
 |---|---|---|---|
 | `little-phone-demo-v1` (plus legacy communication keys recorded in map) | `app.js` | shell UI; protected communications domain | Protected; schema audit deferred |
-| `little-phone-api-v1` | Shared boundary: `app.js` and `settings.js` | chat request path; settings/export/import | Ownership not yet canonical; P0 audit |
+| `little-phone-api-v1` | `app.js` (normal API config state/save/clear owner) | chat and story request paths; `settings.js` reads summary and performs generic backup restore | Canonical runtime owner is `app.js`; backup restore is a privileged cross-domain write path that bypasses the owner and reloads afterward |
 | `snowfall-desktop-layout-v4` | `desktop.js` | desktop renderer; widget factories | Single-owner migration complete; v3 migration retained |
 | `snowfall-inswidgets-v1` | `widgets-ins.js` | Ins widget factories | Module-local owner |
 | `little-phone-beauty-v1` | `theme.js` | `theme-parts.js` through `window.snowfallTheme` | Single-owner migration complete |
