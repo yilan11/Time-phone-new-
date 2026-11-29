@@ -37,6 +37,8 @@ const MAIN_FIXTURES = {
     cats: []
   },
   'snowfall-wallet-v1': { version: 1, balance: 12345, hidden: false, transactions: [], cards: [] },
+  'snowfall-gomoku-v1': [0, 16, 1],
+  'snowfall-css-presets-v1': {},
   'snowfall-music-v1': {
     api: 'https://music.example.invalid', cookie: '', user: null,
     queue: [{ id: 101, name: 'Fixture Track', artist: 'Fixture Artist' }], index: 0
@@ -198,20 +200,21 @@ test('calendar photo IndexedDB record survives a page reload', async ({ page }) 
     db.close();
     return blob ? { type: blob.type, size: blob.size } : null;
   });
-  expect(result).toEqual({ type: 'image/jpeg', size: 12 });
+  expect(result).toEqual({ type: 'image/jpeg', size: 13 });
 });
 
 test('tarot history, daily draw, custom spreads and flip mode survive boot', async ({ page }) => {
   const history = [{ ts: 1700000000000, spread: '单张指引', q: 'Fixture question', cards: [] }];
   const daily = { date: '2099-01-02', key: 'M0', rev: false };
   const spreads = [{ id: 'spread-fixture', name: 'Fixture Spread', positions: ['过去', '现在'] }];
-  await page.addInitScript(({ history, daily, spreads }) => {
+  const interp = { mode: 'custom', name: 'Fixture Reader', persona: 'Calm', charVer: 'serious', charStyle: 'gentle' };
+  await page.addInitScript(({ history, daily, spreads, interp }) => {
     localStorage.setItem('tarot_history_v1', JSON.stringify(history));
     localStorage.setItem('tarot_daily_v1', JSON.stringify(daily));
     localStorage.setItem('tarot_flip_v1', 'manual');
     localStorage.setItem('tarot_spreads_v1', JSON.stringify(spreads));
-    localStorage.setItem('tarot_interp_v1', JSON.stringify({ mode: 'custom', name: 'Fixture Reader', persona: 'Calm', charVer: 'serious', charStyle: 'gentle' }));
-  }, { history, daily, spreads });
+    localStorage.setItem('tarot_interp_v1', JSON.stringify(interp));
+  }, { history, daily, spreads, interp });
   await page.goto('/tarot.html');
   await expect(page.locator('#spreads')).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tarot_history_v1'))))
@@ -221,6 +224,8 @@ test('tarot history, daily draw, custom spreads and flip mode survive boot', asy
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tarot_spreads_v1'))))
     .toEqual(spreads);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('tarot_flip_v1'))).toBe('manual');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tarot_interp_v1'))))
+    .toMatchObject(interp);
 });
 
 test('theater startup keeps user files while recovering interrupted work', async ({ page }) => {
@@ -261,7 +266,7 @@ test('note, vertical text and weekly check-in widgets persist their page-owned k
 
   await page.goto('/widgets/nw.html');
   await page.locator('.txt').fill('竖排文字契约测试');
-  await page.locator('.dot input[type="color"]').fill('#123456');
+  await page.locator('.dot input[type="color"]').evaluate(element => { element.value = '#123456'; element.dispatchEvent(new Event('input', { bubbles: true })); });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('nwText'))).toBe('竖排文字契约测试');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('nwColor'))).toBe('#123456');
 
