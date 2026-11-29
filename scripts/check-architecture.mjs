@@ -41,6 +41,17 @@ if (layoutOwners.length !== 1 || layoutOwners[0] !== 'desktop.js') {
 } else {
   report('desktop layout persistence has one runtime owner: desktop.js');
 }
+
+const themeStorageKey = 'little-phone-beauty-v1';
+const themeOwners = files
+  .filter(path => extname(path) === '.js' && !relative(root, path).replaceAll('\\\\', '/').startsWith('tests/'))
+  .filter(path => readFileSync(path, 'utf8').includes(themeStorageKey))
+  .map(path => relative(root, path).replaceAll('\\\\', '/'));
+if (themeOwners.length !== 1 || themeOwners[0] !== 'theme.js') {
+  errors.push(`theme persistence must be owned only by theme.js; found: ${themeOwners.join(', ') || '(none)'}`);
+} else {
+  report('theme persistence has one runtime owner: theme.js');
+}
 let jsCount = 0;
 for (const path of files.filter(p => extname(p) === '.js')) {
   const result = spawnSync(process.execPath, ['--check', path], { encoding: 'utf8' });
