@@ -64,8 +64,8 @@ for (const file of files.filter(path => extname(path) === '.html')) {
     checkRelativeRef(value, `HTML ${name}`, relFile);
   }
   const inlineStyles = [
-    ...[...source.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style\\s*>/gi)].map(match => match[1]),
-    ...[...source.matchAll(/\\bstyle\\s*=\\s*(["'])([\\s\\S]*?)\\1/gi)].map(match => match[2])
+    ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(match => match[1]),
+    ...[...source.matchAll(/\bstyle\s*=\s*(["'])([\s\S]*?)\1/gi)].map(match => match[2])
   ];
   for (const css of inlineStyles) checkCssUrls(css, relFile);
 }
