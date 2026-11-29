@@ -58,3 +58,19 @@ test('memory role list consumes read-only contact snapshots', async ({ page }) =
   await page.evaluate(() => window.snowMemory.open());
   await expect(page.locator('#app-memory.active .mem-role').first()).toContainText(contactName);
 });
+
+test('wardrobe uses the read-only profile snapshot when building AI context', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('snowfall-wardrobe-v1', JSON.stringify({
+      items: [{ id: 'wardrobe-contract-fixture', owner: 'user', cat: 'global', name: '测试外套', desc: '蓝色外套', parts: { coat: '长款' } }],
+      cats: []
+    }));
+  });
+  await page.reload();
+
+  const profileName = await page.evaluate(() => window.snowfallCommRead.profile().name);
+  const context = await page.evaluate(() => window.snowWardrobe.inject('kk'));
+  expect(context).toContain(profileName + '的衣柜');
+  expect(context).toContain('测试外套');
+});
