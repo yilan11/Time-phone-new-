@@ -5,7 +5,7 @@ test('main phone shell opens on the home screen', async ({ page }) => {
   await expect(page).toHaveTitle('雪落机');
   await expect(page.locator('main.phone')).toBeVisible();
   await expect(page.locator('#home.screen.active')).toBeVisible();
-  await expect(page.locator('#home .app-grid button').first()).toBeVisible();
+  await expect(page.locator('#home .desktop-stage .desktop-grid .desktop-item').first()).toBeVisible();
 });
 
 const standalonePages = [
