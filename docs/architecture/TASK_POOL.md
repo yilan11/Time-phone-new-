@@ -7,7 +7,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
 - [x] Add browser smoke/contract tests for shell and standalone pages. Playwright Chromium suite passed in GitHub Actions (9/9); notes persistence and desktop v4 retired-widget cleanup fixtures are included.
-- [ ] Complete dependency graph: dynamic selectors, inline scripts, CSS URLs/imports and HTML-app routes.
+- [ ] Complete dependency graph: dynamic selectors, inline scripts, CSS URLs/imports and HTML-app routes. First-pass HTML/iframe/CSS/selector inventory is recorded in `DEPENDENCY_INVENTORY.md`; dynamic concatenation and template coverage remain open.
 
 ## P1 — ownership and dependency direction
 - [ ] Make desktop layout persistence single-owner; migrate `widgets-ins.js` direct writes after behavior tests.
