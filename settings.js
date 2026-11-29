@@ -240,6 +240,7 @@ function build(){
  async function encodeBackupValue(value,seen=new WeakSet()){
   if(value===undefined)return {[IDB_TYPE]:'Undefined'};
   if(typeof value==='number'&&!Number.isFinite(value))return {[IDB_TYPE]:'Number',value:String(value)};
+  if(typeof File!=='undefined'&&value instanceof File)return {[IDB_TYPE]:'File',name:value.name,lastModified:value.lastModified,mime:value.type,data:bytesToBase64(new Uint8Array(await value.arrayBuffer()))};
   if(value instanceof Blob)return {[IDB_TYPE]:'Blob',mime:value.type,data:bytesToBase64(new Uint8Array(await value.arrayBuffer()))};
   if(value instanceof Date)return {[IDB_TYPE]:'Date',value:value.toISOString()};
   if(value instanceof ArrayBuffer)return {[IDB_TYPE]:'ArrayBuffer',data:bytesToBase64(new Uint8Array(value))};
@@ -261,6 +262,7 @@ function build(){
    if(value[IDB_TYPE]==='Map')return new Map((value.entries||[]).map(([key,item])=>[decodeBackupValue(key),decodeBackupValue(item)]));
    if(value[IDB_TYPE]==='Set')return new Set((value.values||[]).map(decodeBackupValue));
    if(value[IDB_TYPE]==='Object')return Object.fromEntries((value.entries||[]).map(([key,item])=>[key,decodeBackupValue(item)]));
+   if(value[IDB_TYPE]==='File')return new File([base64ToBytes(value.data)],value.name||'backup-file',{type:value.mime||'',lastModified:value.lastModified||0});
    if(value[IDB_TYPE]==='Blob')return new Blob([base64ToBytes(value.data)],{type:value.mime||''});
    if(value[IDB_TYPE]==='Date')return new Date(value.value);
    if(value[IDB_TYPE]==='ArrayBuffer')return base64ToBytes(value.data).buffer;
@@ -301,7 +303,7 @@ function build(){
  async function restoreDatabase(snapshot){
   if(!snapshot||typeof snapshot.name!=='string'||!Array.isArray(snapshot.stores))throw new Error('IndexedDB 备份结构无效。');
   let db;
-  try{db=await new Promise((resolve,reject)=>{const request=indexedDB.open(snapshot.name,snapshot.version||1);request.onupgradeneeded=()=>{const target=request.result;for(const item of snapshot.stores){if(target.objectStoreNames.contains(item.name))continue;const store=target.createObjectStore(item.name,{keyPath:item.keyPath===null?undefined:item.keyPath,autoIncrement:!!item.autoIncrement});for(const ix of item.indexes||[])store.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry})}};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error('IndexedDB 打开失败'))})}catch(error){throw new Error('无法打开数据库 '+snapshot.name+'：'+error.message)}
+  try{db=await new Promise((resolve,reject)=>{const request=indexedDB.open(snapshot.name,snapshot.version||1);request.onupgradeneeded=()=>{const target=request.result;for(const item of snapshot.stores){if(target.objectStoreNames.contains(item.name))continue;const options={autoIncrement:!!item.autoIncrement};if(item.keyPath!==null)options.keyPath=item.keyPath;const store=target.createObjectStore(item.name,options);for(const ix of item.indexes||[])store.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry})}};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error('IndexedDB 打开失败'))})}catch(error){throw new Error('无法打开数据库 '+snapshot.name+'：'+error.message)}
   const missing=snapshot.stores.filter(store=>!db.objectStoreNames.contains(store.name));
   if(missing.length){db.close();throw new Error('数据库 '+snapshot.name+' 缺少备份所需的数据表；为避免改写数据库版本，已中止恢复。')}
   try{const names=snapshot.stores.map(store=>store.name);if(names.length){const tx=db.transaction(names,'readwrite');for(const storeSnapshot of snapshot.stores){const store=tx.objectStore(storeSnapshot.name);store.clear();for(const record of storeSnapshot.records||[]){const key=decodeBackupValue(record.key),value=decodeBackupValue(record.value);if(store.keyPath===null)store.put(value,key);else store.put(value)}}await idbDone(tx)}}finally{db.close()}
