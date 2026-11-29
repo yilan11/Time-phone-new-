@@ -25,7 +25,7 @@ node scripts/check-architecture.mjs
 
 ## 浏览器冒烟与存储契约测试
 
-使用 Playwright + Chromium，覆盖主手机壳、独立 HTML 入口，以及备忘录数据保护、桌面布局 v3/v4 迁移、主题 CSS 所有权和主题 JSON 导入导出契约。测试在隔离浏览器上下文中运行，不会触碰真实用户浏览器数据。
+使用 Playwright + Chromium，覆盖主手机壳、独立 HTML 入口、备忘录数据保护、桌面布局 v3/v4 迁移、主题所有权、只读通讯快照、profiles/masks 加载顺序、日历变体差异，以及三个照片小组件的图片/文本持久化。测试在隔离浏览器上下文中运行，不会触碰真实用户浏览器数据。
 
 ```sh
 npm install --no-save --package-lock=false @playwright/test@1.58.2
