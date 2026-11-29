@@ -49,7 +49,7 @@ function sync(){const screen=$('beauty');if(!screen||!screen.classList.contains(
 function watch(){const screen=$('beauty');if(!screen)return;const mo=new MutationObserver(sync);mo.observe(screen,{attributes:true,attributeFilter:['class']});for(const g in PANES){const p=$(PANES[g]);if(p)mo.observe(p,{attributes:true,attributeFilter:['hidden']})}sync()}
 
 /* ---------- 从通讯等 App 进入主题：返回时回到原来的 App ---------- */
-window.snowOpenTheme=(from,pane)=>{window.snowThemeReturn=from||null;if(typeof go==='function')go('beauty');
+window.snowOpenTheme=(from,pane)=>{window.snowThemeReturn=null;if(typeof go==='function')go('beauty');
   const b=document.querySelector(`#beauty .theme-nav [aria-controls="${pane||'themeDesktop'}"]`);if(b)b.click()};
 document.addEventListener('click',e=>{
   const back=e.target.closest('#beauty>header .back');if(!back||!window.snowThemeReturn)return;
