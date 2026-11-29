@@ -6,7 +6,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Map runtime, entrypoints, script order, global APIs, initial storage keys and protected boundary.
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
-- [ ] Add browser smoke/contract tests for shell and standalone pages. Initial Playwright tests and CI workflow are authored; keep open until a real CI run is reviewed.
+- [x] Add browser smoke/contract tests for shell and standalone pages. Playwright Chromium suite passed in GitHub Actions (9/9); notes persistence and desktop v4 retired-widget cleanup fixtures are included.
 - [ ] Complete dependency graph: dynamic selectors, inline scripts, CSS URLs/imports and HTML-app routes.
 
 ## P1 — ownership and dependency direction
