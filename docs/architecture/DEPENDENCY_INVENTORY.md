@@ -107,7 +107,15 @@ Do not rename IDs, classes, `data-*` attributes or iframe routes without searchi
 This document records observed dependencies, not a target design. Re-verify against current code before each migration.
 
 
-## 7. Read-only communications consumer boundary
+## 7. Reused standalone widget implementation
+
+- `widgets/pw.html`, `widgets/pl.html` and `widgets/dc.html` had byte-identical inline JavaScript (2,142 bytes), differing only in the fallback root selector.
+- Extracted the behavior into `widgets/photo-widget-runtime.js`, shared by the three pages through a local external script reference. Their markup, artwork, CSS layout and per-field storage keys remain page-owned.
+- Added browser coverage for each page's image persistence and editable text persistence where present. All three retain their standalone URLs and the preview iframe contract.
+- Other widget pages (`lc`, `wk`, `nt`, `nw`) have distinct behavior and small local persistence helpers; no shared abstraction was justified in this pass.
+- `app-templates/html-app-template.html` remains a generic starter template, not a runtime page.
+
+## 8. Read-only communications consumer boundary
 
 - `app.js` remains the owner of communications state and behavior and was not changed.
 - `comm-read-contract.js` loads after `app.js` and before `worldbook.js`.
