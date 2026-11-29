@@ -61,7 +61,7 @@ A module must not directly mutate another domain's serialized state. Consumers s
 Known risks from the current baseline include:
 - `desktop.js` and `widgets-ins.js` both access `snowfall-desktop-layout-v4`;
 - theme persistence touches `little-phone-beauty-v1` from `theme.js` and `theme-parts.js`;
-- `worldbook.js` now consumes the frozen read-only `window.snowfallCommRead` contract from `comm-read-contract.js`;
+- `worldbook.js`, `memory.js` and `wardrobe.js` consume frozen read-only snapshots from `comm-read-contract.js`;
 - `profiles.js`/`masks.js` deferred-script timing is covered by a browser contract;
 - multiple image copies may be byte-identical, but references must be traced before deletion;
 - `calendar.html` and `calendar-snow.html` have meaningful differences and must not be merged by filename similarity alone.
