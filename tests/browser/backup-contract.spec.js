@@ -40,6 +40,7 @@ test('import without keys preserves matching secrets already stored on this devi
   await page.goto('/index.html');
   await page.evaluate(key => {
     localStorage.setItem(key, JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'fixture-model', key: 'local-device-secret', remember: true }));
+    localStorage.setItem('keep-current-unmentioned-key', 'must remain');
   }, API_KEY);
   await page.reload();
   await openBackupView(page);
@@ -68,6 +69,7 @@ test('import without keys preserves matching secrets already stored on this devi
   expect(restored).toMatchObject({ model: 'imported-model', key: 'local-device-secret', remember: true });
   expect(await page.evaluate(key => localStorage.getItem(key), WORLD_KEY)).toContain('导入的世界书');
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('unrelated')))).toEqual({ shouldNotImport: true });
+  expect(await page.evaluate(() => localStorage.getItem('keep-current-unmentioned-key'))).toBe('must remain');
 });
 
 test('invalid top-level backup is rejected without overwriting existing data', async ({ page }) => {
@@ -181,4 +183,20 @@ test('restore reports exact keys when a rollback write also fails', async ({ pag
   await expect(page.locator('#setDataStatus')).toContainText(WORLD_KEY);
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), WORLD_KEY);
   expect(stored.books[0].name).toBe('新世界书');
+});
+
+
+test('credential-inclusive export retains API credentials and marks the backup accordingly', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'fixture-model', key: 'explicitly-included-secret', remember: true })), API_KEY);
+  await page.reload();
+  await openBackupView(page);
+  await page.locator('#setIncKeys').check();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#setExport').click()
+  ]);
+  const backup = JSON.parse(require('node:fs').readFileSync(await download.path(), 'utf8'));
+  expect(backup.includesKeys).toBe(true);
+  expect(JSON.parse(backup.data[API_KEY]).key).toBe('explicitly-included-secret');
 });
