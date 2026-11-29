@@ -237,3 +237,13 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - GitHub Actions browser run #46296440331 passed all 41 tests (59.3 seconds), including the calendar reminder adapter + localStorage dual-write contract. Architecture check run #46296440416 passed on the same test commit.
 - No business data was migrated, no storage key was renamed, no backup format or allowlist was changed, and no communications runtime was modified.
 - Remaining P0 gaps: strict per-domain validation during backup import, adapter failure/fallback contracts, additional music/Gomoku/mask/worldbook/wardrobe edge fixtures, historical backup-version handling, and a generated read/write-site inventory. Backup inclusion for excluded standalone/widget/IndexedDB data and any change to the existing destructive communications migration require explicit product approval.
+
+
+## Checkpoint — 2026-11-30: approved contact preservation and full backup work
+
+- User decision recorded as ADR-0005: KK is optional; no imported contact or chat history may be filtered by origin, ID, name or migration marker. Complete backup must cover all app-origin localStorage namespaces and all IndexedDB databases/stores/records, including theater, widgets, logs and calendar photo Blobs.
+- Created task branch `architecture/full-data-preservation-2026-11-30` and draft PR #2 targeting the prior governance branch. Formal `main` remains untouched.
+- Added browser tests before runtime changes for legacy/non-KK/group contacts and complete chat histories, all-localStorage export (including unknown namespaces), and IndexedDB Blob export/restore.
+- Removed the destructive contact-filter expression from `app.js`; the existing optional KK helper is still added only when absent.
+- Implemented backup format v2 in `settings.js`: exports all localStorage entries, redacts credentials by default without excluding their records, enumerates IndexedDB databases when supported, serializes Blobs/binary values, and restores v1/v2 payloads while preserving unrelated local data. Added rollback handling for localStorage and existing/new IndexedDB databases.
+- Validation is pending on the final head. Do not treat the v2 backup path as complete until browser CI passes, rollback cases are exercised, and the diff is reviewed. No local browser runtime is available in this execution environment; GitHub Actions is the validation path.
