@@ -87,6 +87,28 @@ The communications runtime and its persisted data are a protected boundary. The 
 5. **Backup coverage gap:** the current exporter scans localStorage keys matching `/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes)/i`. This omits theater studio/theme keys (`rain_theater_studio_v1`, `theater_theme`; selected-character key `snowfall-theater-char-v1` is included), widget keys (`pw*`, `pl*`, `dc*`, `ntText`, `nw*`, `wk*`) and all IndexedDB records. Whether these domains should join user backup is a product decision; do not silently expand or change the backup format.
 6. **Large binary data:** themes, profiles, masks, wardrobe, music and widgets may contain data URLs inside localStorage JSON. Calendar photo is a Blob in IndexedDB. Storage quota and backup size limits need explicit domain-specific handling.
 
+
+
+## 5A. Corrupt / unsupported data recovery behavior (high-risk audit)
+
+The current code does not apply one consistent preservation policy. These are existing behaviors observed in the current source; this inventory does not approve changing them:
+
+| Domain | Read failure / unsupported shape | Startup write behavior | Data-loss risk |
+|---|---|---|---|
+| Main demo/feed | `app.js` falls back to `initial()` if the stored object is malformed or missing required arrays | Communications initialization later writes the in-memory state back to `little-phone-demo-v1` | **High:** malformed prior data can be replaced on boot |
+| Masks | Parse failure leaves the in-memory DB empty; missing/invalid list/current is repaired by `ensure()` | `masks.js` startup calls `ensure()`, which can persist a newly created default mask | **High:** malformed prior mask data can be replaced on boot |
+| Theater studio | Adapter/localStorage parse failure leaves default state | Startup seeds missing starter materials and persists the state | **High:** malformed prior theater data can be replaced during startup |
+| Profiles | Invalid top-level array/record sets `storageReadable=false` | Writes are blocked | **Protected:** fail-closed behavior already exists |
+| Calendar events/preferences | Damaged JSON or invalid shape adds the key to a blocked set | Writes for the damaged key are blocked | **Protected:** fail-closed behavior already exists |
+| Notes demo | Invalid schema marks the record unreadable | Autosave is blocked and original raw value remains | **Protected:** fail-closed behavior already exists |
+| Desktop layout | Invalid/unsupported layout marks layout unreadable | Persistence is gated by readability | Requires dedicated failure-path contract confirmation |
+| Wallet | Invalid or unsupported version falls back to default in memory | No eager write; a later successful wallet operation may write the default-derived state | **Medium/high:** later user action can replace an unsupported wallet record |
+| Memory / worldbook / wardrobe / music / MCP | Parse/shape failures generally fall back to empty/default in memory | No common raw-value preservation lock; a later save may replace the original value | **Medium:** domain-specific behavior needs tests and a recovery policy |
+| Tarot | Adapter read/parse errors return null; adapter write failures are swallowed before local fallback | Key-specific startup and later user actions can write defaults/updated values | **Medium:** adapter error and fallback behavior need isolated tests |
+
+A consistent fail-closed policy would preserve the exact raw value, block writes to that domain, and require an explicit recovery action (export, repair, or deliberate reset). This changes current user-facing behavior and must be approved before implementation. Do not implement a bulk "reset corrupt data to defaults" migration.
+
+
 ## 6. Migration register
 
 | Migration / normalization | Source → target | Trigger | Risk | Status / guard |
