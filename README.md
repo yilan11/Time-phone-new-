@@ -9,6 +9,7 @@
 - [GitHub Copilot 指引](.github/copilot-instructions.md)：Copilot 仓库级约束。
 - [架构地图](docs/architecture/ARCHITECTURE_MAP.md)：入口顺序、模块职责、全局接口、状态存储和已知耦合。
 - [依赖关系清单](docs/architecture/DEPENDENCY_INVENTORY.md)：HTML 入口、iframe 路由、CSS 层叠和高影响选择器。
+- [存储 Schema / Migration 清单](docs/architecture/STORAGE_SCHEMA_INVENTORY.md)：持久化键、数据结构、所有者、迁移行为、备份覆盖和风险。
 - [架构决策记录](docs/architecture/DECISIONS.md)：已确认的边界与迁移决策。
 - [治理任务池](docs/architecture/TASK_POOL.md)：按风险和收益排序的待办。
 - [治理进度](docs/architecture/PROGRESS.md)：已完成批次、提交和验证记录。
@@ -25,7 +26,7 @@ node scripts/check-architecture.mjs
 
 ## 浏览器冒烟与存储契约测试
 
-使用 Playwright + Chromium，覆盖主手机壳、独立 HTML 入口、备忘录数据保护、桌面布局 v3/v4 迁移、主题所有权、只读通讯/消息/个人资料快照、记忆与衣柜读取接口、profiles/masks 加载顺序、日历变体差异，以及三个照片小组件的图片/文本持久化。测试在隔离浏览器上下文中运行，不会触碰真实用户浏览器数据。
+使用 Playwright + Chromium，覆盖主手机壳、独立 HTML 入口、备忘录数据保护、桌面布局 v3/v4 迁移、主题所有权、只读通讯/消息/个人资料快照、记忆与衣柜读取接口、profiles/masks 加载顺序、日历变体差异，以及三个照片小组件的图片/文本持久化。新增跨业务域存储契约覆盖主壳数据保留、档案 commId 回填幂等、钱包未知版本保护、日历双版本与 IndexedDB、塔罗、小剧场和便签/竖排文字/周打卡组件。测试在隔离浏览器上下文中运行，不会触碰真实用户浏览器数据。
 
 ```sh
 npm install --no-save --package-lock=false @playwright/test@1.58.2
