@@ -10,7 +10,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Complete dependency graph: dynamic selectors, inline scripts, CSS URLs/imports and HTML-app routes. First-pass HTML/iframe/CSS/selector inventory is recorded in `DEPENDENCY_INVENTORY.md`; dynamic concatenation and template coverage remain open.
 
 ## P1 — ownership and dependency direction
-- [ ] Make desktop layout persistence single-owner; implementation moved into `desktop.js`, removed the `widgets-ins.js` write and added a static guard. Keep open until the expanded v3/v4 browser contracts pass CI.
+- [x] Make desktop layout persistence single-owner; `desktop.js` is the only runtime owner, `widgets-ins.js` no longer mutates the key, and CI enforces the boundary. v3 migration and v4 retired-widget preservation browser contracts pass.
 - [ ] Define narrow read-only contact contract for worldbook without changing communications behavior.
 - [ ] Verify load-order dependencies, especially `profiles.js` → `masks.js`.
 - [ ] Reconcile `little-phone-beauty-v1` ownership across theme modules.
