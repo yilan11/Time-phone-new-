@@ -13,7 +13,7 @@
 - Consequence: `worldbook.js` contact access must eventually use a narrow read contract, not communications internals.
 
 ## ADR-0003 — Storage ownership is a first-class constraint
-- Status: Proposed; 2026-11-29.
-- Context: Multiple modules touch desktop layout and theme persistence.
-- Decision: Map schemas, migrations, backup/import/export, readers and writers before consolidation. A canonical owner should expose domain operations; consumers should not mutate another domain's serialized state directly.
-- Consequence: No storage migration until schema tests exist.
+- Status: Accepted; 2026-11-30.
+- Context: Multiple modules touched desktop layout persistence. In particular, `widgets-ins.js` performed retired-widget cleanup by directly reading and rewriting `snowfall-desktop-layout-v4`, while `desktop.js` parsed, validated, migrated and persisted the same serialized state.
+- Decision: `desktop.js` is the sole runtime owner of `snowfall-desktop-layout-v4` and the legacy v3 migration. Consumers may provide widget factories and domain data, but must not mutate the desktop layout serialization. The owner normalizes retired `letter` widget records before strict v4 validation and persists the cleaned layout only after a successful read.
+- Consequence: The startup cleanup was moved from `widgets-ins.js` into `desktop.js`. The static architecture checker now enforces the single runtime owner. Browser contracts cover v3-to-v4 migration and v4 retired-widget cleanup while preserving unrelated widget records. Theme persistence remains a separate unresolved ownership issue.
