@@ -1,6 +1,7 @@
 name: Browser smoke tests
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main, 'architecture/**', 'fix/**']
