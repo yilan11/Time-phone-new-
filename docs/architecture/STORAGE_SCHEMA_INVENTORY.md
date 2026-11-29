@@ -111,7 +111,7 @@ The communications runtime and its persisted data are a protected boundary. The 
 | Backup restore | `backup-contract.spec.js` | Per-domain schema validation; rollback failure recovery |
 | Desktop layout | `desktop-layout-storage.spec.js` | V3 migration idempotency and unknown-version preservation |
 | Theme | `theme-storage.spec.js` | Full theme envelope roundtrip and malformed data non-overwrite |
-| Calendar | `calendar-variants.spec.js` | Both variants, adapter/local fallback, damaged data preservation, IndexedDB Blob |
+| Calendar | `calendar-variants.spec.js`, `storage-domain-contract.spec.js` | Both variants, valid/damaged data preservation, IndexedDB Blob retention, and the adapter + localStorage reminder dual-write contract |
 | Notes | `notes-storage.spec.js` | Already covers v1 valid save/reload and malformed preservation |
 | Photo widgets | `widget-template-contract.spec.js` | Add nt/nw/wk and exact per-widget key contracts |
 | Profiles | None dedicated | commId backfill idempotency and malformed top-level preservation |
