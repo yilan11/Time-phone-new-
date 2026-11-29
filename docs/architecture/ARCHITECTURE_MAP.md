@@ -25,7 +25,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 - `profiles.js` consumes `snowRefEditor` from `masks.js`, but profiles loads first; verify call timing.
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
 - `desktop.js` invokes factories from `widgets-ins.js`; desktop layout persistence and retired-widget normalization are owned by `desktop.js` only. `widgets-ins.js` owns only its Ins widget data.
-- `theme.js` and `theme-parts.js` both touch `little-phone-beauty-v1`.
+- `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` reads/writes the global CSS through `window.snowfallTheme.getGlobalCSS()` / `setGlobalCSS()`.
 - `worldbook.js` reads `window.comm`, crossing into protected communications.
 
 ## Storage key inventory (static; schemas not yet audited)
@@ -41,7 +41,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 | `snowfall-music-v1`, `snowfall-mcp-v1`, `snowfall-api-presets-v1` | respective modules; secret audit |
 | `snowfall-errorlog-v1`, `snowfall-time-v1` | `settings.js` |
 | `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `css-presets.js`, `theme-parts.js` |
-| `little-phone-beauty-v1` | `theme.js`, `theme-parts.js` |
+| `little-phone-beauty-v1` | `theme.js` (canonical owner; theme-parts uses the owner API) |
 | `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
 | `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `calendar.html`, `calendar-snow.html`; preferences also read by `desktop.js` |
 | `snowfall-statusbar-v1` | `theme-preview.js` |
