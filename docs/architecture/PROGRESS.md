@@ -217,3 +217,11 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - The same fault-injection test passed after the fix. GitHub Actions browser run #46293332887 passed all 27 tests (49.3 seconds); architecture check run #46293327008 passed on the same runtime-fix commit.
 - Backup format, key allowlist, secret redaction/preservation behavior and successful-import reload behavior remain unchanged. No communications runtime was modified.
 - Scope is compensating rollback for ordinary partial write failures. This is not a database transaction: if the browser also rejects rollback writes, the UI warns with affected keys. Additional recovery testing and per-domain schema validation remain open.
+
+
+## Checkpoint — 2026-11-30: backup rollback failure reporting contract
+
+- Added a second fault-injection case where the import write fails and the compensating rollback write also fails.
+- The browser contract verifies that the UI explicitly reports the exact key whose rollback failed and does not claim the previous data was restored.
+- GitHub Actions browser run #46293599927 passed all 28 tests (54.6 seconds), including both partial-write rollback and rollback-failure reporting. Architecture check run #46293595374 passed on the same test commit.
+- The implementation now has verified behavior for successful import, keyless secret preservation, invalid top-level rejection, partial failure with successful rollback, and explicit warning when rollback itself fails.
