@@ -27,7 +27,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 - `desktop.js` invokes factories from `widgets-ins.js`; desktop layout persistence and retired-widget normalization are owned by `desktop.js` only. `widgets-ins.js` owns only its Ins widget data.
 - `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` reads/writes the global CSS through `window.snowfallTheme.getGlobalCSS()` / `setGlobalCSS()`.
 - `app.js` remains the protected communications state owner. Read-only consumers `worldbook.js`, `memory.js` and `wardrobe.js` use `comm-read-contract.js` (`window.snowfallCommRead`) for frozen contact/profile/message snapshots; none reads mutable `window.comm` state directly.
-- `little-phone-api-v1` remains a shared read/write seam between `app.js` and `settings.js`; API-key retention and backup import/export need contract tests before owner consolidation.
+- `app.js` is the canonical runtime owner of `little-phone-api-v1`; `settings.js` reads its summary and generic backup restore writes the serialized key before a full reload. API-key retention and restore behavior need contract tests; do not describe this as two normal save owners.
 - `settings.js` performs generic backup restore writes across domain keys; future hardening must preserve backup compatibility and guarantee no partial data loss.
 
 ## Storage key inventory (static; schemas not yet audited)
