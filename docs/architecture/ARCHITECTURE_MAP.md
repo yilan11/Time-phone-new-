@@ -22,7 +22,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 | Backend | `mcp-proxy/server.js` |
 
 ## Observed coupling / ownership risks
-- `profiles.js` consumes `snowRefEditor` from `masks.js`, but profiles loads first; verify call timing.
+- `profiles.js` loads before `masks.js` but consumes `window.snowRefEditor` only when a profile detail is opened. A Playwright browser contract verifies both APIs are available and the mask-owned reference editor renders after all deferred scripts load.
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
 - `desktop.js` invokes factories from `widgets-ins.js`; desktop layout persistence and retired-widget normalization are owned by `desktop.js` only. `widgets-ins.js` owns only its Ins widget data.
 - `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` reads/writes the global CSS through `window.snowfallTheme.getGlobalCSS()` / `setGlobalCSS()`.
