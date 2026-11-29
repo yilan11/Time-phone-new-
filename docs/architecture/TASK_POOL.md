@@ -31,7 +31,8 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Add storage-owner checks against unauthorized direct writes.
 - [x] Add baseline backup import/export contracts for default secret redaction, local-secret preservation on keyless import, allowlist filtering and invalid top-level backup rejection (23/23 browser tests passed).
 - [x] Add partial multi-key write failure injection and verify reverse-order rollback restores earlier keys when rollback writes succeed.
-- [ ] Test the explicit rollback-itself-failed warning/recovery path; add per-domain schema validation, historical backup versions and malformed serialized value coverage. The current implementation is compensating rollback, not a database transaction.
+- [x] Test the explicit rollback-itself-failed warning path; the UI names the key whose rollback failed and does not claim restoration (28/28 browser tests passed).
+- [ ] Add per-domain schema validation, historical backup versions and malformed serialized value coverage. The current implementation is compensating rollback, not a database transaction.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
