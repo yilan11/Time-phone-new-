@@ -5,7 +5,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
 - Main script order (26 deferred classic scripts): `kk-knowledge`, `settings`, `mcp`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract. See `DEPENDENCY_INVENTORY.md` for the full dependency and ownership map.
-- Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `widgets/*.html`. The two calendar variants share the event/month/reminder data contract; `calendar.html` additionally has photo-background controls and the `snowfall-calendar-photo-v1` storage namespace. Keep their entrypoints distinct.
+- Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `widgets/*.html`. The two calendar variants share the event/month/reminder data contract; `calendar.html` additionally has photo-background controls and IndexedDB database `snowfall-calendar-photo-v1` (object store `images`, record `background`). Keep their entrypoints distinct.
 - `mcp-proxy/` is a separate Node >=18 service.
 
 ## Responsibility boundaries
@@ -47,10 +47,15 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 | `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
 | `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `calendar.html`, `calendar-snow.html`; preferences also read by `desktop.js` |
 | `snowfall-statusbar-v1` | `theme-preview.js` |
-| `snowfall-calendar-photo-v1` | `calendar.html` (page-specific photo-background capability) |
-| `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` |
+| `snowfall-calendar-photo-v1` | `calendar.html` IndexedDB (`images` / `background`), not localStorage |
+| `rain_theater_studio_v1`, `snowfall-theater-char-v1`, `theater_theme` | `theater.html` |
 | `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1`, `tarot_interp_v1` | `tarot.html` |
 | `nwText`, `nwColor` | `widgets/nw.html` |
+| `ntText` | `widgets/nt.html` |
+| `wkTitle`, `wkDone-YYYY-M-D` | `widgets/wk.html` |
+| `pwImg1`, `pwImg2`, `pwName1`, `pwName2` | `widgets/pw.html` |
+| `plImg1`, `plImg2`, `plTxt` | `widgets/pl.html` |
+| `dcImg1`, `dcImg2` | `widgets/dc.html` |
 
 ## Duplicate binaries
 The first-pass duplicate-image audit found ten byte-identical but unreferenced copies. Removed the root-level duplicates for `accent-marks.png`, four cat sprites, `paw-print.png`, `soft-dot.png`, `sparkle.png`, and `star-outline.png`, plus unused `snowfall-assets/blue-panel-avatar.png`. Canonical `snowfall-assets/` paths remain referenced by `index.html`/`desktop-widgets.js`. The current tracked image tree has no remaining byte-identical duplicate blobs; future binary deduplication still requires a reference audit.
