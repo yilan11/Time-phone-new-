@@ -133,3 +133,12 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Decision ADR-0004: retain both entrypoints; do not blindly merge or delete. Shared-core extraction is deferred pending product direction and a testable presentation contract.
 - Added a browser contract asserting the common calendar core and the distinct photo-background capability. CI validation is pending.
 - Final validation: architecture PR run #46289413089 passed; browser PR run #46289413077 passed all 15 tests (15.6 seconds).
+
+
+## Checkpoint — 2026-11-30: standalone widget duplication audit
+
+- Compared the inline JavaScript in `widgets/pw.html`, `widgets/pl.html` and `widgets/dc.html`; all three had identical 2,142-byte behavior apart from the root fallback selector.
+- Added `widgets/photo-widget-runtime.js` and replaced the three inline copies with a local shared script reference. Unique HTML, CSS, artwork, widget geometry and storage keys were preserved.
+- Added browser contracts for all three pages covering image persistence and editable text persistence where present.
+- Audited `lc`, `wk`, `nt`, `nw`, the iframe preview shell and the generic HTML app template. They have distinct responsibilities; tiny local persistence helpers were not abstracted.
+- Validation: architecture check #46290173694 passed; browser run #46290173665 passed all 18 tests (16.5 seconds).
