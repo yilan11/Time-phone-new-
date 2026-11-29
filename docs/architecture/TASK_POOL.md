@@ -11,7 +11,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P1 — ownership and dependency direction
 - [x] Make desktop layout persistence single-owner; `desktop.js` is the only runtime owner, `widgets-ins.js` no longer mutates the key, and CI enforces the boundary. v3 migration and v4 retired-widget preservation browser contracts pass.
-- [ ] Define narrow read-only contact contract for worldbook without changing communications behavior.
+- [x] Define narrow read-only contact contract for worldbook without changing communications behavior. `comm-read-contract.js` returns frozen snapshots; worldbook consumes it; CI enforces script order and no direct communications access; browser contract passes.
 - [ ] Verify load-order dependencies, especially `profiles.js` → `masks.js`.
 - [x] Reconcile `little-phone-beauty-v1` ownership across theme modules; `theme.js` owns persistence and `theme-parts.js` uses the owner API for JSON import/export, covered by browser tests.
 - [ ] Define storage schema/version/migration ownership per domain.
