@@ -86,3 +86,50 @@ test('invalid top-level backup is rejected without overwriting existing data', a
   const preserved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), WORLD_KEY);
   expect(preserved.books[0].name).toBe('原有数据');
 });
+
+
+test('failed multi-key restore rolls back earlier writes instead of leaving a mixed backup state', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(({ worldKey, memoryKey }) => {
+    localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'old-world', name: '旧世界书' }] }));
+    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: [{ id: 'old-memory', text: '旧记忆' }] } }));
+  }, { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
+  await page.reload();
+  await openBackupView(page);
+
+  await page.evaluate(memoryKey => {
+    const original = Storage.prototype.setItem;
+    let failed = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === memoryKey && !failed) {
+        failed = true;
+        throw new DOMException('simulated quota failure', 'QuotaExceededError');
+      }
+      return original.call(this, key, value);
+    };
+  }, 'snowfall-memory-v1');
+
+  const payload = {
+    app: '雪落机',
+    version: 1,
+    includesKeys: true,
+    data: {
+      [WORLD_KEY]: JSON.stringify({ books: [{ id: 'new-world', name: '新世界书' }] }),
+      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: [{ id: 'new-memory', text: '新记忆' }] } })
+    }
+  };
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#setImport').setInputFiles({
+    name: 'partial-failure.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+
+  await expect(page.locator('#setDataStatus')).toContainText('导入失败');
+  const state = await page.evaluate(({ worldKey, memoryKey }) => ({
+    world: JSON.parse(localStorage.getItem(worldKey)),
+    memory: JSON.parse(localStorage.getItem(memoryKey))
+  }), { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
+  expect(state.world.books[0].name).toBe('旧世界书');
+  expect(state.memory.roles.old[0].text).toBe('旧记忆');
+});
