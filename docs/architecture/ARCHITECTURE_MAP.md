@@ -5,7 +5,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
 - Main script order: `kk-knowledge`, `settings`, `mcp`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
-- Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `widgets/*.html`.
+- Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `widgets/*.html`. The two calendar variants share the event/month/reminder data contract; `calendar.html` additionally has photo-background controls and the `snowfall-calendar-photo-v1` storage namespace. Keep their entrypoints distinct.
 - `mcp-proxy/` is a separate Node >=18 service.
 
 ## Responsibility boundaries
