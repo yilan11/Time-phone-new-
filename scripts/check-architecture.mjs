@@ -26,10 +26,53 @@ function checkRef(source, kind) {
   const path = decodeURIComponent(source.split(/[?#]/, 1)[0]).replace(/^\.\//, '');
   if (!paths.has(path)) errors.push(`${kind} reference missing: ${source}`);
 }
+function checkRelativeRef(source, kind, fromFile) {
+  if (!source || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(source) || source.startsWith('#')) return;
+  let pathname;
+  try { pathname = decodeURIComponent(source.split(/[?#]/, 1)[0]); }
+  catch { errors.push(`${kind} reference has invalid URL encoding in ${fromFile}: ${source}`); return; }
+  if (!pathname) return;
+  const absolute = pathname.startsWith('/')
+    ? resolve(root, `.${pathname}`)
+    : resolve(dirname(join(root, fromFile)), pathname);
+  const target = relative(root, absolute).replaceAll('\\\\', '/');
+  if (target === '..' || target.startsWith('../') || !paths.has(target)) {
+    errors.push(`${kind} reference missing from ${fromFile}: ${source}`);
+  }
+}
+function checkCssUrls(source, fromFile) {
+  for (const match of source.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi)) {
+    const value = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+    checkRelativeRef(value, 'CSS asset', fromFile);
+  }
+}
 if (new Set(scripts).size !== scripts.length) errors.push('duplicate script reference in index.html');
 scripts.forEach(s => checkRef(s, 'script'));
 styles.forEach(s => checkRef(s, 'stylesheet'));
 report(`index.html references: ${scripts.length} scripts, ${styles.length} stylesheets`);
+
+let htmlResourceCount = 0;
+for (const file of files.filter(path => extname(path) === '.html')) {
+  const relFile = relative(root, file).replaceAll('\\\\', '/');
+  const source = readFileSync(file, 'utf8');
+  for (const tag of source.matchAll(/<(script|iframe|img|source|audio|video|link|object|embed|track)\b([^>]*)>/gi)) {
+    const name = tag[1].toLowerCase();
+    const attr = name === 'link' ? 'href' : name === 'object' ? 'data' : 'src';
+    const value = tag[2].match(new RegExp(`\\\\b${attr}\\\\s*=\\\\s*(["'])(.*?)\\\\1`, 'i'))?.[2];
+    if (!value) continue;
+    htmlResourceCount++;
+    checkRelativeRef(value, `HTML ${name}`, relFile);
+  }
+  const inlineStyles = [
+    ...[...source.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style\\s*>/gi)].map(match => match[1]),
+    ...[...source.matchAll(/\\bstyle\\s*=\\s*(["'])([\\s\\S]*?)\\1/gi)].map(match => match[2])
+  ];
+  for (const css of inlineStyles) checkCssUrls(css, relFile);
+}
+for (const file of files.filter(path => extname(path) === '.css')) {
+  checkCssUrls(readFileSync(file, 'utf8'), relative(root, file).replaceAll('\\\\', '/'));
+}
+report(`local HTML resource references checked: ${htmlResourceCount}; CSS url() references checked`);
 
 const desktopLayoutKey = 'snowfall-desktop-layout-v4';
 const layoutOwners = files
