@@ -27,7 +27,8 @@ function checkRef(source, kind) {
   if (!paths.has(path)) errors.push(`${kind} reference missing: ${source}`);
 }
 function checkRelativeRef(source, kind, fromFile) {
-  if (!source || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(source) || source.startsWith('#')) return;
+  if (!source || source.includes('${') || source.includes('{{') || /^var\(/i.test(source.trim()) ||
+      /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(source) || source.startsWith('#')) return;
   let pathname;
   try { pathname = decodeURIComponent(source.split(/[?#]/, 1)[0]); }
   catch { errors.push(`${kind} reference has invalid URL encoding in ${fromFile}: ${source}`); return; }
