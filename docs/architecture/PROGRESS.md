@@ -80,4 +80,4 @@ Complete the selector/HTML route inventory sufficiently to add stable reference 
 - Added a static architecture guard requiring the v4 key to appear in exactly one runtime JavaScript owner: `desktop.js`.
 - Updated ADR-0003, architecture map and dependency inventory.
 - Browser contracts cover v4 retired-widget cleanup while preserving an unrelated widget, plus v3-to-v4 placement migration.
-- Validation pending for this runtime migration: the preceding 10-test suite passed before the ownership change. The new code and expanded tests have been pushed and are awaiting the current GitHub Actions run. Do not mark P1 complete until both architecture and browser checks pass.
+- Validation passed on the migration commit: GitHub Actions architecture check #46286564049 succeeded; Playwright browser run #46286563999 passed all 10 tests in 4.7 seconds. The static guard confirms `desktop.js` is the only runtime JavaScript owner of the v4 key. The P1 desktop-layout ownership task is closed.
