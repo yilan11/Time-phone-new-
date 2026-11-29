@@ -198,3 +198,12 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 ## Evidence correction — API configuration ownership
 
 A targeted search of all `little-phone-api-v1` access sites refined the earlier classification: `app.js` is the normal runtime owner (load/save/clear and `window.snowApi()`). `settings.js` reads the status summary and performs generic backup restore writes before reloading; it is not a competing normal save owner. The governance task is therefore to harden cross-domain backup restore and preserve the owner contract, not to invent a second API-config owner. Architecture and Agent guidance were corrected to reflect this.
+
+
+## Checkpoint — 2026-11-30: main API configuration behavior baseline
+
+- Added `tests/browser/api-config-contract.spec.js` to capture the existing `app.js` owner behavior without making runtime changes.
+- Tests cover: unchecked "remember key" stores an empty key and requires re-entry after reload; checked "remember key" persists the configured key across reload; disabling the text API removes the serialized config and clears the visible key.
+- Synthetic credentials only; no network request or real API key is used.
+- GitHub Actions browser run #46292784749 passed all 26 tests (47.0 seconds), including the three new API configuration contracts; architecture checks on that test commit passed.
+- This confirms the normal API configuration owner is `app.js`. Remaining work is to test and harden `settings.js` generic backup restore as a cross-domain operation, not to create a competing API config owner.
