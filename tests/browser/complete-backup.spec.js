@@ -100,3 +100,67 @@ test('complete backup exports calendar photo IndexedDB Blob and restores it on i
   })).toBe('calendar-photo-fixture');
   expect(await page.evaluate(() => localStorage.getItem('backup-v2-extra'))).toBe('restore this unknown namespace');
 });
+
+
+test('failed IndexedDB restore rolls back localStorage and preserves prior database records', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(async () => {
+    localStorage.setItem('backup-rollback-key', 'before');
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('backup-rollback-db', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('records', { keyPath: 'id' });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('records', 'readwrite');
+      tx.objectStore('records').put({ id: 'old', value: 'keep this record' });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await openBackupView(page);
+
+  const payload = {
+    app: '雪落机',
+    version: 2,
+    includesKeys: true,
+    data: { 'backup-rollback-key': 'after' },
+    indexedDB: [{
+      name: 'backup-rollback-db',
+      version: 1,
+      stores: [{
+        name: 'records',
+        keyPath: 'id',
+        autoIncrement: false,
+        indexes: [],
+        records: [{ key: 'new', value: { missingRequiredKeyPath: true } }]
+      }]
+    }]
+  };
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-indexeddb-restore.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+
+  await expect(page.locator('#setDataStatus')).toContainText('导入失败');
+  expect(await page.evaluate(() => localStorage.getItem('backup-rollback-key'))).toBe('before');
+  const records = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('backup-rollback-db', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const request = db.transaction('records').objectStore('records').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return rows;
+  });
+  expect(records).toEqual([{ id: 'old', value: 'keep this record' }]);
+});
