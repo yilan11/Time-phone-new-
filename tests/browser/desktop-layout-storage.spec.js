@@ -37,3 +37,36 @@ test('retired widget cleanup preserves unrelated v4 widget records', async ({ pa
     preservedMemoPresent: true
   });
 });
+
+test('legacy v3 widget placement migrates to canonical v4 storage', async ({ page }) => {
+  const legacy = {
+    version: 3,
+    pages: 1,
+    current: 0,
+    items: {
+      clock: { page: 0, x: 1, y: 0, w: 2, h: 1 }
+    },
+    widgetSettings: { clock: {} },
+    removedWidgets: []
+  };
+
+  await page.goto('/index.html');
+  await page.evaluate(({ key, value }) => {
+    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.removeItem('snowfall-desktop-layout-v4');
+  }, { key: 'snowfall-desktop-layout-v3', value: legacy });
+  await page.reload();
+
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('snowfall-desktop-layout-v4');
+    if (!raw) return null;
+    const layout = JSON.parse(raw);
+    return {
+      version: layout.version,
+      clock: layout.widgets?.['widget:clock']
+    };
+  })).toMatchObject({
+    version: 4,
+    clock: { typeId: 'clock', page: 0, x: 1, y: 0, w: 2, h: 1, removed: false }
+  });
+});
