@@ -22,6 +22,18 @@ node scripts/check-architecture.mjs
 
 检查主入口脚本/样式表引用是否存在、脚本是否重复、仓库 JavaScript 语法，以及主入口内联脚本语法。该检查由 GitHub Actions 在 PR 和相关分支推送时执行；它不替代浏览器交互回归测试。
 
+## 浏览器冒烟与存储契约测试
+
+使用 Playwright + Chromium，覆盖主手机壳、独立 HTML 入口，以及备忘录的自动保存、刷新恢复和损坏数据保护。测试在隔离浏览器上下文中运行，不会触碰真实用户浏览器数据。
+
+```sh
+npm install --no-save --package-lock=false @playwright/test@1.58.2
+npx playwright install chromium
+npx playwright test --config=tests/browser/playwright.config.js
+```
+
+GitHub Actions 通过 `.github/workflows/browser-smoke.yml` 自动执行。这是第一层基线，不能替代完整通讯、桌面组件或主题交互回归。
+
 ## Agent 协作约束
 
 1. 在隔离 worktree 和独立分支工作；不要直接提交到 `main`。
