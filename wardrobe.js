@@ -15,9 +15,9 @@ let db={items:[],cats:[]};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.items))db={items:v.items,cats:Array.isArray(v.cats)?v.cats:[]}}catch{}
 db.cats.forEach(c=>{if(!c.owner)c.owner='char';if(!Array.isArray(c.roles))c.roles=[]});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('衣柜保存失败：存储空间不足（封面图可以换小一点）。');return false}}
-const roles=()=>{try{return (window.comm&&window.comm.contacts||[]).filter(c=>!c.group).map(c=>({id:c.id,name:c.name}))}catch{return[]}};
+const roles=()=>{try{return (window.snowfallCommRead?snowfallCommRead.contacts():[]).filter(c=>!c.group).map(c=>({id:c.id,name:c.name}))}catch{return[]}};
 // 面具（user 的不同身份）。面具 App 还没做好时，只有「当前的我」。
-const masks=()=>{try{const l=window.snowMasks&&window.snowMasks.list&&window.snowMasks.list();if(Array.isArray(l)&&l.length)return l}catch{}const me=(window.comm&&window.comm.profile&&window.comm.profile.name)||'我';return [{id:'me',name:me+'（当前的我）'}]};
+const masks=()=>{try{const l=window.snowMasks&&window.snowMasks.list&&window.snowMasks.list();if(Array.isArray(l)&&l.length)return l}catch{}const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'我';return [{id:'me',name:me+'（当前的我）'}]};
 const currentMask=()=>{try{return (window.snowMasks&&window.snowMasks.current&&window.snowMasks.current())||'me'}catch{return 'me'}};
 const catsOf=o=>db.cats.filter(c=>c.owner===o);
 const catName=id=>!id||id==='global'?'全局':((db.cats.find(c=>c.id===id)||{}).name||'已删除的分类');
@@ -30,7 +30,7 @@ function visible(roleId){return db.items.filter(it=>canSee(it,roleId))}
 function describe(it){const parts=SLOTS.filter(([k])=>it.parts&&String(it.parts[k]||'').trim()).map(([k,n])=>n+'：'+String(it.parts[k]).trim());return `「${it.name||'未命名'}」${it.desc?'：'+String(it.desc).trim():''}${parts.length?'（'+parts.join('；')+'）':''}`}
 function inject(roleId,limit=2500){
   if(!roleId)return'';const list=visible(roleId);if(!list.length)return'';
-  const me=(window.comm&&window.comm.profile&&window.comm.profile.name)||'用户';let out='';
+  const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'用户';let out='';
   const add=(title,arr)=>{if(!arr.length)return;let t='\n'+title;for(const it of arr){const line='\n· '+describe(it);if(out.length+t.length+line.length>limit)break;t+=line}out+=t};
   add('你的衣柜（你可以穿这些，描写穿着时可以参考）：',list.filter(i=>i.owner==='char'));add(`${me}的衣柜（你知道${me}有这些衣服）：`,list.filter(i=>i.owner!=='char'));
   return out?'\n\n【衣柜，自然地参考，不要逐条复述】'+out:'';
