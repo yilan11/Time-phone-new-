@@ -57,7 +57,7 @@ test('complete backup exports calendar photo IndexedDB Blob and restores it on i
   expect(backup.indexedDB).toEqual(expect.arrayContaining([
     expect.objectContaining({ name: 'snowfall-calendar-photo-v1' })
   ]));
-  expect(JSON.stringify(backup.indexedDB)).toContain('calendar-photo-fixture');
+  expect(JSON.stringify(backup.indexedDB)).toContain(Buffer.from('calendar-photo-fixture').toString('base64'));
 
   await page.goto('/calendar.html');
   await page.evaluate(async () => {
