@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+const { test, expect } = require('@playwright/test');
 
 test('main phone shell opens on the home screen', async ({ page }) => {
   await page.goto('/index.html');
