@@ -67,9 +67,12 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Scope is documentation only; no runtime selectors, stylesheets, persistence or communications behavior changed.
 - This is explicitly a first-pass inventory. Full dynamic concatenation, template and inline-script selector tracing remains open in P0.
 
-### Next bounded task
+### Next bounded tasks
 
-Complete the selector/HTML route inventory sufficiently to add stable reference checks. Then extend the desktop layout browser fixtures to cover v4 restoration and legacy v3 migration before moving retired-widget cleanup into the canonical desktop owner.
+1. Complete dynamic selector and HTML route tracing so reference checks do not miss generated selectors or inline templates.
+2. Audit `little-phone-beauty-v1` access and add theme import/export regression tests before consolidating its owner API.
+3. Define a read-only contact interface for `worldbook.js` without modifying the protected communications domain.
+4. Verify the `profiles.js`/`masks.js` load-order contract.
 
 
 ## Checkpoint — 2026-11-30: desktop layout storage ownership migration
