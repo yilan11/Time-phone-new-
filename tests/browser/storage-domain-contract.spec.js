@@ -281,3 +281,40 @@ test('note, vertical text and weekly check-in widgets persist their page-owned k
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), weekKey)).toMatch(/^[01]{7}$/);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('wkTitle'))).toBe('每周契约测试');
 });
+
+
+test('calendar reminder marker keeps the existing adapter plus localStorage dual-write contract', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = new Date();
+    const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+    const adapter = new Map();
+    window.__calendarAdapter = adapter;
+    window.rain = {
+      storage: {
+        get: async key => adapter.has(key) ? adapter.get(key) : null,
+        set: async (key, value) => { adapter.set(key, value); return true; }
+      }
+    };
+    localStorage.setItem('schedule.calendar.v1', JSON.stringify([
+      { id: 'today-reminder-fixture', date: today, title: 'Adapter reminder fixture', note: 'dual write' }
+    ]));
+    localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify({
+      version: 1, caption: 'Adapter fixture', manualDate: null, decorations: {}
+    }));
+    localStorage.removeItem('schedule.reminded.date');
+  });
+  await page.goto('/calendar.html');
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.calendarReady)).toBe('true');
+
+  const marker = await page.evaluate(() => {
+    const date = new Date();
+    const today = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+    return {
+      expected: today,
+      adapter: window.__calendarAdapter.get('schedule.reminded.date'),
+      local: localStorage.getItem('schedule.reminded.date')
+    };
+  });
+  expect(marker.adapter).toBe(marker.expected);
+  expect(marker.local).toBe(marker.expected);
+});
