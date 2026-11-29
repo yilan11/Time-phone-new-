@@ -10,7 +10,7 @@
 - Status: Accepted; 2026-11-29.
 - Context: `app.js` owns core/communications behavior and is a high-impact integration point.
 - Decision: Do not change communications/chat/contact behavior as incidental cleanup. Audit consumer dependencies; contract changes require isolated tests and explicit review.
-- Consequence: `worldbook.js` contact access must eventually use a narrow read contract, not communications internals.
+- Consequence: Added `comm-read-contract.js` after `app.js` and before `worldbook.js`. It exposes only frozen contact/profile snapshots. `worldbook.js` consumes this read-only API; `app.js` and communications behavior remain unchanged. CI enforces the dependency and script order, and a browser test verifies snapshots cannot mutate source records.
 
 ## ADR-0003 — Storage ownership is a first-class constraint
 - Status: Accepted; 2026-11-30.
