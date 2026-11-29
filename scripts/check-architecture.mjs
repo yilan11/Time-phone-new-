@@ -43,6 +43,7 @@ function checkRelativeRef(source, kind, fromFile) {
 function checkCssUrls(source, fromFile) {
   for (const match of source.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi)) {
     const value = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+    if (value) cssUrlCount++;
     checkRelativeRef(value, 'CSS asset', fromFile);
   }
 }
@@ -52,13 +53,18 @@ styles.forEach(s => checkRef(s, 'stylesheet'));
 report(`index.html references: ${scripts.length} scripts, ${styles.length} stylesheets`);
 
 let htmlResourceCount = 0;
+let cssUrlCount = 0;
 for (const file of files.filter(path => extname(path) === '.html')) {
   const relFile = relative(root, file).replaceAll('\\\\', '/');
   const source = readFileSync(file, 'utf8');
   for (const tag of source.matchAll(/<(script|iframe|img|source|audio|video|link|object|embed|track)\b([^>]*)>/gi)) {
     const name = tag[1].toLowerCase();
-    const attr = name === 'link' ? 'href' : name === 'object' ? 'data' : 'src';
-    const value = tag[2].match(new RegExp(`\\\\b${attr}\\\\s*=\\\\s*(["'])(.*?)\\\\1`, 'i'))?.[2];
+    const attributePattern = name === 'link'
+      ? /\bhref\s*=\s*(["'])(.*?)\1/i
+      : name === 'object'
+        ? /\bdata\s*=\s*(["'])(.*?)\1/i
+        : /\bsrc\s*=\s*(["'])(.*?)\1/i;
+    const value = tag[2].match(attributePattern)?.[2];
     if (!value) continue;
     htmlResourceCount++;
     checkRelativeRef(value, `HTML ${name}`, relFile);
@@ -72,7 +78,7 @@ for (const file of files.filter(path => extname(path) === '.html')) {
 for (const file of files.filter(path => extname(path) === '.css')) {
   checkCssUrls(readFileSync(file, 'utf8'), relative(root, file).replaceAll('\\\\', '/'));
 }
-report(`local HTML resource references checked: ${htmlResourceCount}; CSS url() references checked`);
+report(`local HTML resource references checked: ${htmlResourceCount}; CSS url() references checked: ${cssUrlCount}`);
 
 const desktopLayoutKey = 'snowfall-desktop-layout-v4';
 const layoutOwners = files
