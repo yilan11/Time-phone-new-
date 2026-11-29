@@ -17,7 +17,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Define storage schema/version/migration ownership per domain.
 
 ## P2 — duplicate representations
-- [ ] Trace/canonicalize identical root/assets images after reference audit.
+- [x] Trace/canonicalize identical root/assets images after reference audit. Removed ten unreferenced byte-identical copies after code-reference search; canonical paths remain intact. Current tracked image tree has no duplicate blob SHAs.
 - [ ] Compare calendar page semantics before deciding to share/delete.
 - [ ] Audit standalone pages/templates for copied implementations without erasing standalone contracts.
 - [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
