@@ -18,9 +18,8 @@ test('startup preserves every imported contact and complete chat history regardl
   await page.reload();
 
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), COMM_KEY);
-  expect(stored.contacts).toEqual(fixture.contacts.map(contact =>
-    contact.id === 'ayao' ? { ...contact, avatar: '❄' } : contact
-  ));
+  expect(stored.contacts.filter(contact => contact.id !== 'kk')).toEqual(fixture.contacts);
+  expect(stored.contacts.some(contact => contact.id === 'kk')).toBe(true);
   expect(stored.contacts.find(contact => contact.id === 'role-imported-01').messages).toHaveLength(2);
   expect(stored.contacts.find(contact => contact.id === 'group-foreign').messages[0].text).toBe('group history');
   expect(stored.profile).toEqual(fixture.profile);
