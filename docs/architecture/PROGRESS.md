@@ -84,3 +84,14 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Updated ADR-0003, architecture map and dependency inventory.
 - Browser contracts cover v4 retired-widget cleanup while preserving an unrelated widget, plus v3-to-v4 placement migration.
 - Validation passed on the migration commit: GitHub Actions architecture check #46286564049 succeeded; Playwright browser run #46286563999 passed all 10 tests in 4.7 seconds. The static guard confirms `desktop.js` is the only runtime JavaScript owner of the v4 key. The P1 desktop-layout ownership task is closed.
+
+
+## Checkpoint — 2026-11-30: theme storage ownership migration
+
+- Established `theme.js` as the sole runtime owner of `little-phone-beauty-v1`.
+- Added `window.snowfallTheme.getGlobalCSS()` and `setGlobalCSS(css)`; the setter validates CSS through the existing desktop rule parser, preserves all other theme fields, and persists through the owner's existing save path.
+- Routed `theme-parts.js` bundle export and JSON import through the owner API. Removed its direct read/write of the theme serialization.
+- Extended the static architecture checker to enforce that `theme.js` is the only runtime JavaScript owner of the theme key.
+- Added browser tests for valid updates, invalid CSS rejection without overwriting storage, and theme-parts JSON import/export round-trip.
+- Updated ADR-0003, architecture map, dependency inventory and task pool.
+- Validation passed: architecture check run #46287002105 succeeded; Playwright browser run #46287006207 passed all 12 tests in 13.6 seconds. Theme ownership P1 task is closed.
