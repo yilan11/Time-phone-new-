@@ -1,0 +1,104 @@
+# Dependency inventory — first pass (2026-11-30)
+
+This is a repository-grounded first-pass map of HTML entrypoints, stylesheet attachment points, iframe routes, and high-impact JavaScript selector contracts. It is not a generated exhaustive dependency graph. Dynamic selector construction, selectors inside templates, selectors in inline scripts, and runtime-created DOM still require a deeper audit before any selector renames or CSS ownership changes.
+
+## 1. Main shell
+
+`index.html` is the primary application shell. Its stylesheet order is significant:
+
+1. `style.css` — base phone shell, screens, home grid, chat and common controls.
+2. `snowfall.css` — splash animation.
+3. `wallet.css` — wallet surface.
+4. `profiles.css` — profile views.
+5. `desktop.css` — desktop grid, widgets, widget editor and drag/resize controls.
+6. `theme.css` — theme editor and desktop theme surfaces.
+7. `gomoku.css` — Gomoku app.
+8. `html-apps.css` — iframe-backed HTML app containers.
+9. `ins.css` — broad shared app/widget visual overrides.
+
+The stylesheet order is a cascade contract, not an arbitrary list. A selector or token change must be checked against later overrides, especially `desktop.css`, `theme.css` and `ins.css`.
+
+The shell loads 25 deferred local scripts. Their exact order is recorded in `ARCHITECTURE_MAP.md`; it is an implicit runtime contract because these are classic scripts sharing globals.
+
+## 2. Shell-hosted independent pages
+
+The main shell embeds these standalone HTML documents:
+
+| Host route | Standalone document | Version query |
+|---|---|---|
+| Calendar | `calendar.html` | `snow-split-wallpaper-1` |
+| Theater | `theater.html` | `4` |
+| Tarot | `tarot.html` | `10` |
+| Notes demo | `notes-demo.html` | `2` |
+
+The query strings are cache-busting/version identifiers, not separate source files. Preserve them when changing the embedded app contract.
+
+Other standalone documents:
+
+- `calendar-snow.html` — a separate calendar experience. It shares the title with `calendar.html` but is not assumed to be behaviorally identical.
+- `widgets/index.html` — preview shell embedding seven widget documents: `pw.html`, `pl.html`, `dc.html`, `lc.html`, `wk.html`, `nt.html` and `nw.html`.
+- `app-templates/html-app-template.html` — a template, not a production app route.
+
+Most standalone apps carry their own inline CSS and JavaScript. `notes-demo.html` is the exception in this set: it links `notes-demo.css` and `notes-demo.js`. `theater.html` also reuses `docx-reader.js`.
+
+## 3. CSS footprint and asset references
+
+First-pass selector-block counts from the ten linked stylesheets (a simple brace-based count; not a semantic CSS parser):
+
+| Stylesheet | Approx. blocks | Notable ownership |
+|---|---:|---|
+| `desktop.css` | 372 | desktop grid, widgets, editor and controls |
+| `ins.css` | 345 | broad shared overrides across screens/apps |
+| `style.css` | 254 | phone shell, home, chat, common app surfaces |
+| `wallet.css` | 70 | wallet |
+| `theme.css` | 54 | theme editor and app icon surfaces |
+| `profiles.css` | 23 | profiles |
+| `notes-demo.css` | 24 | standalone notes |
+| `snowfall.css` | 16 | splash |
+| `gomoku.css` | 13 | Gomoku |
+| `html-apps.css` | 2 | iframe wrappers |
+
+No `@import` rules were found in these ten linked stylesheets in this pass. `style.css` references two local wallpaper assets under `snowfall-assets/`; `desktop.css` and `ins.css` contain inline data-URI SVGs. Other listed stylesheets had no `url()` references in this scan.
+
+This is evidence of cascade concentration: `desktop.css`, `ins.css` and `style.css` account for most selector blocks. Do not split or reorder them until selector ownership and override dependencies are traced.
+
+## 4. High-impact selector contracts
+
+### Main shell and navigation
+- `app.js` uses `.screen`, `[data-go]`, `[data-comm-tab]`, `[data-comm-action]`, and active screen selectors such as `#home.active` and `#chat.active`.
+- `nav.js` resolves the active screen via `.screen.active`.
+- `profiles.js` and `theme.js` inspect `.app-grid` and `[data-go]` elements.
+- `style.css` and `ins.css` define shared `.screen`, `.phone`, `.app-grid`, `.back` and composer styles.
+
+### Desktop and widget system
+- `desktop.js` owns the rendered `.desktop-stage`, `.desktop-grid`, `.desktop-item`, `.desktop-pages`, `.desktop-dock`, `.desktop-widget-control`, `.desktop-target` and `.desktop-edge` surfaces.
+- It also moves existing `.app-grid` nodes into desktop grids and moves fixed dock apps into `.desktop-dock`. Tests must assert the rendered desktop DOM, not assume the original `.app-grid` remains populated after initialization.
+- `desktop-widgets.js` creates and edits widget UI and contains a dynamic selector pattern `#${view} header .back`.
+- `widgets-ins.js` creates the Ins widgets and their own click behavior; its `[data-widget-self]` and `[data-no-picker]` attributes are event-routing contracts.
+- `theme.js` scans `.app-grid > button, .desktop-app:not(.desktop-ghost)` and descendant `[id]` fields to construct theme/icon controls.
+
+### Dynamic selectors observed in the first pass
+- `settings.js`: `[data-v="${v}"]` and `[data-view="${k}"] .set-txt`.
+- `desktop-widgets.js`: `#${view} header .back`.
+- `theme-preview.js`: `#beauty .theme-nav [aria-controls="${pane||'themeDesktop'}"]`.
+- Other code uses helper-based ID lookup (for example `$('id')`) and dynamically generated HTML. The regex inventory is therefore incomplete by design.
+
+Do not rename IDs, classes, `data-*` attributes or iframe routes without searching both literal and dynamically generated selectors and testing the affected user flow.
+
+## 5. Cross-boundary risks to keep visible
+
+- `desktop.js` owns the desktop layout key, but `widgets-ins.js` currently performs retired-widget cleanup against `snowfall-desktop-layout-v4` at module startup. This is the concrete P1 single-owner defect. It must be migrated only after the v4 preservation test is stable.
+- `desktop.css` and `ins.css` both style desktop/widget surfaces; ownership is not yet cleanly partitioned.
+- The `#app-calendar` iframe is read by `desktop.js` to update the calendar widget.
+- `theater.html` reuses the shared `docx-reader.js`; this shared script is not an app-shell-only dependency.
+- `calendar.html` and `calendar-snow.html` have overlapping styling/markup but remain separate behavior contracts.
+
+## 6. Remaining work
+
+1. Generate a complete literal selector inventory from all JavaScript, inline scripts, templates and CSS.
+2. Trace selectors built with string concatenation and `innerHTML`, not only template literals.
+3. Map each iframe's owning app module, navigation route, CSS scope and storage keys.
+4. Add architecture checks for broken local HTML/CSS/script references and known protected selectors only after the inventory is validated.
+5. Keep CSS consolidation separate from business-state ownership changes.
+
+This document records observed dependencies, not a target design. Re-verify against current code before each migration.
