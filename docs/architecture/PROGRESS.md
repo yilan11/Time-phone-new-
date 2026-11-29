@@ -40,9 +40,19 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Documentation-only change: no application runtime, communication behavior, persisted data, or production deployment changed.
 - Validation limitation: files were committed through the GitHub API because a local checkout/worktree and browser runtime are not available in this execution environment. The new documentation has not yet received a local diff check or browser test. Existing architecture CI must be observed on this branch/PR before treating CI validation as complete.
 
+
+## Checkpoint — 2026-11-30: initial browser verification harness
+
+- Added Playwright Chromium smoke tests for the primary phone shell and standalone pages: calendar, calendar-snow, theater, tarot and notes demo.
+- Added isolated-browser storage contract tests for notes autosave/reload and preservation of malformed existing data.
+- Added `.github/workflows/browser-smoke.yml`; the test runner is installed ephemerally at a pinned version in CI. No root app build system or runtime dependency was introduced.
+- Updated README and Agent guide with test commands and coverage boundaries.
+- Scope is tests, CI and documentation only. No application runtime, communications code, user data schema or production deployment changed.
+- Validation status: test files and workflow have been committed to this branch, but no local checkout/browser is available in this execution environment. The task remains unverified until GitHub Actions runs and its result is inspected. Do not mark browser tests complete based only on authoring them.
+
 ### Next bounded tasks
 
-1. Restore an executable isolated checkout and browser test environment.
-2. Add browser smoke and persisted-data contract tests.
-3. Complete CSS/dynamic selector/HTML route dependency inventory.
-4. Only then consolidate desktop layout persistence, preserving v4 layout and legacy cleanup behavior.
+1. Inspect the browser-smoke workflow result and repair any harness failures.
+2. Complete CSS/dynamic selector/HTML route dependency inventory.
+3. Add isolated fixtures and browser tests for desktop layout v4 plus legacy `letter` widget cleanup.
+4. Only after those tests pass, consider consolidating desktop-layout storage ownership.
