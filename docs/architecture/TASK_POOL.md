@@ -7,7 +7,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Expand the first-pass dependency inventory into a responsibility graph, exact 26-script load order, storage ownership matrix, public-global inventory and explicit confidence gaps. Exhaustive generated inventories remain open.
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
-- [x] Add browser smoke/contract tests for shell and standalone pages. Playwright Chromium suite passed in GitHub Actions (20/20); coverage includes shell/standalone smoke, notes persistence, desktop v3/v4 storage, theme ownership, read-only contact/message/profile snapshots, memory and wardrobe consumer integration, profiles/masks load order, calendar variant differences and shared photo-widget behavior.
+- [x] Add browser smoke/contract tests for shell and standalone pages. Playwright Chromium suite passed in GitHub Actions (40/40); coverage includes shell/standalone smoke, notes persistence, desktop v3/v4 storage, theme ownership, read-only contact/message/profile snapshots, memory and wardrobe consumer integration, profiles/masks load order, calendar variants, photo widgets, cross-domain storage fixtures, profile migration idempotency, wallet unknown-version protection, IndexedDB, Tarot, Theater and additional widget persistence.
 - [ ] Complete generated dependency graph: all HTML/inline script/style/iframe/local-asset references, all dynamic selectors/templates and CSS cross-references. Current `DEPENDENCY_INVENTORY.md` is a structured first-pass map, not a generated exhaustive graph.
 
 ## P1 — ownership and dependency direction
