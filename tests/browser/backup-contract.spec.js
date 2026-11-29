@@ -18,6 +18,7 @@ test('backup export excludes secrets by default while retaining ordinary domain 
     localStorage.setItem(apiKey, JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'fixture-model', key: 'fixture-secret', remember: true }));
     localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'fixture', name: '保留的世界书' }] }));
     localStorage.setItem(mcpKey, JSON.stringify({ servers: [{ id: 'fixture', name: 'Fixture', token: 'fixture-token', url: 'https://example.invalid/mcp?token=fixture-url-secret' }] }));
+    localStorage.setItem('snowfall-errorlog-v1', JSON.stringify([{ t: 1, kind: 'fixture', text: 'failed https://example.invalid/?token=log-secret' }]));
   }, { apiKey: API_KEY, worldKey: WORLD_KEY, mcpKey: MCP_KEY });
   await page.reload();
 
@@ -34,6 +35,8 @@ test('backup export excludes secrets by default while retaining ordinary domain 
   const mcp = JSON.parse(backup.data[MCP_KEY]);
   expect(mcp.servers[0].token).toBe('');
   expect(mcp.servers[0].url).not.toContain('fixture-url-secret');
+  expect(backup.data['snowfall-errorlog-v1']).toContain('failed');
+  expect(backup.data['snowfall-errorlog-v1']).not.toContain('log-secret');
 });
 
 test('import without keys preserves matching secrets already stored on this device', async ({ page }) => {
