@@ -177,7 +177,7 @@ test('restore reports exact keys when a rollback write also fails', async ({ pag
     buffer: Buffer.from(JSON.stringify(payload))
   });
 
-  await expect(page.locator('#setDataStatus')).toContainText('自动恢复时以下项目失败');
+  await expect(page.locator('#setDataStatus')).toContainText('自动恢复失败');
   await expect(page.locator('#setDataStatus')).toContainText(WORLD_KEY);
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), WORLD_KEY);
   expect(stored.books[0].name).toBe('新世界书');
