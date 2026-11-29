@@ -104,17 +104,17 @@ if (themeOwners.length !== 1 || themeOwners[0] !== 'theme.js') {
 }
 
 const worldbookSource = readFileSync(join(root, 'worldbook.js'), 'utf8');
-if (/window\\.comm\\b|comm\\.contacts\\b/.test(worldbookSource)) {
+if (/window\.comm\b|comm\.contacts\b/.test(worldbookSource)) {
   errors.push('worldbook.js must use the read-only snowfallCommRead contact contract');
-} else if (!/snowfallCommRead\\.contacts\\(\\)/.test(worldbookSource)) {
+} else if (!/snowfallCommRead\.contacts\(\)/.test(worldbookSource)) {
   errors.push('worldbook.js is missing its read-only contact contract call');
 } else {
   report('worldbook uses the read-only contact contract');
 }
 
 const commBridgeIndex = scripts.indexOf('comm-read-contract.js?v=1');
-const appScriptIndex = scripts.findIndex(source => /^app\\.js(?:\\?|$)/.test(source));
-const worldbookScriptIndex = scripts.findIndex(source => /^worldbook\\.js(?:\\?|$)/.test(source));
+const appScriptIndex = scripts.findIndex(source => /^app\.js(?:\?|$)/.test(source));
+const worldbookScriptIndex = scripts.findIndex(source => /^worldbook\.js(?:\?|$)/.test(source));
 if (appScriptIndex < 0 || commBridgeIndex <= appScriptIndex || worldbookScriptIndex <= commBridgeIndex) {
   errors.push('script order must be app.js → comm-read-contract.js → worldbook.js');
 } else {
