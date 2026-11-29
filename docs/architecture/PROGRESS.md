@@ -14,7 +14,8 @@
 4. `node --check` passed for all non-vendor root/nested JS files.
 5. Recorded script order, global APIs, cross-module references, storage namespaces, duplicate binary groups and protected scope.
 6. Added architecture map, ADRs, task pool, static checker and CI workflow.
-7. Extended the storage map to include the calendar, theater, tarot and widget preview data namespaces.
+7. Extended the storage map to include calendar, theater, tarot and widget preview namespaces.
+8. Added a README development entrypoint and explicit Agent collaboration constraints.
 
 ### Findings
 - `desktop.js` and `widgets-ins.js` both write desktop layout state.
@@ -25,4 +26,13 @@
 - Browser regression automation is not configured.
 
 ### Validation status
-`node scripts/check-architecture.mjs` passed: 25 local scripts, 9 stylesheets, 27 JavaScript files and 1 inline shell script checked. `git diff --check` passed. Browser/e2e not run; Playwright/Puppeteer/jsdom and a browser binary are absent in the sandbox. No app runtime, persisted schema, or communications code changed in this checkpoint.
+`node scripts/check-architecture.mjs` passed: 25 local scripts, 9 stylesheets, 27 JavaScript files and 1 inline shell script checked. `git diff --check` passed. The GitHub Actions workflow is committed, but no workflow run is visible yet. Browser/e2e not run; Playwright/Puppeteer/jsdom and a browser binary are absent in the sandbox. No app runtime, persisted schema, or communications code changed in this checkpoint.
+
+### Commits in this governance branch
+- `1c7e9c0` — establish architecture baseline and static checks.
+- `956d8d4` — extend standalone page storage inventory.
+- `ce065b2` — record the standalone inventory checkpoint.
+- `c5632d3` — add README development entrypoint and Agent rules.
+
+### Next bounded candidate
+Make desktop layout storage single-owner by moving retired-widget cleanup into `desktop.js` and removing the direct write from `widgets-ins.js`. This is deferred until a browser-level migration regression test can verify existing v4 layouts and legacy `letter` widget cleanup.
