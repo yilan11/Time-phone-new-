@@ -207,3 +207,13 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - Synthetic credentials only; no network request or real API key is used.
 - GitHub Actions browser run #46292784749 passed all 26 tests (47.0 seconds), including the three new API configuration contracts; architecture checks on that test commit passed.
 - This confirms the normal API configuration owner is `app.js`. Remaining work is to test and harden `settings.js` generic backup restore as a cross-domain operation, not to create a competing API config owner.
+
+
+## Checkpoint — 2026-11-30: partial backup restore rollback
+
+- Added a fault-injection browser contract that fails the second localStorage write during a multi-key import and asserts the first key is restored to its pre-import value.
+- The new contract failed against the original implementation: the first key remained overwritten after the second write threw. GitHub Actions run #46293091311 reproduced the mixed-state defect (26 passed, 1 failed).
+- Updated `settings.js` backup import to prepare values and snapshot all destination values before writing. Writes are tracked; on failure, completed writes are rolled back in reverse order. If rollback itself fails, the UI reports the exact keys that could not be restored rather than claiming success.
+- The same fault-injection test passed after the fix. GitHub Actions browser run #46293332887 passed all 27 tests (49.3 seconds); architecture check run #46293327008 passed on the same runtime-fix commit.
+- Backup format, key allowlist, secret redaction/preservation behavior and successful-import reload behavior remain unchanged. No communications runtime was modified.
+- Scope is compensating rollback for ordinary partial write failures. This is not a database transaction: if the browser also rejects rollback writes, the UI warns with affected keys. Additional recovery testing and per-domain schema validation remain open.
