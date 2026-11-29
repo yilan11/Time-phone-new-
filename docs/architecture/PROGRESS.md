@@ -56,3 +56,17 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 2. Complete CSS/dynamic selector/HTML route dependency inventory.
 3. Add isolated fixtures and browser tests for desktop layout v4 plus legacy `letter` widget cleanup.
 4. Only after those tests pass, consider consolidating desktop-layout storage ownership.
+
+
+## Checkpoint — 2026-11-30: first-pass dependency inventory
+
+- Added `docs/architecture/DEPENDENCY_INVENTORY.md` covering main-shell stylesheet order, standalone HTML/iframe routes, first-pass CSS selector-block counts, local CSS assets, and high-impact selector contracts.
+- Recorded dynamic selector patterns found in `settings.js`, `desktop-widgets.js` and `theme-preview.js`.
+- Recorded the desktop/Ins CSS overlap and the startup storage cleanup in `widgets-ins.js` as a concrete ownership defect to migrate later.
+- Linked the inventory from README and Agent guide.
+- Scope is documentation only; no runtime selectors, stylesheets, persistence or communications behavior changed.
+- This is explicitly a first-pass inventory. Full dynamic concatenation, template and inline-script selector tracing remains open in P0.
+
+### Next bounded task
+
+Complete the selector/HTML route inventory sufficiently to add stable reference checks. Then extend the desktop layout browser fixtures to cover v4 restoration and legacy v3 migration before moving retired-widget cleanup into the canonical desktop owner.
