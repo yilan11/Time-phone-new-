@@ -30,7 +30,9 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 - `app.js` is the canonical runtime owner of `little-phone-api-v1`; `settings.js` reads its summary and generic backup restore writes the serialized key before a full reload. API-key retention and restore behavior need contract tests; do not describe this as two normal save owners.
 - `settings.js` performs generic backup restore writes across domain keys; future hardening must preserve backup compatibility and guarantee no partial data loss.
 
-## Storage key inventory (static; schemas not yet audited)
+## Storage key inventory
+
+The key list below is an index only. See [Storage Schema & Migration Inventory](STORAGE_SCHEMA_INVENTORY.md) for per-domain shapes, owners, validation behavior, migration triggers, backup coverage and open risks.
 | Key | Access |
 |---|---|
 | `little-phone-communications-v1`, `little-phone-demo-v1`, `little-phone-encounter-v1` | `app.js` |
@@ -60,4 +62,4 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 ## Duplicate binaries
 The first-pass duplicate-image audit found ten byte-identical but unreferenced copies. Removed the root-level duplicates for `accent-marks.png`, four cat sprites, `paw-print.png`, `soft-dot.png`, `sparkle.png`, and `star-outline.png`, plus unused `snowfall-assets/blue-panel-avatar.png`. Canonical `snowfall-assets/` paths remain referenced by `index.html`/`desktop-widgets.js`. The current tracked image tree has no remaining byte-identical duplicate blobs; future binary deduplication still requires a reference audit.
 
-All non-vendor JS passed individual `node --check` at the baseline. The repository now has an initial Playwright CI suite for shell/standalone smoke tests and selected storage contracts; this is not yet full domain regression coverage. The app still has no root build/bundling system. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.
+All non-vendor JS passed individual `node --check` at the baseline. The repository now has a Playwright CI suite for shell/standalone smoke tests and selected storage contracts. `STORAGE_SCHEMA_INVENTORY.md` records the current persisted-data contracts and migration register; coverage is expanding domain by domain and is not yet exhaustive. The app still has no root build/bundling system. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.
