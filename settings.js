@@ -248,7 +248,7 @@ function build(){
   if(Array.isArray(value)){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const out=[];for(const item of value)out.push(await encodeBackupValue(item,seen));seen.delete(value);return out}
   if(value instanceof Map){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const entries=[];for(const [key,item] of value)entries.push([await encodeBackupValue(key,seen),await encodeBackupValue(item,seen)]);seen.delete(value);return {[IDB_TYPE]:'Map',entries}}
   if(value instanceof Set){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const values=[];for(const item of value)values.push(await encodeBackupValue(item,seen));seen.delete(value);return {[IDB_TYPE]:'Set',values}}
-  if(value&&typeof value==='object'){const proto=Object.getPrototypeOf(value);if(proto!==Object.prototype&&proto!==null)throw new Error('IndexedDB 数据包含暂不支持的类型 '+(value.constructor?.name||'Object')+'，已中止导出以避免漏备份。');if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const out={};for(const [key,item] of Object.entries(value))out[key]=await encodeBackupValue(item,seen);seen.delete(value);return out}
+  if(value&&typeof value==='object'){const proto=Object.getPrototypeOf(value);if(proto!==Object.prototype&&proto!==null)throw new Error('IndexedDB 数据包含暂不支持的类型 '+(value.constructor?.name||'Object')+'，已中止导出以避免漏备份。');if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const entries=[];for(const [key,item] of Object.entries(value))entries.push([key,await encodeBackupValue(item,seen)]);seen.delete(value);return Object.prototype.hasOwnProperty.call(value,IDB_TYPE)?{[IDB_TYPE]:'Object',entries}:Object.fromEntries(entries)}
   if(typeof value==='bigint')return {[IDB_TYPE]:'BigInt',value:String(value)};
   if(typeof value==='function'||typeof value==='symbol')throw new Error('IndexedDB 数据包含不支持的值，已中止导出以避免漏备份。');
   return value;
@@ -260,6 +260,7 @@ function build(){
    if(value[IDB_TYPE]==='Number')return value.value==='NaN'?NaN:value.value==='Infinity'?Infinity:-Infinity;
    if(value[IDB_TYPE]==='Map')return new Map((value.entries||[]).map(([key,item])=>[decodeBackupValue(key),decodeBackupValue(item)]));
    if(value[IDB_TYPE]==='Set')return new Set((value.values||[]).map(decodeBackupValue));
+   if(value[IDB_TYPE]==='Object')return Object.fromEntries((value.entries||[]).map(([key,item])=>[key,decodeBackupValue(item)]));
    if(value[IDB_TYPE]==='Blob')return new Blob([base64ToBytes(value.data)],{type:value.mime||''});
    if(value[IDB_TYPE]==='Date')return new Date(value.value);
    if(value[IDB_TYPE]==='ArrayBuffer')return base64ToBytes(value.data).buffer;
@@ -275,14 +276,16 @@ function build(){
  async function listDatabaseNames(){if(indexedDB.databases){const list=await indexedDB.databases();return list.map(x=>x.name).filter(Boolean)}return IDB_FALLBACK_DATABASES.slice()}
  async function openDatabase(name,version){return idbRequest(version?indexedDB.open(name,version):indexedDB.open(name))}
  async function readDatabaseSnapshot(name){
-  const db=await openDatabase(name);const snapshot={name:db.name,version:db.version,stores:[]};
-  for(const storeName of Array.from(db.objectStoreNames)){
-   const tx=db.transaction(storeName,'readonly'),done=idbDone(tx),store=tx.objectStore(storeName);
-   const keys=await idbRequest(store.getAllKeys()),values=await idbRequest(store.getAll());
-   snapshot.stores.push({name:storeName,keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:Array.from(store.indexNames).map(indexName=>{const ix=store.index(indexName);return {name:indexName,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry}}),records:await Promise.all(values.map(async(value,i)=>({key:await encodeBackupValue(keys[i]),value:await encodeBackupValue(value)})))});
-   await done;
-  }
-  db.close();return snapshot;
+  const db=await openDatabase(name);
+  try{const snapshot={name:db.name,version:db.version,stores:[]};
+   for(const storeName of Array.from(db.objectStoreNames)){
+    const tx=db.transaction(storeName,'readonly'),done=idbDone(tx),store=tx.objectStore(storeName);
+    const keys=await idbRequest(store.getAllKeys()),values=await idbRequest(store.getAll());
+    snapshot.stores.push({name:storeName,keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:Array.from(store.indexNames).map(indexName=>{const ix=store.index(indexName);return {name:indexName,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry}}),records:await Promise.all(values.map(async(value,i)=>({key:await encodeBackupValue(keys[i]),value:await encodeBackupValue(value)})))});
+    await done;
+   }
+   return snapshot;
+  }finally{db.close()}
  }
  async function exportIndexedDB(){const names=await listDatabaseNames(),out=[];for(const name of names)out.push(await readDatabaseSnapshot(name));return out}
  function validateDatabaseSnapshot(snapshot){
