@@ -249,3 +249,12 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - Validation is pending on the final head. Do not treat the v2 backup path as complete until browser CI passes, rollback cases are exercised, and the diff is reviewed. No local browser runtime is available in this execution environment; GitHub Actions is the validation path.
 
 - First full browser CI run after runtime changes passed 45/45 tests; subsequent preflight validation and extra credential-preservation tests have since been added and require a fresh final CI run.
+
+## Final checkpoint — 2026-11-30: contact preservation and complete backup v2
+
+- Final implementation commit validated: `8b5838a4be810f2b0a6625c0327fd3f94a9ea560` on `architecture/full-data-preservation-2026-11-30`.
+- Communications: removed KK-only filtering and all legacy-name filtering. KK is added only when absent. Unreadable/unsupported communications data is preserved raw and writes are blocked. Browser tests cover both old migration-marker states, legacy/non-KK/group contacts, complete histories and unreadable payloads.
+- Backup: v2 exports every app-origin localStorage key and all enumerated IndexedDB databases/stores/records. It includes theater, widgets, logs and calendar photo Blobs; supports Blob/File/ArrayBuffer/typed-array/Date/Map/Set/BigInt/undefined values and aborts rather than silently dropping unsupported values. Default export redacts recognized credentials, including credentials in diagnostic logs; explicit credential-inclusive export retains them. Import supports v1 and v2, does not delete current data absent from a backup, prevalidates IndexedDB payloads, and rolls back localStorage plus IndexedDB on failures.
+- Validation on the final implementation head: Browser CI run #46299842760 passed **48/48** in 1.3 minutes; Architecture CI run #46299842814 passed. JavaScript syntax was also checked for the changed runtime and test files. Local browser execution remains unavailable; CI is the observed browser evidence.
+- PR #2 is open, draft and unmerged: https://github.com/yilan11/Time-phone-new-/pull/2. It targets the agent-onboarding governance branch; formal `main` remains untouched. No production deployment was performed.
+- Remaining work: strict per-domain schema validation for every localStorage business domain, plus the separate fail-closed policy decision for non-communications domains remains blocked and unchanged.
