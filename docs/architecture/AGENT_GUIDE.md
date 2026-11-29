@@ -61,7 +61,7 @@ A module must not directly mutate another domain's serialized state. Consumers s
 Known risks from the current baseline include:
 - `desktop.js` and `widgets-ins.js` both access `snowfall-desktop-layout-v4`;
 - theme persistence touches `little-phone-beauty-v1` from `theme.js` and `theme-parts.js`;
-- `worldbook.js` reads `window.comm`, crossing into communications;
+- `worldbook.js` now consumes the frozen read-only `window.snowfallCommRead` contract from `comm-read-contract.js`;
 - `profiles.js` and `masks.js` have a load-order concern to verify;
 - multiple image copies may be byte-identical, but references must be traced before deletion;
 - `calendar.html` and `calendar-snow.html` have meaningful differences and must not be merged by filename similarity alone.
@@ -108,7 +108,7 @@ Do not allow multiple agents to independently change the same storage owner, pub
 
 Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
 1. Complete the dependency inventory, including dynamic concatenation and inline/template selectors. The first-pass HTML/CSS/selector inventory is in `DEPENDENCY_INVENTORY.md`; it is not yet exhaustive.
-2. Define a read-only contact contract for `worldbook.js` without changing communications behavior or touching the protected `app.js` domain.
+2. Keep `worldbook.js` on the read-only contact contract; next verify `profiles.js`/`masks.js` load-order assumptions.
 3. Verify `profiles.js`/`masks.js` load-order assumptions and document the stable interface.
 4. Trace duplicate assets and repeated implementations before deletion.
 5. Add enforceable selector and route checks only after the corresponding contracts are validated.
