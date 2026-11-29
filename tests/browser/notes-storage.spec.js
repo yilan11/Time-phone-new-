@@ -31,5 +31,6 @@ test('invalid existing notes data is not overwritten', async ({ page }) => {
   await page.locator('#notes-body').fill('保护原始损坏数据');
   await expect(page.locator('#notes-status')).toContainText('未保存');
 
-  await expect(page.evaluate(key => localStorage.getItem(key), KEY)).resolves.toBe('{invalid-json');
+  const preserved = await page.evaluate(key => localStorage.getItem(key), KEY);
+  expect(preserved).toBe('{invalid-json');
 });
