@@ -48,7 +48,7 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Added `.github/workflows/browser-smoke.yml`; the test runner is installed ephemerally at a pinned version in CI. No root app build system or runtime dependency was introduced.
 - Updated README and Agent guide with test commands and coverage boundaries.
 - Scope is tests, CI and documentation only. No application runtime, communications code, user data schema or production deployment changed.
-- Validation status: test files and workflow have been committed to this branch, but no local checkout/browser is available in this execution environment. The task remains unverified until GitHub Actions runs and its result is inspected. Do not mark browser tests complete based only on authoring them.
+- Validation: GitHub Actions PR run #46285893848 passed all 9 Playwright tests in 4.7 seconds; architecture check run #46285893869 also passed. The first runs exposed and corrected three issues: Playwright 1.58.2 requires a supported runner (pinned to Ubuntu 24.04), the static server needed an explicit repository-root working directory, and the shell test needed to assert the rendered desktop grid rather than the source `.app-grid` after `desktop.js` relocates its nodes. The desktop storage fixture now seeds localStorage on the application origin and reloads before asserting cleanup. Local execution remains unavailable here; CI is the observed browser evidence.
 
 ### Next bounded tasks
 
