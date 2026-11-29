@@ -313,7 +313,7 @@ function build(){
   try{const names=snapshot.stores.map(store=>store.name).filter(name=>db.objectStoreNames.contains(name));if(names.length){const tx=db.transaction(names,'readwrite'),done=idbDone(tx);try{for(const storeSnapshot of snapshot.stores){if(!db.objectStoreNames.contains(storeSnapshot.name))continue;const store=tx.objectStore(storeSnapshot.name);store.clear();for(const record of storeSnapshot.records||[]){const key=decodeBackupValue(record.key),value=decodeBackupValue(record.value);if(store.keyPath===null)store.put(value,key);else store.put(value)}}}catch(error){try{tx.abort()}catch{};try{await done}catch{};throw error}await done}}finally{db.close()}
  }
  $('setExport').addEventListener('click',async()=>{const button=$('setExport');button.disabled=true;try{
-  const inc=$('setIncKeys').checked,data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)||k===LOG_KEY))v=strip(k,v);data[k]=v}
+  const inc=$('setIncKeys').checked,data=Object.create(null);for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)||k===LOG_KEY))v=strip(k,v);data[k]=v}
   const indexedDBData=await exportIndexedDB();
   const out={app:'雪落机',version:2,exportedAt:new Date().toISOString(),includesKeys:inc,data,indexedDB:indexedDBData};
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=el('a');a.href=URL.createObjectURL(blob);const d=new Date();a.download='雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
