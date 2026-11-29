@@ -8,7 +8,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){con
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node}
 function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));if(id==='chat'){state.notices.filter(n=>n.target==='chat').forEach(n=>n.read=true);renderNotices();save();$('messages').scrollTop=$('messages').scrollHeight}if(id==='encounter'){$('storyScroll').scrollTop=$('storyScroll').scrollHeight}if(id==='feed'){state.notices.filter(n=>n.target==='feed').forEach(n=>n.read=true);renderNotices();save()}}
 document.querySelectorAll('[data-go]').forEach(b=>{b.addEventListener('click',()=>go(b.dataset.go));if(b.getAttribute('role')==='button')b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(b.dataset.go)}})});
-function clock(){const now=new Date();const time=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});$('clock').textContent=time;$('bigClock').textContent=time;$('homeDate').textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}clock();setInterval(clock,30000);
+function clock(){const now=window.snowTime?window.snowTime.now():new Date();const time=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});$('clock').textContent=time;$('bigClock').textContent=time;$('homeDate').textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}clock();setInterval(clock,30000);window.snowClock=clock;
 function renderMessages(){const box=$('messages');box.replaceChildren();state.messages.forEach(m=>{const b=el('div','bubble'+(m.mine?' mine':''),m.text);b.append(el('small','',new Date(m.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));box.append(b)});box.scrollTop=box.scrollHeight}
 function message(text,mine){state.messages.push({text,mine,time:Date.now()});save();if(window.commPersist)window.commPersist();renderMessages()}
 const API_CONFIG_KEY='little-phone-api-v1';
@@ -36,6 +36,10 @@ const endpoint=apiConfig.base.endsWith('/chat/completions')?apiConfig.base:apiCo
 const history=state.messages.filter(m=>!m.text.startsWith('【演示回复】')).slice(-30).map(m=>({role:m.mine?'user':'assistant',content:m.text}));
 let systemPrompt='你在虚构小手机中扮演角色。'+(comm.contacts.find(c=>c.id===activeContact)?.persona||'温和自然的阿遥')+'。不要声称能在网页关闭后行动、看到现实环境或主动推送消息。';
 try{if(window.snowWorld)systemPrompt+=window.snowWorld.inject(activeContact,history.slice(-6).map(h=>h.content).join('\n'))}catch(e){console.warn('世界书读取失败',e)}
+try{if(window.snowMasks&&activeContact!=='kk')systemPrompt+=window.snowMasks.inject()}catch(e){console.warn('面具读取失败',e)}
+try{if(window.snowWardrobe)systemPrompt+=window.snowWardrobe.inject(activeContact)}catch(e){console.warn('衣柜读取失败',e)}
+try{if(window.snowMemory)systemPrompt+=window.snowMemory.inject(activeContact,'通讯',{prevAt:state.messages.at(-2)?.time})}catch(e){console.warn('记忆读取失败',e)}
+if(activeContact==='kk'&&window.snowKKKnowledge)systemPrompt+=window.snowKKKnowledge;
 if(activeContact==='kk')systemPrompt+=`
 用户问到雪落机美化时，按以下实际输入限制给出可手动复制的内容。未指定目标且无法判断时，问清是桌面、App 图标还是哪一种小组件。标注粘贴位置和保存步骤；不同输入框的片段分开。你只能给建议，不能声称自动修改或保存项目，也不能声称已发布或已替用户应用。
 桌面：主题 → 桌面美化 → 全局主题 CSS → 配色与文字，最多 1600 字符，仅允许 --ice-text、--ice-muted、--ice-50、--ice-100、--ice-200、--ice-300、--ice-glass、--ice-border、--ice-dock、--theme-accent，值必须是颜色，不用渐变。标题（30 字）、小字（60 字）、纯色背景和统一图标底色属于独立控件。填好后点「保存桌面美化」。
@@ -47,12 +51,12 @@ let reply;
 if(window.snowMcp&&window.snowMcp.active()){
 try{reply=await window.snowMcp.chat({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,onStatus:t=>{$('apiStatus').textContent=t;$('chatStatus').textContent=t}})}
 catch(err){if(err.status)throw new Error(err.message+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||''));throw err}
-message(reply.trim(),false);apiStatus('AI 回复成功。');
+message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
 }else{
 const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
 if(!response.ok)throw new Error('接口返回 HTTP '+response.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[response.status]||'请检查服务商状态。'));
 const data=await response.json();const reply=data?.choices?.[0]?.message?.content;if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
-message(reply.trim(),false);apiStatus('AI 回复成功。');
+message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
 }
 }catch(err){const reason=err.name==='AbortError'?'请求超时（60 秒）。':err instanceof TypeError?'网络请求失败，可能是跨域限制、地址错误或网络不可用。':err.message;apiStatus('回复失败：'+reason);alert('AI 回复失败：'+reason+'\n你的消息已保留，未生成模拟回复。')}finally{clearTimeout(timer);chatBusy=false;button.disabled=false;input.disabled=false;apiStatus($('apiStatus').textContent)}
 });
@@ -131,7 +135,7 @@ window.commPersist=commPersist;
 function commInfo(title,text){$('commDialogTitle').textContent=title;$('commDialogText').textContent=text;if(!$('commDialog').open)$('commDialog').showModal()}
 function commCloseMenu(){$('commMenu').hidden=true;$('commPlus').setAttribute('aria-expanded','false')}
 function commFace(c){const a=el('span','comm-face'+(c.group?' group-face':''));if(c.group){Array.from({length:9},(_,i)=>(c.members||[])[i]||'').forEach(n=>a.append(el('span','',n.slice(0,1))))}else a.textContent=c.avatar||c.name.slice(0,1);return a}
-function commRow(title,subtitle,icon,action){const b=el('button','comm-row');b.type='button';const main=el('span','comm-row-main');main.append(el('strong','',title));if(subtitle)main.append(el('span','comm-preview',subtitle));b.append(el('span','comm-face',icon),main,el('span','comm-chevron','›'));b.onclick=action;return b}
+function commRow(title,subtitle,icon,action){const b=el('button','comm-row');b.type='button';const main=el('span','comm-row-main');main.append(el('strong','',title));if(subtitle)main.append(el('span','comm-preview',subtitle));if(icon)b.append(el('span','comm-face',icon));else b.classList.add('no-face');b.append(main,el('span','comm-chevron','›'));b.onclick=action;return b}
 function commOpenChat(c){if(chatBusy){commInfo('正在回复','请等当前回复结束后再切换角色。');return}activeContact=c.id;state.messages=c.messages;c.unread=false;commPersist();renderMessages();$('chat').querySelector('header b').textContent=c.name;$('chatInput').placeholder='给'+c.name+'发消息…';$('chatEditRole').hidden=!!c.group;go('chat');renderComm()}
 function commTime(t){if(!t)return '';const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})}
 function renderComm(){
@@ -147,7 +151,7 @@ function renderComm(){
  box.append(el('div','comm-section','我的角色 · '+comm.contacts.length));comm.contacts.filter(c=>c.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN')).forEach(c=>{const b=commRow(c.name,c.group?'本机角色群聊':'本机虚构角色',c.avatar||c.name.slice(0,1),()=>commOpenChat(c));box.append(b)});
  }else{
  const card=el('div','comm-profile');const info=el('div');info.append(el('strong','',comm.profile.name),el('small','','QQ号：'+(comm.profile.account==='local-user'?'未填写':comm.profile.account)));const status=el('button','',comm.profile.status||'＋ 状态');status.onclick=()=>{const v=prompt('设置你的状态（最多30字）',comm.profile.status||'');if(v!==null){comm.profile.status=v.trim().slice(0,30);commPersist();renderComm()}};info.append(status);const qr=el('button','','▦');qr.setAttribute('aria-label','我的名片');qr.onclick=()=>go('addFriend');const myFace=el('span','comm-face',/^data:image\//.test(comm.profile.avatar||'')?'':comm.profile.name.slice(0,1));if(/^data:image\//.test(comm.profile.avatar||'')){const im=el('img');im.src=comm.profile.avatar;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';myFace.append(im)}card.append(myFace,info,qr);box.append(card);
- box.append(commRow('钱包','','▤',()=>walletOpen()),commRow('收藏','','☆',()=>commInfo('收藏','收藏功能尚未实现。')),commRow('朋友圈','','▧',()=>go('feed')),commRow('表情','','(≖֊≖)',()=>commInfo('表情','表情管理尚未实现。你可以在聊天输入框中使用手机键盘的表情。')),commRow('设置','','⚙',()=>go('settings')));
+ box.append(commRow('钱包','','',()=>walletOpen()),commRow('收藏','','',()=>commInfo('收藏','收藏功能尚未实现。')),commRow('朋友圈','','',()=>go('feed')),commRow('表情','','',()=>commInfo('表情','表情管理尚未实现。你可以在聊天输入框中使用手机键盘的表情。')),commRow('CSS 美化','跳到主题 App，返回会回到这里','',()=>window.snowOpenTheme?window.snowOpenTheme('communications','themeComm'):go('beauty')),commRow('设置','','',()=>go('settings')));
  }
 }
 let contactAvatarData='';
@@ -166,7 +170,7 @@ $('commSearchToggle').onclick=()=>{if(commTab==='me')commTab='messages';$('commS
 const commActions={group:commGroup,add:()=>go('addFriend'),scan:()=>commInfo('扫一扫','当前版本尚未接入相机或二维码识别，不会申请相机权限。'),pay:()=>walletOpen('pay')};
 document.querySelectorAll('[data-comm-action]').forEach(b=>b.onclick=()=>{commCloseMenu();commActions[b.dataset.commAction]()});
 $('addMore').onclick=()=>commInfo('添加朋友','输入名称可创建本机虚构角色。没有真实账号搜索或好友服务器。');
-$('friendSearchForm').onsubmit=e=>{e.preventDefault();const name=$('friendSearch').value.trim();if(!name)return;const box=$('friendResult');box.replaceChildren();const found=comm.contacts.filter(c=>c.name.includes(name)||c.id===name);found.forEach(c=>box.append(commRow(c.name,'本机已有角色',c.avatar||c.name.slice(0,1),()=>commOpenChat(c))));box.append(commRow('创建角色「'+name+'」','填写人设后保存到本机','＋',()=>commNewRole(name)))};
+$('friendSearchForm').onsubmit=e=>{e.preventDefault();const name=$('friendSearch').value.trim();if(!name)return;const box=$('friendResult');box.replaceChildren();const found=comm.contacts.filter(c=>c.name.includes(name)||c.id===name);found.forEach(c=>box.append(commRow(c.name,'本机已有角色',c.avatar||c.name.slice(0,1),()=>commOpenChat(c))));const pf=window.snowfallProfiles&&window.snowfallProfiles.byCommId(name);if(pf){const added=comm.contacts.find(c=>c.profileId===pf.id);box.prepend(commRow(pf.name,added?'通讯号 '+pf.commId+' · 已在通讯录':'通讯号 '+pf.commId+' · 点击添加到通讯录',pf.name.slice(0,1),()=>{const c=window.snowfallProfiles.addToComm(pf);if(c)commOpenChat(c)}))}box.append(commRow('创建角色「'+name+'」','填写人设后保存到本机','＋',()=>commNewRole(name)))};
 $('friendActions').append(commRow('扫一扫','扫描二维码名片 · 暂未接入','▣',commActions.scan),commRow('手机联系人','不读取手机真实通讯录','♙',()=>commInfo('手机联系人','此网页没有读取真实手机通讯录。添加角色请使用上面的搜索框。')),commRow('建群','与本机角色进入同一个群聊','♧',commGroup),commRow('公众号和服务号','功能尚未接入','···',()=>commInfo('公众号和服务号','当前没有公众号或服务号服务。')));
 // 装饰性名片图案，显式标注不可扫码，避免伪造有效二维码。
 {const ctx=$('commQr').getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,210,210);ctx.fillStyle='#777';for(let y=0;y<25;y++)for(let x=0;x<25;x++)if((x*17+y*13+x*y)%7<3)ctx.fillRect(5+x*8,5+y*8,6,6);for(const [x,y]of [[5,5],[149,5],[5,149]]){ctx.fillRect(x,y,56,56);ctx.clearRect(x+8,y+8,40,40);ctx.fillRect(x+16,y+16,24,24)}ctx.fillStyle='white';ctx.fillRect(77,77,56,56);ctx.fillStyle='#555';ctx.fillRect(85,85,40,40);ctx.fillStyle='white';ctx.font='22px sans-serif';ctx.fillText('通',94,113)}

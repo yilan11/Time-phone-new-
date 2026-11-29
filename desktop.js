@@ -201,11 +201,11 @@ const done=toolbar.querySelector('.desktop-done');
   const entry=!clean.removed&&makeWidget(id,clean);
   if(entry)widgetEntries.push(entry);else removedWidgets.set(id,{...clean,id});
  }
- function drawWidget({card,node,settings},now=new Date()){
+ function drawWidget({card,node,settings},now=(window.snowTime?window.snowTime.now():new Date())){
   if(!card)return;
   card.draw(settings,now);widgetUI.applyLook(node,settings?.look);
  }
- function refreshCards(){const now=new Date();for(const item of items.values())drawWidget(item,now);}
+ function refreshCards(){const now=window.snowTime?window.snowTime.now():new Date();for(const item of items.values())drawWidget(item,now);}
  function returnHome(id,message){
   closeSheet();
   const item=items.get(id);

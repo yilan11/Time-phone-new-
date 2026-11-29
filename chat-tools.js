@@ -1,0 +1,94 @@
+/* 雪落机 · 聊天界面增强
+   1. 像真实聊天 App：每条消息显示双方头像，气泡下面有时间；可选「已读 / 未读」。
+   2. 右上角「⋯」打开「聊天设置」新页面：资料、记忆、已读未读开关、翻译（含粤语）。以后的新功能也放这里。
+   3. 翻译：打开后 ta 的新消息自动翻译，译文显示在气泡下面。默认用副文字 API。
+   每个角色单独设置：联系人 c.tr={on,lang,hide}、c.readReceipt。 */
+(function(){
+if(/[?&]preview=/.test(location.search))return;
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+const LANGS=['简体中文','繁體中文','粤语（广东话口语）','English','日本語','한국어','Français','Deutsch','Español','Русский','ภาษาไทย','Tiếng Việt'];
+const contact=()=>{try{return comm.contacts.find(c=>c.id===activeContact)}catch{return null}};
+const isImg=s=>typeof s==='string'&&/^(data:image\/|https?:\/\/|blob:)/.test(s);
+function avatar(src,name,cls){const a=el('span',cls);if(isImg(src)){const i=el('img');i.src=src;i.alt='';a.append(i)}else a.textContent=(src&&src.length<=2?src:(name||'?').slice(0,1));return a}
+
+/* ---------- 翻译 ---------- */
+const busy=new Set();
+async function translate(text,lang){
+  const c=window.snowSubApi?window.snowSubApi():null;
+  if(!c||!c.enabled||!c.base||!c.key||!c.model)throw Error('还没连接 API（设置 → 副文字 API 或 文字 API）');
+  const endpoint=c.base.endsWith('/chat/completions')?c.base:c.base.replace(/\/+$/,'')+'/chat/completions';
+  const extra=/粤语/.test(lang)?'用地道的粤语口语书面写法（例如：唔、係、嘅、咗、佢、冇、啲），不要用普通话。':'';
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),60000);
+  try{const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model,stream:false,messages:[{role:'system',content:'你是翻译。只输出译文，不解释，保留原文的语气、表情符号和换行。'},{role:'user',content:`翻译成${lang}。${extra}\n\n${text}`}]}),signal:ctl.signal,credentials:'omit'});
+    if(!r.ok)throw Error('接口返回 HTTP '+r.status);const j=await r.json();const out=j?.choices?.[0]?.message?.content;if(!out||!out.trim())throw Error('没有返回译文');return out.trim()}
+  finally{clearTimeout(t)}
+}
+async function translateMsg(c,m){
+  if(!c||!m||m.mine||!c.tr||!c.tr.on)return;const key=c.id+':'+m.time;if(busy.has(key))return;busy.add(key);
+  try{m.tr=await translate(m.text,c.tr.lang||'简体中文');m.trLang=c.tr.lang;commPersist();save();if(c.id===activeContact)renderMessages()}
+  catch(e){if(window.snowLog)window.snowLog('翻译',e.message||String(e))}finally{busy.delete(key)}
+}
+const origMessage=message;
+message=function(text,mine){origMessage(text,mine);if(!mine&&!String(text).startsWith('【演示回复】')){const c=contact();const m=state.messages.at(-1);if(c&&c.tr&&c.tr.on)translateMsg(c,m)}};
+
+/* ---------- 头像 + 时间 + 已读 ---------- */
+const fmt=t=>{const d=new Date(t||Date.now()),now=new Date();const hm=d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+  if(d.toDateString()===now.toDateString())return hm;const y=new Date(now);y.setDate(now.getDate()-1);if(d.toDateString()===y.toDateString())return '昨天 '+hm;
+  return (d.getFullYear()===now.getFullYear()?'':d.getFullYear()+'/')+(d.getMonth()+1)+'/'+d.getDate()+' '+hm};
+const origRender=renderMessages;
+renderMessages=function(){
+  origRender();const c=contact();const box=$('messages');if(!box)return;const bubbles=[...box.querySelectorAll(':scope>.bubble')];
+  const me=(typeof comm!=='undefined'&&comm.profile)||{};
+  let lastTheirs=-1;state.messages.forEach((m,i)=>{if(!m.mine)lastTheirs=i});
+  let prevTime=0;
+  state.messages.forEach((m,i)=>{const b=bubbles[i];if(!b)return;
+    if(m.tr&&!m.mine&&!(c&&c.tr&&c.tr.hide)){const t=el('div','bubble-tr',m.tr);b.insertBefore(t,b.querySelector('small')||null)}
+    const small=b.querySelector(':scope>small');if(small)small.remove();
+    // 隔了 5 分钟以上，中间显示一行时间（真实聊天 App 的样子）
+    if(!prevTime||(m.time||0)-prevTime>5*60*1000)box.insertBefore(el('div','msg-divider',fmt(m.time)),b);prevTime=m.time||prevTime;
+    const row=el('div','msg-row'+(m.mine?' mine':''));const col=el('div','msg-col');box.insertBefore(row,b);
+    const face=m.mine?avatar(me.avatar,me.name||'我','chat-face'):avatar(c&&c.avatar,c&&c.name,'chat-face');
+    const meta=el('div','msg-meta');meta.append(el('span','msg-time',new Date(m.time||Date.now()).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})));
+    if(m.mine&&c&&c.readReceipt){const read=i<lastTheirs||(i===state.messages.length-1&&false);meta.append(el('span','msg-read'+(read?' is-read':''),read?'已读':'未读'))}
+    col.append(b,meta);row.append(face,col)});
+  box.scrollTop=box.scrollHeight;
+};
+
+/* ---------- 聊天设置页（点右上角 ⋯ 进入） ---------- */
+function screen(){let s=$('chatSettings');if(s)return s;s=el('section','screen');s.id='chatSettings';
+  s.innerHTML='<header><button class="back" aria-label="返回聊天">‹</button><b>聊天设置</b></header><div class="wb-body cs-body" id="csBody"></div>';
+  document.querySelector('.phone').append(s);s.querySelector('.back').onclick=()=>{go('chat');renderMessages()};return s}
+function row(label,sub){const r=el('div','cs-row');const t=el('span','cs-text');t.append(el('b','',label));if(sub)t.append(el('small','',sub));r.append(t);return r}
+function toggle(r,on,fn){const i=el('input');i.type='checkbox';i.className='cs-switch';i.checked=!!on;i.onchange=()=>fn(i.checked);r.append(i);return i}
+function open(){
+  const c=contact();if(!c)return;const s=screen();const b=$('csBody');b.replaceChildren();
+  const head=el('div','cs-card cs-head');head.append(avatar(c.avatar,c.name,'cs-avatar'));const ht=el('div','cs-text');ht.append(el('b','',c.name),el('small','',c.group?'群聊':(c.commId?'通讯号 '+c.commId:'本机角色')));head.append(ht);b.append(head);
+  // 资料
+  const g1=el('div','cs-card');
+  const edit=row('编辑资料','名字、人设、头像');edit.classList.add('cs-link');edit.append(el('i','cs-chev','›'));edit.onclick=()=>{if(!c.group)commEditRole(c)};g1.append(edit);
+  const mem=row('ta 的记忆','核心设定、记住的事、书签');mem.classList.add('cs-link');mem.append(el('i','cs-chev','›'));mem.onclick=()=>{if(window.snowMemory)window.snowMemory.open(c.id)};g1.append(mem);
+  b.append(el('h4','cs-h','资料'),g1);
+  // 显示
+  const g2=el('div','cs-card');const rr=row('显示已读 / 未读','我发的消息下面显示 ta 有没有读');toggle(rr,c.readReceipt,v=>{c.readReceipt=v;commPersist()});g2.append(rr);
+  b.append(el('h4','cs-h','显示'),g2);
+  // 翻译
+  const g3=el('div','cs-card');const tr=c.tr||{};
+  const r1=row('翻译 ta 的消息','新消息自动翻译，译文显示在气泡下面');const sw=toggle(r1,tr.on,()=>persist());g3.append(r1);
+  const r2=row('翻译成');const sel=el('select','cs-select');LANGS.forEach(l=>{const o=el('option','',l);o.value=l;sel.append(o)});const other=el('option','','其他语言或方言…');other.value='__other';sel.append(other);
+  const curLang=tr.lang||'简体中文';if(!LANGS.includes(curLang)){const o=el('option','',curLang);o.value=curLang;sel.insertBefore(o,other)}sel.value=curLang;r2.append(sel);g3.append(r2);
+  const r3=row('暂时隐藏译文');const hide=toggle(r3,tr.hide,()=>persist());g3.append(r3);
+  const r4=row('翻译最近 10 条');r4.classList.add('cs-link');const tip=el('small','cs-tip','默认用副文字 API，没填就用主文字 API。');g3.append(r4,tip);
+  function persist(){c.tr={on:sw.checked,lang:sel.value,hide:hide.checked};commPersist()}
+  sel.onchange=()=>{if(sel.value==='__other'){const v=prompt('翻译成什么语言或方言？比如：闽南语、四川话、意大利语');if(v&&v.trim()){const o=el('option','',v.trim().slice(0,20));o.value=v.trim().slice(0,20);sel.insertBefore(o,other);sel.value=o.value}else sel.value=(c.tr&&c.tr.lang)||'简体中文'}persist()};
+  r4.onclick=async()=>{if(r4.dataset.busy)return;if(!sw.checked){sw.checked=true;persist()}r4.dataset.busy='1';tip.textContent='正在翻译…';
+    const list=c.messages.filter(m=>!m.mine&&!String(m.text).startsWith('【演示回复】')).slice(-10).filter(m=>!m.tr||m.trLang!==sel.value);
+    try{for(const m of list){m.tr=await translate(m.text,sel.value);m.trLang=sel.value}commPersist();save();tip.textContent=list.length?`翻译好了 ${list.length} 条。`:'最近的消息都已经翻译过了。'}catch(e){tip.textContent='翻译失败：'+(e.message||e)}delete r4.dataset.busy};
+  b.append(el('h4','cs-h','翻译'),g3);
+  b.append(el('p','cs-foot','更多聊天功能做好后会放在这里。'));
+  go('chatSettings');
+}
+function init(){const b=$('chatEditRole');if(!b)return;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';b.setAttribute('aria-label','聊天设置');b.classList.add('chat-more');b.onclick=open;renderMessages()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+window.snowTranslate=translate;window.snowChatSettings=open;
+})();
