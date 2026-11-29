@@ -285,6 +285,16 @@ function build(){
   db.close();return snapshot;
  }
  async function exportIndexedDB(){const names=await listDatabaseNames(),out=[];for(const name of names)out.push(await readDatabaseSnapshot(name));return out}
+ function validateDatabaseSnapshot(snapshot){
+  if(!snapshot||typeof snapshot.name!=='string'||!snapshot.name||!Number.isInteger(snapshot.version)||snapshot.version<1||!Array.isArray(snapshot.stores))throw new Error('IndexedDB 备份结构无效。');
+  const storeNames=new Set();for(const store of snapshot.stores){
+   if(!store||typeof store.name!=='string'||!store.name||storeNames.has(store.name)||!Array.isArray(store.records)||!Array.isArray(store.indexes))throw new Error('IndexedDB 数据表结构无效：'+(store?.name||'未知'));
+   storeNames.add(store.name);if(store.keyPath!==null&&typeof store.keyPath!=='string'&&!Array.isArray(store.keyPath))throw new Error('IndexedDB keyPath 无效：'+store.name);
+   for(const index of store.indexes)if(!index||typeof index.name!=='string'||(typeof index.keyPath!=='string'&&!Array.isArray(index.keyPath)))throw new Error('IndexedDB 索引结构无效：'+store.name);
+   for(const record of store.records){if(!record||!Object.prototype.hasOwnProperty.call(record,'key')||!Object.prototype.hasOwnProperty.call(record,'value'))throw new Error('IndexedDB 记录结构无效：'+store.name);decodeBackupValue(record.key);decodeBackupValue(record.value)}
+  }
+  return true;
+ }
  async function restoreDatabase(snapshot){
   if(!snapshot||typeof snapshot.name!=='string'||!Array.isArray(snapshot.stores))throw new Error('IndexedDB 备份结构无效。');
   let db;
@@ -308,7 +318,8 @@ function build(){
   const j=JSON.parse(await f.text());if(!j||j.app!=='雪落机'||![1,2].includes(j.version)||!j.data||typeof j.data!=='object'||Array.isArray(j.data))throw new Error('这不是受支持的雪落机备份文件。');
   const keys=Object.keys(j.data);if(!keys.length&&!(j.version===2&&Array.isArray(j.indexedDB)&&j.indexedDB.length))throw new Error('备份里没有内容。');
   if(keys.some(k=>typeof j.data[k]!=='string'))throw new Error('备份数据格式无效；未修改本机数据。');
-  const dbPayload=j.version===2?(j.indexedDB||[]):[];if(!Array.isArray(dbPayload))throw new Error('IndexedDB 备份格式无效。');
+  if(j.version===2&&!Array.isArray(j.indexedDB))throw new Error('IndexedDB 备份格式无效。');
+  const dbPayload=j.version===2?j.indexedDB:[],seenDBs=new Set();for(const snapshot of dbPayload){validateDatabaseSnapshot(snapshot);if(seenDBs.has(snapshot.name))throw new Error('备份中存在重复数据库：'+snapshot.name);seenDBs.add(snapshot.name)}
   const dbNames=await listDatabaseNames(),dbBefore=[];for(const name of dbPayload)if(dbNames.includes(name.name))dbBefore.push(await readDatabaseSnapshot(name.name));
   if(!confirm('导入将恢复 '+keys.length+' 项本地数据及 '+dbPayload.length+' 个 IndexedDB 数据库；备份中不存在的其他本机数据不会删除。确定吗？'))return;
   const updates=keys.map(k=>({key:k,value:!j.includesKeys&&(SECRET.test(k)||/music-v1$/.test(k))?preserveSecrets(k,j.data[k]):j.data[k]}));
