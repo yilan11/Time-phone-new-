@@ -123,3 +123,12 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - No HTML/CSS/JS references were changed. Static HTML/CSS resource checks and browser smoke tests are being rerun against the deletions before this task is treated as validated.
 
 - Final validation for this cleanup: architecture PR run #46289087739 passed; browser PR run #46289087725 passed all 14 tests. No broken local HTML/CSS resources or browser smoke regressions were observed.
+
+
+## Checkpoint — 2026-11-30: calendar variant semantic audit
+
+- Compared both full standalone documents, including IDs, CSS footprint, inline script blocks, public storage namespaces and named functions.
+- Confirmed both pages share the schedule event/month/reminder core and the same three schedule namespaces.
+- Confirmed `calendar.html` additionally owns photo-background UI (`bgFile`, `bgPick`, `bgReset`, `bgStatus`), photo styles/logic and `snowfall-calendar-photo-v1`; `calendar-snow.html` does not.
+- Decision ADR-0004: retain both entrypoints; do not blindly merge or delete. Shared-core extraction is deferred pending product direction and a testable presentation contract.
+- Added a browser contract asserting the common calendar core and the distinct photo-background capability. CI validation is pending.
