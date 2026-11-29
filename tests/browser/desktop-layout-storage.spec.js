@@ -20,11 +20,11 @@ test('retired widget cleanup preserves unrelated v4 widget records', async ({ pa
     }
   };
 
-  await page.addInitScript(({ key, value }) => {
+  await page.goto('/index.html');
+  await page.evaluate(({ key, value }) => {
     localStorage.setItem(key, JSON.stringify(value));
   }, { key: KEY, value: fixture });
-
-  await page.goto('/index.html');
+  await page.reload();
 
   await expect.poll(() => page.evaluate(key => {
     const layout = JSON.parse(localStorage.getItem(key));
