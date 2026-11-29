@@ -62,6 +62,8 @@ No `@import` rules were found in these ten linked stylesheets in this pass. `sty
 
 This is evidence of cascade concentration: `desktop.css`, `ins.css` and `style.css` account for most selector blocks. Do not split or reorder them until selector ownership and override dependencies are traced.
 
+The binary reference audit removed ten byte-identical orphan copies (root-level duplicates of splash sprites/decor assets and the unused `snowfall-assets/blue-panel-avatar.png`). The referenced `snowfall-assets/` canonical copies and `snowfall-assets/widget-panel-avatar.png` remain. The tracked image tree was rechecked and has no remaining duplicate blob SHAs.
+
 ## 4. High-impact selector contracts
 
 ### Main shell and navigation
