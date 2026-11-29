@@ -17,3 +17,10 @@
 - Context: Multiple modules touched desktop layout and theme persistence. `widgets-ins.js` directly rewrote `snowfall-desktop-layout-v4`; `theme-parts.js` directly read and rewrote the `css` field inside `little-phone-beauty-v1`, while `theme.js` already owned validation, state and persistence for the complete theme record.
 - Decision: `desktop.js` is the sole runtime owner of `snowfall-desktop-layout-v4` and legacy v3 migration. `theme.js` is the sole runtime owner of `little-phone-beauty-v1`; consumers use narrow operations on `window.snowfallTheme` instead of reading or mutating the serialized record. Owners validate inputs and preserve unrelated fields.
 - Consequence: Retired desktop widget cleanup moved from `widgets-ins.js` into `desktop.js`. Theme bundle import/export now uses `getGlobalCSS()` and `setGlobalCSS()` on the theme owner API. The static architecture checker enforces both single-owner boundaries. Browser contracts cover v3-to-v4 migration, v4 retired-widget cleanup, theme CSS updates, and theme-parts JSON import/export.
+
+
+## ADR-0004 — Preserve distinct calendar entrypoints until convergence is a product decision
+- Status: Accepted; 2026-11-30.
+- Context: `calendar.html` and `calendar-snow.html` share the schedule event, month navigation and reminder core and use the same schedule storage namespaces. They are not identical: `calendar.html` includes photo-background controls, related styles and the separate `snowfall-calendar-photo-v1` namespace.
+- Decision: Keep both standalone entrypoints and their existing routes. Do not delete either file or perform a blind merge. Any shared-core extraction must preserve the photo-background capability and both pages' presentation contracts, and should follow a product decision about their intended long-term relationship.
+- Consequence: Added a browser contract for their shared core and distinct photo-background feature. The implementation remains duplicated for now; consolidation is deferred rather than assumed.
