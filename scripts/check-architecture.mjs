@@ -103,13 +103,15 @@ if (themeOwners.length !== 1 || themeOwners[0] !== 'theme.js') {
   report('theme persistence has one runtime owner: theme.js');
 }
 
-const worldbookSource = readFileSync(join(root, 'worldbook.js'), 'utf8');
-if (/window\.comm\b|comm\.contacts\b/.test(worldbookSource)) {
-  errors.push('worldbook.js must use the read-only snowfallCommRead contact contract');
-} else if (!/snowfallCommRead\.contacts\(\)/.test(worldbookSource)) {
-  errors.push('worldbook.js is missing its read-only contact contract call');
-} else {
-  report('worldbook uses the read-only contact contract');
+for (const consumer of ['worldbook.js', 'memory.js', 'wardrobe.js']) {
+  const source = readFileSync(join(root, consumer), 'utf8');
+  if (/window\.comm\b|comm\.contacts\b|comm\.profile\b/.test(source)) {
+    errors.push(consumer + ' must use the read-only snowfallCommRead contract');
+  } else if (!/snowfallCommRead/.test(source)) {
+    errors.push(consumer + ' is missing the read-only communications contract');
+  } else {
+    report(consumer + ' uses the read-only communications contract');
+  }
 }
 
 const commBridgeIndex = scripts.indexOf('comm-read-contract.js?v=1');
