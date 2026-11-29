@@ -238,12 +238,16 @@ function build(){
  const bytesToBase64=bytes=>{let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary)};
  const base64ToBytes=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
  async function encodeBackupValue(value,seen=new WeakSet()){
+  if(value===undefined)return {[IDB_TYPE]:'Undefined'};
+  if(typeof value==='number'&&!Number.isFinite(value))return {[IDB_TYPE]:'Number',value:String(value)};
   if(value instanceof Blob)return {[IDB_TYPE]:'Blob',mime:value.type,data:bytesToBase64(new Uint8Array(await value.arrayBuffer()))};
   if(value instanceof Date)return {[IDB_TYPE]:'Date',value:value.toISOString()};
   if(value instanceof ArrayBuffer)return {[IDB_TYPE]:'ArrayBuffer',data:bytesToBase64(new Uint8Array(value))};
   if(ArrayBuffer.isView(value))return {[IDB_TYPE]:'TypedArray',name:value.constructor.name,data:bytesToBase64(new Uint8Array(value.buffer,value.byteOffset,value.byteLength))};
   if(Array.isArray(value)){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const out=[];for(const item of value)out.push(await encodeBackupValue(item,seen));seen.delete(value);return out}
-  if(value&&typeof value==='object'){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const out={};for(const [key,item] of Object.entries(value))out[key]=await encodeBackupValue(item,seen);seen.delete(value);return out}
+  if(value instanceof Map){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const entries=[];for(const [key,item] of value)entries.push([await encodeBackupValue(key,seen),await encodeBackupValue(item,seen)]);seen.delete(value);return {[IDB_TYPE]:'Map',entries}}
+  if(value instanceof Set){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const values=[];for(const item of value)values.push(await encodeBackupValue(item,seen));seen.delete(value);return {[IDB_TYPE]:'Set',values}}
+  if(value&&typeof value==='object'){const proto=Object.getPrototypeOf(value);if(proto!==Object.prototype&&proto!==null)throw new Error('IndexedDB 数据包含暂不支持的类型 '+(value.constructor?.name||'Object')+'，已中止导出以避免漏备份。');if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const out={};for(const [key,item] of Object.entries(value))out[key]=await encodeBackupValue(item,seen);seen.delete(value);return out}
   if(typeof value==='bigint')return {[IDB_TYPE]:'BigInt',value:String(value)};
   if(typeof value==='function'||typeof value==='symbol')throw new Error('IndexedDB 数据包含不支持的值，已中止导出以避免漏备份。');
   return value;
@@ -251,6 +255,10 @@ function build(){
  function decodeBackupValue(value){
   if(Array.isArray(value))return value.map(decodeBackupValue);
   if(value&&typeof value==='object'){
+   if(value[IDB_TYPE]==='Undefined')return undefined;
+   if(value[IDB_TYPE]==='Number')return value.value==='NaN'?NaN:value.value==='Infinity'?Infinity:-Infinity;
+   if(value[IDB_TYPE]==='Map')return new Map((value.entries||[]).map(([key,item])=>[decodeBackupValue(key),decodeBackupValue(item)]));
+   if(value[IDB_TYPE]==='Set')return new Set((value.values||[]).map(decodeBackupValue));
    if(value[IDB_TYPE]==='Blob')return new Blob([base64ToBytes(value.data)],{type:value.mime||''});
    if(value[IDB_TYPE]==='Date')return new Date(value.value);
    if(value[IDB_TYPE]==='ArrayBuffer')return base64ToBytes(value.data).buffer;
