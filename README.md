@@ -8,6 +8,7 @@
 - [AI Agent 开发指南](docs/architecture/AGENT_GUIDE.md)：架构原则、保护边界、改动流程、测试等级和并行协作协议。
 - [GitHub Copilot 指引](.github/copilot-instructions.md)：Copilot 仓库级约束。
 - [架构地图](docs/architecture/ARCHITECTURE_MAP.md)：入口顺序、模块职责、全局接口、状态存储和已知耦合。
+- [依赖关系清单](docs/architecture/DEPENDENCY_INVENTORY.md)：HTML 入口、iframe 路由、CSS 层叠和高影响选择器。
 - [架构决策记录](docs/architecture/DECISIONS.md)：已确认的边界与迁移决策。
 - [治理任务池](docs/architecture/TASK_POOL.md)：按风险和收益排序的待办。
 - [治理进度](docs/architecture/PROGRESS.md)：已完成批次、提交和验证记录。
