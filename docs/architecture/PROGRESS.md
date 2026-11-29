@@ -142,3 +142,13 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Added browser contracts for all three pages covering image persistence and editable text persistence where present.
 - Audited `lc`, `wk`, `nt`, `nw`, the iframe preview shell and the generic HTML app template. They have distinct responsibilities; tiny local persistence helpers were not abstracted.
 - Validation: architecture check #46290173694 passed; browser run #46290173665 passed all 18 tests (16.5 seconds).
+
+
+## Checkpoint — 2026-11-30: read-only bridge expanded to memory and wardrobe
+
+- Extended `comm-read-contract.js` with `messages(contactId)`, returning immutable snapshots of only `text`, `mine` and `time` fields.
+- Migrated read-only consumers `memory.js` and `wardrobe.js` from direct `window.comm` reads to the bridge. `worldbook.js` remains on contact snapshots.
+- Explicit write integrations in `profiles.js` and `masks.js` remain unchanged; `app.js` remains untouched.
+- Expanded the architecture checker to reject direct `comm.contacts` / `comm.profile` reads in the three read-only consumer modules.
+- Added browser tests for immutable message snapshots, memory's role list and wardrobe AI context.
+- Validation: architecture PR check #46291332012 passed; browser PR run #46291332067 passed all 20 tests (16.6 seconds).
