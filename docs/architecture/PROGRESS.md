@@ -132,3 +132,4 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Confirmed `calendar.html` additionally owns photo-background UI (`bgFile`, `bgPick`, `bgReset`, `bgStatus`), photo styles/logic and `snowfall-calendar-photo-v1`; `calendar-snow.html` does not.
 - Decision ADR-0004: retain both entrypoints; do not blindly merge or delete. Shared-core extraction is deferred pending product direction and a testable presentation contract.
 - Added a browser contract asserting the common calendar core and the distinct photo-background capability. CI validation is pending.
+- Final validation: architecture PR run #46289413089 passed; browser PR run #46289413077 passed all 15 tests (15.6 seconds).
