@@ -41,21 +41,25 @@ function nextName(){let n=1;const names=new Set(db.cats.map(c=>c.name));while(na
 function newCat(o){const v=prompt('分类名字（可以留空，留空就叫「'+nextName()+'」）','');if(v===null)return null;const c={id:uid(),owner:o,name:(v.trim()||nextName()).slice(0,20),roles:[],all:false};db.cats.push(c);save();bindSheet(c);return c.id}
 function sheetBox(){const s=$('app-wardrobe');const sheet=el('div','wd-sheet');const panel=el('div','wd-sheet-panel');sheet.append(panel);s.append(sheet);sheet.onclick=e=>{if(e.target===sheet)sheet.remove()};return {sheet,panel}}
 function bindSheet(c){
-  const {sheet,panel}=sheetBox();const title=el('b','',`「${c.name}」`);panel.append(title);
-  if(c.owner==='user'){
+  // 编辑副本；只有「完成」才提交，点击遮罩或取消均丢弃更改。
+  const draft=JSON.parse(JSON.stringify(c));
+  const {sheet,panel}=sheetBox();const title=el('b','',`「${draft.name}」`);panel.append(title);
+  if(draft.owner==='user'){
     panel.append(el('p','wb-tip','user 衣柜的分类：选「所有面具」就是全局，每个面具都能用；也可以只绑定某几个面具。被绑定的面具在聊天时，角色会知道这些衣服。'));
-    const all=el('label','wd-check');const ai=el('input');ai.type='checkbox';ai.checked=!!c.all;all.append(ai,el('span','','所有面具（全局）'));panel.append(all);
-    const box=el('div');masks().forEach(m=>{const l=el('label','wd-check');const i=el('input');i.type='checkbox';i.checked=c.roles.includes(m.id);i.disabled=ai.checked;i.onchange=()=>{c.roles=i.checked?[...new Set([...c.roles,m.id])]:c.roles.filter(x=>x!==m.id)};l.append(i,el('span','',m.name));box.append(l)});panel.append(box);
-    ai.onchange=()=>{c.all=ai.checked;box.querySelectorAll('input').forEach(i=>i.disabled=ai.checked)};
+    const all=el('label','wd-check');const ai=el('input');ai.type='checkbox';ai.checked=!!draft.all;all.append(ai,el('span','','所有面具（全局）'));panel.append(all);
+    const box=el('div');masks().forEach(m=>{const l=el('label','wd-check');const i=el('input');i.type='checkbox';i.checked=draft.roles.includes(m.id);i.disabled=ai.checked;i.onchange=()=>{draft.roles=i.checked?[...new Set([...draft.roles,m.id])]:draft.roles.filter(x=>x!==m.id)};l.append(i,el('span','',m.name));box.append(l)});panel.append(box);
+    ai.onchange=()=>{draft.all=ai.checked;box.querySelectorAll('input').forEach(i=>i.disabled=ai.checked)};
     if(masks().length===1)panel.append(el('p','wb-tip','面具 App 做好以后，这里会列出你所有的面具。'));
   }else{
     panel.append(el('p','wb-tip','char 衣柜的分类：可以绑定一个或多个角色，只有绑定的角色能读取（看作 ta 自己的衣服）。'));
     const rs=roles();if(!rs.length)panel.append(el('p','wb-tip','通讯里还没有角色。'));
-    rs.forEach(r=>{const l=el('label','wd-check');const i=el('input');i.type='checkbox';i.checked=c.roles.includes(r.id);i.onchange=()=>{c.roles=i.checked?[...new Set([...c.roles,r.id])]:c.roles.filter(x=>x!==r.id)};l.append(i,el('span','',r.name));panel.append(l)});
+    rs.forEach(r=>{const l=el('label','wd-check');const i=el('input');i.type='checkbox';i.checked=draft.roles.includes(r.id);i.onchange=()=>{draft.roles=i.checked?[...new Set([...draft.roles,r.id])]:draft.roles.filter(x=>x!==r.id)};l.append(i,el('span','',r.name));panel.append(l)});
   }
-  const row=el('div','wd-row');const rn=el('button','wb-btn ghost','改名');rn.type='button';rn.onclick=()=>{const v=prompt('新名字（留空用默认名字）',c.name);if(v===null)return;c.name=(v.trim()||nextName()).slice(0,20);title.textContent=`「${c.name}」`};
-  const del=el('button','wb-btn ghost','删除分类');del.type='button';del.onclick=()=>{if(!confirm(`删除分类「${c.name}」？里面的衣服会移到「全局」。`))return;db.items.forEach(it=>{if(it.cat===c.id)it.cat='global'});db.cats=db.cats.filter(x=>x!==c);if(view.cat===c.id)view.cat='all';save();sheet.remove();render()};
-  const ok=el('button','wb-btn','完成');ok.type='button';ok.onclick=()=>{save();sheet.remove();render()};row.append(rn,del,ok);panel.append(row);
+  const row=el('div','wd-row');const rn=el('button','wb-btn ghost','改名');rn.type='button';rn.onclick=()=>{const v=prompt('新名字（留空用默认名字）',draft.name);if(v===null)return;draft.name=(v.trim()||nextName()).slice(0,20);title.textContent=`「${draft.name}」`};
+  const del=el('button','wb-btn ghost','删除分类');del.type='button';del.onclick=()=>{if(!confirm(`删除分类「${draft.name}」？里面的衣服会移到「全局」。`))return;db.items.forEach(it=>{if(it.cat===c.id)it.cat='global'});db.cats=db.cats.filter(x=>x.id!==c.id);if(view.cat===c.id)view.cat='all';save();sheet.remove();render()};
+  const cancel=el('button','wb-btn ghost','取消');cancel.type='button';cancel.onclick=()=>sheet.remove();
+  const ok=el('button','wb-btn','完成');ok.type='button';ok.onclick=()=>{const before=JSON.parse(JSON.stringify(c));Object.assign(c,draft);if(save()){sheet.remove();render()}else Object.assign(c,before)};
+  row.append(rn,del,cancel,ok);panel.append(row);
 }
 function pickCat(o,exclude,title,cb){const {sheet,panel}=sheetBox();panel.append(el('b','',title));
   const opts=[{id:'global',name:'全局'},...catsOf(o)].filter(c=>c.id!==exclude);
