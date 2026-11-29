@@ -67,7 +67,7 @@ Known risks from the current baseline include:
 - `settings.js` performs generic multi-domain backup import/export and can write application-owned keys; this requires versioned validation/rollback contracts.
 - `calendar.html` and `calendar-snow.html` have meaningful differences and must not be merged by filename similarity alone.
 
-The current dependency inventory records verified ownership and unresolved seams. Re-read it before assigning a migration; do not treat completed items as open work.
+The current dependency inventory records verified ownership and unresolved seams. Re-read it before assigning a migration; do not treat completed items as open work. `STORAGE_SCHEMA_INVENTORY.md` is the required companion reference for persisted keys, serialized shapes, IndexedDB stores, startup normalization/migrations and backup coverage. Do not rename keys, add schema versions, expand backup scope or run destructive migrations based only on an inventory entry.
 
 ## 6. Change protocol
 
@@ -93,7 +93,7 @@ Keep these separate in reports:
 - **Browser smoke/e2e:** real page loading, DOM behavior, navigation, interaction and persisted user flows.
 - **Deployment validation:** the deployed artifact and its runtime behavior.
 
-Passing one level does not imply passing another. In particular, the existing architecture checker does not prove browser interaction correctness. Initial Playwright tests live in `tests/browser/`; run them with `npm install --no-save --package-lock=false @playwright/test@1.58.2`, `npx playwright install chromium`, then `npx playwright test --config=tests/browser/playwright.config.js`. The workflow is `.github/workflows/browser-smoke.yml`. It currently covers mobile-sized page loading for the main shell and standalone tools; notes persistence and malformed-record preservation; desktop v3-to-v4 migration and retired-widget cleanup; theme owner updates and theme JSON import/export; immutable communications read snapshots; profiles/masks deferred load order; calendar variant distinctions; and photo-widget image/text persistence. Expand coverage by domain only after documenting behavior and fixtures.
+Passing one level does not imply passing another. In particular, the existing architecture checker does not prove browser interaction correctness. Initial Playwright tests live in `tests/browser/`; run them with `npm install --no-save --package-lock=false @playwright/test@1.58.2`, `npx playwright install chromium`, then `npx playwright test --config=tests/browser/playwright.config.js`. The workflow is `.github/workflows/browser-smoke.yml`. It currently covers mobile-sized page loading for the main shell and standalone tools; notes persistence and malformed-record preservation; desktop v3-to-v4 migration and retired-widget cleanup; theme owner updates and theme JSON import/export; immutable communications read snapshots; profiles/masks deferred load order; calendar variant distinctions; photo-widget image/text persistence, cross-domain boot fixture preservation, profile commId backfill idempotency, malformed profile and unsupported wallet preservation, calendar event/preferences and IndexedDB retention, Tarot, Theater recovery, and nt/nw/wk widget persistence (40 browser tests passed at the latest verified test commit). Expand coverage by domain only after documenting behavior and fixtures.
 
 ## 8. Parallel agent coordination
 
