@@ -267,10 +267,10 @@ function build(){
  async function readDatabaseSnapshot(name){
   const db=await openDatabase(name);const snapshot={name:db.name,version:db.version,stores:[]};
   for(const storeName of Array.from(db.objectStoreNames)){
-   const tx=db.transaction(storeName,'readonly'),store=tx.objectStore(storeName);
+   const tx=db.transaction(storeName,'readonly'),done=idbDone(tx),store=tx.objectStore(storeName);
    const keys=await idbRequest(store.getAllKeys()),values=await idbRequest(store.getAll());
    snapshot.stores.push({name:storeName,keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:Array.from(store.indexNames).map(indexName=>{const ix=store.index(indexName);return {name:indexName,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry}}),records:await Promise.all(values.map(async(value,i)=>({key:await encodeBackupValue(keys[i]),value:await encodeBackupValue(value)})))});
-   await idbDone(tx);
+   await done;
   }
   db.close();return snapshot;
  }
@@ -278,7 +278,7 @@ function build(){
  async function restoreDatabase(snapshot){
   if(!snapshot||typeof snapshot.name!=='string'||!Array.isArray(snapshot.stores))throw new Error('IndexedDB 备份结构无效。');
   let db;
-  try{db=await openDatabase(snapshot.name,snapshot.version)}catch(error){throw new Error('无法打开数据库 '+snapshot.name+'：'+error.message)}
+  try{db=await new Promise((resolve,reject)=>{const request=indexedDB.open(snapshot.name,snapshot.version||1);request.onupgradeneeded=()=>{const target=request.result;for(const item of snapshot.stores){if(target.objectStoreNames.contains(item.name))continue;const store=target.createObjectStore(item.name,{keyPath:item.keyPath===null?undefined:item.keyPath,autoIncrement:!!item.autoIncrement});for(const ix of item.indexes||[])store.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry})}};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error('IndexedDB 打开失败'))})}catch(error){throw new Error('无法打开数据库 '+snapshot.name+'：'+error.message)}
   const missing=snapshot.stores.filter(store=>!db.objectStoreNames.contains(store.name));
   if(missing.length){db.close();throw new Error('数据库 '+snapshot.name+' 缺少备份所需的数据表；为避免改写数据库版本，已中止恢复。')}
   const names=snapshot.stores.map(store=>store.name);
@@ -314,6 +314,7 @@ function build(){
   }catch(writeError){
    const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push('localStorage:'+key)}}
    for(const snapshot of dbBefore){try{await rollbackDatabase(snapshot)}catch{rollbackFailed.push('IndexedDB:'+snapshot.name)}}
+   for(const snapshot of dbPayload){if(!dbNames.includes(snapshot.name)){try{await new Promise((resolve,reject)=>{const request=indexedDB.deleteDatabase(snapshot.name);request.onsuccess=resolve;request.onerror=()=>reject(request.error);request.onblocked=()=>reject(new Error('数据库删除被阻止'))})}catch{rollbackFailed.push('IndexedDB:'+snapshot.name)}}}
    if(rollbackFailed.length)throw new Error('导入中断；自动恢复失败：'+rollbackFailed.join('、')+'。请勿继续修改数据，先保留原备份。原始错误：'+writeError.message);
    throw new Error('导入中断，已恢复可回滚的数据。原始错误：'+writeError.message);
   }
