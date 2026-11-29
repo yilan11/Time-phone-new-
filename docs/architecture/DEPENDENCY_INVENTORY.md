@@ -125,3 +125,159 @@ This document records observed dependencies, not a target design. Re-verify agai
 - The static checker enforces all three consumers' bridge usage and script order. A Playwright contract verifies contact, message and profile snapshot immutability and separation from source records.
 
 The bridge is intentionally read-only and does not create a new communications API for writes. `profiles.js` and `masks.js` still have explicit write integrations and remain outside this read-only migration. Any future consumer needing mutations must use an explicitly reviewed owner operation rather than extending this snapshot contract.
+
+
+## 9. Repository-wide module dependency graph (verified first-pass)
+
+The runtime is a set of classic browser scripts, not an ES-module graph. The following graph describes observed responsibility and dependency direction; arrows mean "consumes/calls", not necessarily a static import.
+
+```text
+index.html (shell, DOM, CSS cascade, deferred script order)
+  ├─ app.js (protected communications state + shell interactions)
+  │    ├─ comm-read-contract.js (read-only snapshots over app.js state)
+  │    │    ├─ worldbook.js
+  │    │    ├─ memory.js
+  │    │    └─ wardrobe.js
+  │    ├─ profiles.js ──> masks.js API (deferred user-action dependency)
+  │    └─ settings.js APIs (time, API configuration, logs, backup/import)
+  ├─ settings.js ──> shared settings/time/log/export facilities
+  ├─ mcp.js ──> configured remote MCP endpoints / optional proxy
+  ├─ profiles.js ──> docx-reader.js, masks.js (reference editor)
+  ├─ desktop.js ──> desktop-widgets.js, widgets-ins.js, calendar iframe
+  ├─ theme.js ──> theme-parts.js / theme-preview.js / css-presets.js owner APIs
+  ├─ wallet.js
+  ├─ music.js
+  ├─ gomoku.js
+  ├─ chat-tools.js
+  ├─ nav.js
+  ├─ snowfall.js
+  └─ image-picker.js
+
+Independent document roots:
+  calendar.html / calendar-snow.html
+  theater.html ──> docx-reader.js
+  tarot.html
+  notes-demo.html ──> notes-demo.js + notes-demo.css
+  widgets/index.html ──> pw/pl/dc/lc/wk/nt/nw.html
+  app-templates/html-app-template.html (template only)
+
+Separate service:
+  mcp-proxy/server.js (Node HTTP → fixed HTTPS host allowlist)
+```
+
+This is a responsibility graph, not a complete symbol-level call graph. Dynamic global lookups, callbacks registered by generated markup, and inline script behavior remain under audit.
+
+### Main-shell load-order contract
+
+The verified `index.html` deferred script sequence is:
+
+1. `kk-knowledge.js`
+2. `settings.js`
+3. `mcp.js`
+4. `app.js`
+5. `comm-read-contract.js`
+6. `docx-reader.js`
+7. `worldbook.js`
+8. `memory.js`
+9. `wardrobe.js`
+10. `snowfall.js`
+11. `wallet.js`
+12. `vendor/qrcode.js`
+13. `profiles.js`
+14. `masks.js`
+15. `nav.js`
+16. `chat-tools.js`
+17. `music.js`
+18. `desktop-widgets.js`
+19. `widgets-ins.js`
+20. `desktop.js`
+21. `theme.js`
+22. `theme-parts.js`
+23. `theme-preview.js`
+24. `css-presets.js`
+25. `gomoku.js`
+26. `image-picker.js`
+
+The count is 26 scripts (the earlier "25" count was stale). All are classic deferred scripts; declaration order is preserved at execution. A change to this order requires a browser contract for every affected consumer.
+
+## 10. Persisted-state ownership matrix
+
+"Owner" below means the module that defines the domain's normal read/write behavior. Generic backup/import/export orchestration in `settings.js` is a privileged cross-domain operation and does not make it the domain owner. The list is based on static code/document inspection; exact serialized schemas and every historical migration path are not yet fully documented.
+
+| Namespace / key | Canonical runtime owner | Readers / integrations | Status |
+|---|---|---|---|
+| `little-phone-demo-v1` (plus legacy communication keys recorded in map) | `app.js` | shell UI; protected communications domain | Protected; schema audit deferred |
+| `little-phone-api-v1` | Shared boundary: `app.js` and `settings.js` | chat request path; settings/export/import | Ownership not yet canonical; P0 audit |
+| `snowfall-desktop-layout-v4` | `desktop.js` | desktop renderer; widget factories | Single-owner migration complete; v3 migration retained |
+| `snowfall-inswidgets-v1` | `widgets-ins.js` | Ins widget factories | Module-local owner |
+| `little-phone-beauty-v1` | `theme.js` | `theme-parts.js` through `window.snowfallTheme` | Single-owner migration complete |
+| `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `theme-parts.js` | theme editor/import-export UI | Module-local owner; schemas need tests |
+| `snowfall-char-profiles-v1` | `profiles.js` | profile UI; explicit communication profile linkage | Cross-domain write integration; protected |
+| `snowfall-masks-v1` | `masks.js` | prompt injection; profile reference editor | Module-local owner; public API consumed by profiles |
+| `snowfall-worldbook-v1` | `worldbook.js` | prompt injection; communication read snapshots | Module-local owner |
+| `snowfall-memory-v1` | `memory.js` | prompt injection; communication message snapshots | Module-local owner |
+| `snowfall-wardrobe-v1` | `wardrobe.js` | prompt injection; communication read snapshots | Module-local owner |
+| `snowfall-mcp-v1` | `mcp.js` | MCP transport and chat routing | Module-local owner; endpoint/auth contract audit pending |
+| `snowfall-api-presets-v1` | `settings.js` | API settings UI | Module-local owner; secret handling audit pending |
+| `snowfall-errorlog-v1`, `snowfall-time-v1` | `settings.js` | diagnostics and clock consumers | Shared utility owner |
+| `snowfall-music-v1` | `music.js` | music UI / remote music API | Module-local owner |
+| `snowfall-wallet-v1` | `wallet.js` | wallet UI | Module-local owner; money-like values require schema validation |
+| `snowfall-gomoku-v1` | `gomoku.js` | Gomoku UI | Module-local owner |
+| `snowfall-app-notes-demo-v1` | `notes-demo.js` | notes demo page | Module-local owner; browser persistence contract exists |
+| `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | Calendar pages | `desktop.js` reads manual date preference for its calendar widget | Shared cross-document contract; both variants must remain compatible |
+| `snowfall-calendar-photo-v1` | `calendar.html` | calendar photo-background controls | Page-specific capability |
+| `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` | theater UI | Independent document owner |
+| `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1`, `tarot_interp_v1` | `tarot.html` | tarot UI | Independent document owner |
+| `nwText`, `nwColor` | `widgets/nw.html` | widget preview shell | Page-local owner; no shared schema established |
+
+### Ownership exceptions and high-risk seams
+
+- `settings.js` backup import iterates and writes multiple application-owned keys. This is intentionally cross-domain, but currently bypasses each domain's normal owner API. Before changing it, define a versioned backup contract and per-domain validation/rollback behavior.
+- `little-phone-api-v1` is read/written by both `app.js` and `settings.js`; this is a confirmed ownership seam, not yet a safe candidate for consolidation until API-key retention and import/export behavior are tested.
+- `profiles.js` has explicit communication linkage writes. The read-only bridge is for read consumers only; it must not be expanded into an unreviewed write API.
+- `desktop.js` reads `schedule.calendar.preferences.v1` from the calendar domain. Treat this as a narrow cross-document read contract.
+- Standalone widget HTML pages own their local storage; shared photo runtime owns behavior only and must not silently unify per-page keys.
+
+## 11. Public global interface inventory (observed)
+
+| Provider | Public global(s) observed | Main consumers / notes |
+|---|---|---|
+| `settings.js` | `snowTime`, `snowSubApi`, `snowLog` | app clock, API configuration and diagnostics |
+| `mcp.js` | `snowMcp` | app chat and MCP transport |
+| `app.js` | communication globals and owner operations | protected shell and read bridge |
+| `comm-read-contract.js` | `snowfallCommRead` | worldbook, memory, wardrobe read-only snapshots |
+| `docx-reader.js` | `snowDocx` | profiles, wardrobe, theater |
+| `profiles.js` | `snowfallProfiles`, `snowfallProfileFace` | profile consumers and explicit linkage |
+| `masks.js` | `snowRefEditor`, `snowMasks` | profiles and prompt injection |
+| `worldbook.js` | `snowWorld` | app prompt construction |
+| `memory.js` | `snowMemory` | app prompt construction and memory UI |
+| `wardrobe.js` | `snowWardrobe` | app prompt construction |
+| `desktop.js` | `snowfallDesktop` | desktop layout read surface |
+| `desktop-widgets.js` | `snowfallWidgetUI` | desktop widget editor/runtime |
+| `widgets-ins.js` | `snowInsWidgets` | desktop Ins widget factories |
+| `theme.js` | `snowfallTheme`, `snowfallThemePreview` | theme-parts and theme-preview |
+| `theme-parts.js` | `snowThemeParts`, `snowDesktopParts` | theme editing/export surfaces |
+| `music.js` | `snowfallMusic` | music UI |
+| `nav.js` | `snowNavBack` | navigation |
+| `chat-tools.js` | `snowTranslate`, `snowChatSettings` | chat UI |
+| `snowfall.js` | `snowfallSplash` | splash lifecycle |
+| `wallet.js` | `walletOpen` | wallet navigation |
+| `gomoku.js` | app-local handlers | shell DOM integration |
+| `image-picker.js` | app-local event integration | shared image picker behavior |
+
+This table is an observed high-impact interface list, not a complete enumeration of every assigned `window` property. A future static extractor should generate the complete assignment/read graph and detect undeclared cross-module globals.
+
+## 12. Audit confidence and next closure gates
+
+**Verified in this pass:** Git tree (120 entries, not truncated); main-shell script/style/iframe references; key runtime storage reads/writes in the shell modules; current ownership of desktop layout and theme state; read-only communications consumers; independent HTML roots; current CI checks attached to the branch HEAD.
+
+**Partially verified:** storage namespaces from architecture docs plus targeted source reads; global APIs from direct assignments; dynamic selector examples; CSS ownership; iframe-to-module relationships.
+
+**Not yet exhaustive:** all inline scripts in every standalone page; every storage key in every HTML/widget; all template-generated selectors; all literal and dynamic CSS selector references; all public globals and their readers; schema versions, malformed-data handling and rollback for each key; all API and backup import/export contracts.
+
+The next safe closure sequence is:
+1. Build a generated inventory for every HTML script/style/iframe/local asset reference and fail CI on broken local references.
+2. Generate storage read/write sites for every JavaScript and inline HTML script; resolve the API-config seam and backup import/export behavior.
+3. Generate a public-global provider/consumer inventory and enforce an allowlist for cross-module references.
+4. Complete selector/template/CSS cross-reference inventory before any CSS ownership refactor.
+5. Add domain-specific storage schema and migration tests, then consolidate only proven ownership seams.
