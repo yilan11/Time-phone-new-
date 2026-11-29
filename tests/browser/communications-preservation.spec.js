@@ -44,3 +44,18 @@ test('startup does not re-filter legacy contacts when the old KK-only migration 
   expect(stored.contacts.map(contact => contact.id)).toEqual(['kk', 'ayao', 'role-any-origin']);
   expect(stored.contacts.find(contact => contact.id === 'ayao').messages[0].text).toBe('must survive');
 });
+
+
+test('unreadable communications data is preserved and startup does not overwrite it', async ({ page }) => {
+  const raw = JSON.stringify({
+    contacts: [
+      { id: 'valid-role', name: 'Valid role', messages: [{ text: 'keep this history' }] },
+      { id: 'partial-role', name: 'Partial role', messages: 'unsupported-shape', importedPayload: { keep: true } }
+    ],
+    profile: { name: 'Fixture User', account: 'fixture', status: '' }
+  });
+  await page.goto('/index.html');
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), { key: COMM_KEY, value: raw });
+  await page.reload();
+  expect(await page.evaluate(key => localStorage.getItem(key), COMM_KEY)).toBe(raw);
+});
