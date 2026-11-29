@@ -107,13 +107,12 @@ Do not allow multiple agents to independently change the same storage owner, pub
 ## 9. Current execution order
 
 Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
-1. Execute and review the initial browser smoke/storage-contract tests; fix the harness before expanding it.
-2. Complete the dependency inventory, including CSS and dynamic selectors. The first-pass HTML/CSS/selector inventory is in `DEPENDENCY_INVENTORY.md`; treat it as incomplete until dynamic concatenation and inline/template references are traced.
-3. Add browser fixtures for desktop layout v4 and legacy cleanup behavior.
-4. Consolidate desktop-layout persistence only after that behavior is testable.
-5. Audit theme storage ownership, worldbook's read-only communications boundary and script load-order dependencies.
-6. Trace duplicate assets and repeated implementations before deletion.
-7. Add enforceable architecture checks after contracts are understood.
+1. Complete the dependency inventory, including dynamic concatenation and inline/template selectors. The first-pass HTML/CSS/selector inventory is in `DEPENDENCY_INVENTORY.md`; it is not yet exhaustive.
+2. Audit theme persistence ownership across `theme.js` and `theme-parts.js`; replace direct cross-module storage mutation with a narrow owner API after adding import/export regression coverage.
+3. Define a read-only contact contract for `worldbook.js` without changing communications behavior.
+4. Verify `profiles.js`/`masks.js` load-order assumptions and document the stable interface.
+5. Trace duplicate assets and repeated implementations before deletion.
+6. Add enforceable selector, route and storage-owner checks only after the corresponding contracts are validated.
 
 Do not skip ahead to a storage rewrite because the duplication looks obvious.
 
