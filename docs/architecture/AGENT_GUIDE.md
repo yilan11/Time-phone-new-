@@ -109,7 +109,7 @@ Do not allow multiple agents to independently change the same storage owner, pub
 Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
 1. Complete the dependency inventory, including dynamic concatenation and inline/template selectors. The first-pass HTML/CSS/selector inventory is in `DEPENDENCY_INVENTORY.md`; it is not yet exhaustive.
 2. Keep `worldbook.js` on the read-only contact contract; next verify `profiles.js`/`masks.js` load-order assumptions.
-3. Verify `profiles.js`/`masks.js` load-order assumptions and document the stable interface.
+3. Audit duplicate image assets and their references before any deletion.
 4. Trace duplicate assets and repeated implementations before deletion.
 5. Add enforceable selector and route checks only after the corresponding contracts are validated.
 
