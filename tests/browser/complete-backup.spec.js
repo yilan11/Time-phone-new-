@@ -35,6 +35,7 @@ test('complete backup includes arbitrary localStorage namespaces, theater, widge
 test('complete backup exports calendar photo IndexedDB Blob and restores it on import', async ({ page }) => {
   await page.goto('/calendar.html');
   await page.evaluate(async () => {
+    localStorage.setItem('backup-v2-extra', 'restore this unknown namespace');
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
       request.onupgradeneeded = () => request.result.createObjectStore('images');
@@ -62,6 +63,7 @@ test('complete backup exports calendar photo IndexedDB Blob and restores it on i
 
   await page.goto('/calendar.html');
   await page.evaluate(async () => {
+    localStorage.removeItem('backup-v2-extra');
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
       request.onsuccess = () => resolve(request.result);
@@ -96,4 +98,5 @@ test('complete backup exports calendar photo IndexedDB Blob and restores it on i
     db.close();
     return value ? await value.text() : null;
   })).toBe('calendar-photo-fixture');
+  expect(await page.evaluate(() => localStorage.getItem('backup-v2-extra'))).toBe('restore this unknown namespace');
 });
