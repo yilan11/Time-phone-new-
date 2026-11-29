@@ -133,3 +133,52 @@ test('failed multi-key restore rolls back earlier writes instead of leaving a mi
   expect(state.world.books[0].name).toBe('旧世界书');
   expect(state.memory.roles.old[0].text).toBe('旧记忆');
 });
+
+
+test('restore reports exact keys when a rollback write also fails', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(({ worldKey, memoryKey }) => {
+    localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'old-world', name: '旧世界书' }] }));
+    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: [{ id: 'old-memory', text: '旧记忆' }] } }));
+  }, { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
+  await page.reload();
+  await openBackupView(page);
+
+  await page.evaluate(({ worldKey, memoryKey }) => {
+    const original = Storage.prototype.setItem;
+    let memoryFailed = false;
+    let worldWrites = 0;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === worldKey) {
+        worldWrites += 1;
+        if (worldWrites === 2) throw new DOMException('simulated rollback failure', 'QuotaExceededError');
+      }
+      if (key === memoryKey && !memoryFailed) {
+        memoryFailed = true;
+        throw new DOMException('simulated import failure', 'QuotaExceededError');
+      }
+      return original.call(this, key, value);
+    };
+  }, { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
+
+  const payload = {
+    app: '雪落机',
+    version: 1,
+    includesKeys: true,
+    data: {
+      [WORLD_KEY]: JSON.stringify({ books: [{ id: 'new-world', name: '新世界书' }] }),
+      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: [{ id: 'new-memory', text: '新记忆' }] } })
+    }
+  };
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#setImport').setInputFiles({
+    name: 'rollback-failure.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+
+  await expect(page.locator('#setDataStatus')).toContainText('自动恢复时以下项目失败');
+  await expect(page.locator('#setDataStatus')).toContainText(WORLD_KEY);
+  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), WORLD_KEY);
+  expect(stored.books[0].name).toBe('新世界书');
+});
