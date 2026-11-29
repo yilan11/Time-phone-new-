@@ -237,3 +237,24 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - GitHub Actions browser run #46296440331 passed all 41 tests (59.3 seconds), including the calendar reminder adapter + localStorage dual-write contract. Architecture check run #46296440416 passed on the same test commit.
 - No business data was migrated, no storage key was renamed, no backup format or allowlist was changed, and no communications runtime was modified.
 - Remaining P0 gaps: strict per-domain validation during backup import, adapter failure/fallback contracts, additional music/Gomoku/mask/worldbook/wardrobe edge fixtures, historical backup-version handling, and a generated read/write-site inventory. Backup inclusion for excluded standalone/widget/IndexedDB data and any change to the existing destructive communications migration require explicit product approval.
+
+
+## Checkpoint — 2026-11-30: approved contact preservation and full backup work
+
+- User decision recorded as ADR-0005: KK is optional; no imported contact or chat history may be filtered by origin, ID, name or migration marker. Complete backup must cover all app-origin localStorage namespaces and all IndexedDB databases/stores/records, including theater, widgets, logs and calendar photo Blobs.
+- Created task branch `architecture/full-data-preservation-2026-11-30` and draft PR #2 targeting the prior governance branch. Formal `main` remains untouched.
+- Added browser tests before runtime changes for legacy/non-KK/group contacts and complete chat histories, unreadable communications payload preservation, all-localStorage export/import (including unknown namespaces), and IndexedDB Blob export/restore.
+- Removed the destructive contact-filter expression from `app.js`; the existing optional KK helper is still added only when absent. Added a communications fail-closed guard: malformed/unsupported persisted contact payloads are left byte-for-byte intact and startup/message writes are blocked rather than replacing them with defaults.
+- Implemented backup format v2 in `settings.js`: exports all localStorage entries, redacts credentials by default without excluding their records, enumerates IndexedDB databases when supported, serializes Blobs/binary values, and restores v1/v2 payloads while preserving unrelated local data. Added rollback handling for localStorage and existing/new IndexedDB databases.
+- Validation is pending on the final head. Do not treat the v2 backup path as complete until browser CI passes, rollback cases are exercised, and the diff is reviewed. No local browser runtime is available in this execution environment; GitHub Actions is the validation path.
+
+- First full browser CI run after runtime changes passed 45/45 tests; subsequent preflight validation and extra credential-preservation tests have since been added and require a fresh final CI run.
+
+## Final checkpoint — 2026-11-30: contact preservation and complete backup v2
+
+- Final implementation commit validated: `8b5838a4be810f2b0a6625c0327fd3f94a9ea560` on `architecture/full-data-preservation-2026-11-30`.
+- Communications: removed KK-only filtering and all legacy-name filtering. KK is added only when absent. Unreadable/unsupported communications data is preserved raw and writes are blocked. Browser tests cover both old migration-marker states, legacy/non-KK/group contacts, complete histories and unreadable payloads.
+- Backup: v2 exports every app-origin localStorage key and all enumerated IndexedDB databases/stores/records. It includes theater, widgets, logs and calendar photo Blobs; supports Blob/File/ArrayBuffer/typed-array/Date/Map/Set/BigInt/undefined values and aborts rather than silently dropping unsupported values. Default export redacts recognized credentials, including credentials in diagnostic logs; explicit credential-inclusive export retains them. Import supports v1 and v2, does not delete current data absent from a backup, prevalidates IndexedDB payloads, and rolls back localStorage plus IndexedDB on failures.
+- Validation on the final implementation head: Browser CI run #46299842760 passed **48/48** in 1.3 minutes; Architecture CI run #46299842814 passed. JavaScript syntax was also checked for the changed runtime and test files. Local browser execution remains unavailable; CI is the observed browser evidence.
+- PR #2 is open, draft and unmerged: https://github.com/yilan11/Time-phone-new-/pull/2. It targets the agent-onboarding governance branch; formal `main` remains untouched. No production deployment was performed.
+- Remaining work: strict per-domain schema validation for every localStorage business domain, plus the separate fail-closed policy decision for non-communications domains remains blocked and unchanged.

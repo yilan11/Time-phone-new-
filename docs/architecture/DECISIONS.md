@@ -24,3 +24,10 @@
 - Context: `calendar.html` and `calendar-snow.html` share the schedule event, month navigation and reminder core and use the same schedule storage namespaces. They are not identical: `calendar.html` includes photo-background controls, related styles and the separate `snowfall-calendar-photo-v1` namespace.
 - Decision: Keep both standalone entrypoints and their existing routes. Do not delete either file or perform a blind merge. Any shared-core extraction must preserve the photo-background capability and both pages' presentation contracts, and should follow a product decision about their intended long-term relationship.
 - Consequence: Added a browser contract for their shared core and distinct photo-background feature. The implementation remains duplicated for now; consolidation is deferred rather than assumed.
+
+
+## ADR-0005 — Preserve every communications contact and provide complete backups
+- Status: Accepted; 2026-11-30. Full decision and validation gates: [ADR-0005](ADR-0005-COMMUNICATIONS-AND-COMPLETE-BACKUP.md).
+- Communications: KK is optional, not an eligibility filter. Startup must preserve all valid imported contacts and full message histories, including legacy identifiers and records created by non-KK integrations. The old `kkOnlyMigrated` marker must never trigger filtering.
+- Backup: export all app-origin localStorage entries and all app-owned IndexedDB databases, object stores and records. Include theater, widgets, logs and binary photo data. Default export redacts secrets without dropping records; credential-inclusive export preserves them. Import remains compatible with v1 backups and restores v2 data without deleting unrelated local data absent from an older backup.
+- Consequence: backups can be large. Restore must validate before writing, snapshot destinations and roll back failed writes. Browser contracts and GitHub Actions are required before completion.

@@ -120,17 +120,19 @@ fillStoryConfig();renderStory();
 // 通讯：独立角色、会话、个人资料；不提供真实通讯或支付。
 const COMM_KEY='little-phone-communications-v1';
 let comm={contacts:[{id:'ayao',name:'阿遥',persona:'温和自然，喜欢旧书店的年轻店主。',messages:state.messages,unread:!state.notices.filter(n=>n.target==='chat').every(n=>n.read)}],profile:{name:'我',account:'local-user',status:''}};
-try{const v=JSON.parse(localStorage.getItem(COMM_KEY));if(v&&Array.isArray(v.contacts)&&v.contacts.length&&v.contacts.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&Array.isArray(c.messages))&&v.profile)comm=v}catch{}
+let commStorageReadable=true;
+try{const raw=localStorage.getItem(COMM_KEY);if(raw!==null){const v=JSON.parse(raw);if(v&&Array.isArray(v.contacts)&&v.contacts.length&&v.contacts.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&Array.isArray(c.messages))&&v.profile)comm=v;else commStorageReadable=false}}catch{commStorageReadable=false}
 // 按用户要求，迁移时仅保留 kk；后续仍可自行添加角色。
 const kkDefault=()=>({id:'kk',name:'kk小助手',avatar:'❄',persona:'你是kk小助手，耐心、自然地帮助用户使用雪落机。',messages:[{mine:false,text:'你好，我是kk小助手 ❄ 欢迎来到雪落机。',time:Date.now()}],unread:false});
-if(!comm.kkOnlyMigrated){comm.contacts=comm.contacts.filter(c=>c.id==='kk');comm.kkOnlyMigrated=true}else{comm.contacts=comm.contacts.filter(c=>c.id!=='ayao'&&!['阿遥','阿瑶'].includes(c.name))}
+// KK is an optional built-in helper. Never filter imported contacts or their chat histories.
 if(!comm.contacts.some(c=>c.id==='kk'))comm.contacts.unshift(kkDefault());
 {const kk=comm.contacts.find(c=>c.id==='kk');if(!/^data:image\//.test(kk.avatar||''))kk.avatar='❄';}
 let commTab='messages',activeContact='kk';
 state.messages=comm.contacts.find(c=>c.id==='kk').messages;
-try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));localStorage.setItem(KEY,JSON.stringify(state))}catch{}
+if(commStorageReadable){try{localStorage.setItem(COMM_KEY,JSON.stringify(comm))}catch{commStorageReadable=false}}
+try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}
 
-function commPersist(){const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;try{localStorage.setItem(COMM_KEY,JSON.stringify(comm))}catch{commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。')}}
+function commPersist(){const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;if(!commStorageReadable){commInfo('通讯数据暂不可写入','检测到原有通讯数据格式异常，系统已保留原始数据并暂停覆盖。请先导出备份，再修复或明确重置。');return false}try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));return true}catch{commStorageReadable=false;commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。');return false}}
 window.commPersist=commPersist;
 function commInfo(title,text){$('commDialogTitle').textContent=title;$('commDialogText').textContent=text;if(!$('commDialog').open)$('commDialog').showModal()}
 function commCloseMenu(){$('commMenu').hidden=true;$('commPlus').setAttribute('aria-expanded','false')}
