@@ -7,11 +7,11 @@ const widgets = [
 ];
 
 for (const widget of widgets) {
-  test(\`photo widget behavior persists for \${widget.path}\`, async ({ page }) => {
+  test('photo widget behavior persists for ' + widget.path, async ({ page }) => {
     await page.goto(widget.path);
     await expect(page.locator(widget.root)).toBeVisible();
 
-    const input = page.locator(\`\${widget.root} label[data-k] input[type="file"]\`).first();
+    const input = page.locator(widget.root + ' label[data-k] input[type="file"]').first();
     const imageKey = await input.evaluate(element => element.closest('label').dataset.k);
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="#123456"/></svg>';
     await input.setInputFiles({
@@ -22,7 +22,7 @@ for (const widget of widgets) {
     await expect.poll(() => page.evaluate(key => localStorage.getItem(key), imageKey))
       .toMatch(/^data:image\//);
 
-    const editable = page.locator(\`\${widget.root} [contenteditable="true"]\`).first();
+    const editable = page.locator(widget.root + ' [contenteditable="true"]').first();
     if (await editable.count()) {
       const textKey = await editable.getAttribute('data-k');
       await editable.fill('架构测试文本');
