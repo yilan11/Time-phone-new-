@@ -87,7 +87,7 @@ Do not rename IDs, classes, `data-*` attributes or iframe routes without searchi
 
 ## 5. Cross-boundary risks to keep visible
 
-- `desktop.js` owns the desktop layout key, but `widgets-ins.js` currently performs retired-widget cleanup against `snowfall-desktop-layout-v4` at module startup. This is the concrete P1 single-owner defect. It must be migrated only after the v4 preservation test is stable.
+- `desktop.js` is now the sole runtime owner of `snowfall-desktop-layout-v4`, including retired-widget cleanup. `widgets-ins.js` no longer mutates the desktop layout. The static checker enforces this ownership boundary.
 - `desktop.css` and `ins.css` both style desktop/widget surfaces; ownership is not yet cleanly partitioned.
 - The `#app-calendar` iframe is read by `desktop.js` to update the calendar widget.
 - `theater.html` reuses the shared `docx-reader.js`; this shared script is not an app-shell-only dependency.
