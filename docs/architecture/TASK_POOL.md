@@ -32,7 +32,8 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add baseline backup import/export contracts for default secret redaction, local-secret preservation on keyless import, allowlist filtering and invalid top-level backup rejection (23/23 browser tests passed).
 - [x] Add partial multi-key write failure injection and verify reverse-order rollback restores earlier keys when rollback writes succeed.
 - [x] Test the explicit rollback-itself-failed warning path; the UI names the key whose rollback failed and does not claim restoration (28/28 browser tests passed).
-- [ ] Add strict per-domain backup-import schema validation and historical backup versions. Current cross-domain browser contracts cover valid fixtures, malformed profile preservation, unsupported wallet versions, calendar damaged JSON, IndexedDB retention, Tarot/Theater/widget persistence; this is not yet a full validator for every imported domain. The current importer uses compensating rollback, not a database transaction.
+- [x] Add first cross-domain storage schema contracts: boot fixture preservation for core data domains, profile commId backfill idempotency, malformed profile/unsupported wallet preservation, both calendar variants, IndexedDB Blob, Tarot, Theater recovery and nt/nw/wk widget keys (40/40 browser tests passed).
+- [ ] Add strict per-domain backup-import schema validation and historical backup versions. Current tests are not yet a full validator for every imported domain. The current importer uses compensating rollback, not a database transaction.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
