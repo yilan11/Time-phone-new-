@@ -15,7 +15,7 @@ let db={items:[],cats:[]};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.items))db={items:v.items,cats:Array.isArray(v.cats)?v.cats:[]}}catch{}
 db.cats.forEach(c=>{if(!c.owner)c.owner='char';if(!Array.isArray(c.roles))c.roles=[]});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('衣柜保存失败：存储空间不足（封面图可以换小一点）。');return false}}
-const roles=()=>{try{return (window.snowfallCommRead?snowfallCommRead.contacts():[]).filter(c=>!c.group).map(c=>({id:c.id,name:c.name}))}catch{return[]}};
+const roles=()=>{try{return (window.snowfallCommRead?window.snowfallCommRead.contacts():[]).filter(c=>!c.group).map(c=>({id:c.id,name:c.name}))}catch{return[]}};
 // 面具（user 的不同身份）。面具 App 还没做好时，只有「当前的我」。
 const masks=()=>{try{const l=window.snowMasks&&window.snowMasks.list&&window.snowMasks.list();if(Array.isArray(l)&&l.length)return l}catch{}const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'我';return [{id:'me',name:me+'（当前的我）'}]};
 const currentMask=()=>{try{return (window.snowMasks&&window.snowMasks.current&&window.snowMasks.current())||'me'}catch{return 'me'}};
