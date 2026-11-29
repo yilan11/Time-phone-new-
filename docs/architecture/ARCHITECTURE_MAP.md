@@ -43,7 +43,11 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 | `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `css-presets.js`, `theme-parts.js` |
 | `little-phone-beauty-v1` | `theme.js`, `theme-parts.js` |
 | `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
-| `schedule.calendar.preferences.v1` | read by `desktop.js` |
+| `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `calendar.html`, `calendar-snow.html`; preferences also read by `desktop.js` |
+| `snowfall-statusbar-v1` | `theme-preview.js` |
+| `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` |
+| `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1`, `tarot_interp_v1` | `tarot.html` |
+| `nwText`, `nwColor` | `widgets/nw.html` |
 
 ## Duplicate binaries
 Byte-identical root/assets copies exist for `accent-marks.png`, four cat sprites, `paw-print.png`, `soft-dot.png`, `sparkle.png`, `star-outline.png`; two avatar assets under `snowfall-assets/` also match. Do not delete until all references/path contracts are traced.
