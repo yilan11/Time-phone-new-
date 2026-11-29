@@ -24,7 +24,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 ## Observed coupling / ownership risks
 - `profiles.js` consumes `snowRefEditor` from `masks.js`, but profiles loads first; verify call timing.
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
-- `desktop.js` invokes factories from `widgets-ins.js`; both modules read/write `snowfall-desktop-layout-v4`.
+- `desktop.js` invokes factories from `widgets-ins.js`; desktop layout persistence and retired-widget normalization are owned by `desktop.js` only. `widgets-ins.js` owns only its Ins widget data.
 - `theme.js` and `theme-parts.js` both touch `little-phone-beauty-v1`.
 - `worldbook.js` reads `window.comm`, crossing into protected communications.
 
@@ -33,7 +33,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 |---|---|
 | `little-phone-communications-v1`, `little-phone-demo-v1`, `little-phone-encounter-v1` | `app.js` |
 | `little-phone-api-v1` | `app.js`, `settings.js` |
-| `snowfall-desktop-layout-v4` | `desktop.js`, `widgets-ins.js` |
+| `snowfall-desktop-layout-v4` | `desktop.js` (canonical owner; retired `letter` records normalized on read) |
 | `snowfall-desktop-layout-v3` | `desktop.js` migration |
 | `snowfall-inswidgets-v1` | `widgets-ins.js` |
 | `snowfall-worldbook-v1`, `snowfall-memory-v1`, `snowfall-wardrobe-v1` | respective modules |
@@ -52,4 +52,4 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 ## Duplicate binaries
 Byte-identical root/assets copies exist for `accent-marks.png`, four cat sprites, `paw-print.png`, `soft-dot.png`, `sparkle.png`, `star-outline.png`; two avatar assets under `snowfall-assets/` also match. Do not delete until all references/path contracts are traced.
 
-All non-vendor JS passed individual `node --check`. Root browser automation/build/test/lint tooling is absent. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.
+All non-vendor JS passed individual `node --check` at the baseline. The repository now has an initial Playwright CI suite for shell/standalone smoke tests and selected storage contracts; this is not yet full domain regression coverage. The app still has no root build/bundling system. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.
