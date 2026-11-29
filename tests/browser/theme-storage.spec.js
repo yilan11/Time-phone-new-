@@ -41,3 +41,42 @@ test('theme owner updates global CSS without overwriting other theme fields', as
   const afterInvalidUpdate = await page.evaluate(key => localStorage.getItem(key), KEY);
   expect(afterInvalidUpdate).toBe(beforeInvalidUpdate);
 });
+
+test('theme parts JSON import and export use the canonical theme owner API', async ({ page }) => {
+  const css = '--theme-accent: #123456;';
+  await page.goto('/index.html');
+  const setResult = await page.evaluate(value => window.snowfallTheme.setGlobalCSS(value), css);
+  expect(setResult).toBe('');
+
+  await page.locator('[data-go="beauty"]').first().click();
+  await expect(page.locator('#beauty.active')).toBeVisible();
+  await expect(page.locator('#tp-desk')).toBeVisible();
+
+  await page.locator('#tp-desk .tp-io > button').first().click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#tp-desk .tp-menu button').first().click()
+  ]);
+  const downloaded = JSON.parse(require('node:fs').readFileSync(await download.path(), 'utf8'));
+  expect(downloaded.desk.global).toBe(css);
+
+  const importedCss = '--theme-accent: #fedcba;';
+  const payload = {
+    type: 'xueluo-theme',
+    version: 1,
+    desk: { global: importedCss },
+    comm: {},
+    enc: {}
+  };
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#tp-desk .tp-file input[type="file"]').setInputFiles({
+    name: 'theme.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+
+  await expect.poll(() => page.evaluate(key => {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw).css : null;
+  }, 'little-phone-beauty-v1')).toBe(importedCss);
+});
