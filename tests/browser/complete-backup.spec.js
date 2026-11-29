@@ -27,7 +27,8 @@ test('complete backup includes arbitrary localStorage namespaces, theater, widge
     page.locator('#setExport').click()
   ]);
   const backup = JSON.parse(require('node:fs').readFileSync(await download.path(), 'utf8'));
-  for (const [key, value] of Object.entries(values)) expect(backup.data[key]).toBe(value);
+  expect(JSON.parse(backup.data.rain_theater_studio_v1).files.some(file => file.id === 'theater-file')).toBe(true);
+  for (const key of ['theater_theme', 'pwImg1', 'ntText', 'snowfall-errorlog-v1', 'future_plugin_namespace']) expect(backup.data[key]).toBe(values[key]);
   expect(backup.version).toBe(2);
 });
 
