@@ -13,7 +13,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Make desktop layout persistence single-owner; `desktop.js` is the only runtime owner, `widgets-ins.js` no longer mutates the key, and CI enforces the boundary. v3 migration and v4 retired-widget preservation browser contracts pass.
 - [ ] Define narrow read-only contact contract for worldbook without changing communications behavior.
 - [ ] Verify load-order dependencies, especially `profiles.js` → `masks.js`.
-- [ ] Reconcile `little-phone-beauty-v1` ownership across theme modules.
+- [x] Reconcile `little-phone-beauty-v1` ownership across theme modules; `theme.js` owns persistence and `theme-parts.js` uses the owner API for JSON import/export, covered by browser tests.
 - [ ] Define storage schema/version/migration ownership per domain.
 
 ## P2 — duplicate representations
