@@ -1,0 +1,39 @@
+# Repository instructions for AI agents
+
+This file is the repository-wide entry point for AI coding agents. Read it before inspecting or changing code.
+
+## Required context
+1. Read `README.md`.
+2. Read `docs/architecture/AGENT_GUIDE.md`.
+3. Read `docs/architecture/ARCHITECTURE_MAP.md`, `DECISIONS.md`, `TASK_POOL.md` and `PROGRESS.md`.
+4. Check the current branch, working tree and latest commits before editing. Never assume an old handoff is still current.
+
+## Protected boundaries
+- Do not commit directly to `main`; use an isolated worktree and a task-specific branch.
+- Communications is a protected domain: do not casually modify `app.js`, communications UI, message/contact behavior, communication data structures or their persisted formats.
+- Do not change user-persisted schemas, storage keys, API request formats, backup/import/export contracts or public global interfaces without an explicit compatibility plan and regression tests.
+- Do not deploy production or merge into `main` as an incidental part of a task.
+- Do not claim a test, build, browser run or deployment succeeded unless it was actually executed and its result observed.
+
+## Architecture principles
+- Establish one authoritative owner for each business rule, persisted state and configuration.
+- Prefer canonical implementations and narrow domain APIs over duplicated logic and cross-domain mutation.
+- Keep modules cohesive, dependencies directional, and changes local to the owning domain.
+- Complete caller migration and verify behavior before deleting replaced implementations.
+- Avoid speculative abstractions, cosmetic directory moves and compatibility layers without a concrete need.
+- Preserve intentional differences between standalone applications unless product behavior is explicitly approved to converge.
+
+## Required workflow
+1. Inspect callers, readers/writers, storage keys, migrations, load order, CSS selectors, HTML entrypoints and external contracts before changing a module.
+2. State the task boundary and expected behavior; record material architecture decisions in `docs/architecture/DECISIONS.md`.
+3. Work in an isolated worktree and task-specific branch.
+4. Make one bounded change set. Add or update tests that cover the behavior and migration risks.
+5. Run the available static checks and relevant tests. Report unavailable checks explicitly; do not substitute assumptions.
+6. Review the diff for accidental protected-scope changes, dead code, duplicate implementations and unrelated formatting.
+7. Update `TASK_POOL.md` and `PROGRESS.md` with evidence, commit the work, and leave `main` untouched unless explicitly requested.
+
+## Current high-priority work
+Follow `docs/architecture/TASK_POOL.md` and `PROGRESS.md`; do not invent a parallel backlog. Browser smoke/contract coverage and a complete dependency inventory precede desktop-layout storage consolidation. The observed dual writes to `snowfall-desktop-layout-v4` must not be "fixed" by guesswork.
+
+## Completion report
+For each task, report: branch and commit, files changed, behavior changed, tests actually run and results, tests not run and why, migration/rollback risks, and remaining tasks.
