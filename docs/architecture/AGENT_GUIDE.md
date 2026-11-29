@@ -108,11 +108,10 @@ Do not allow multiple agents to independently change the same storage owner, pub
 
 Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
 1. Complete the dependency inventory, including dynamic concatenation and inline/template selectors. The first-pass HTML/CSS/selector inventory is in `DEPENDENCY_INVENTORY.md`; it is not yet exhaustive.
-2. Audit theme persistence ownership across `theme.js` and `theme-parts.js`; replace direct cross-module storage mutation with a narrow owner API after adding import/export regression coverage.
-3. Define a read-only contact contract for `worldbook.js` without changing communications behavior.
-4. Verify `profiles.js`/`masks.js` load-order assumptions and document the stable interface.
-5. Trace duplicate assets and repeated implementations before deletion.
-6. Add enforceable selector, route and storage-owner checks only after the corresponding contracts are validated.
+2. Define a read-only contact contract for `worldbook.js` without changing communications behavior or touching the protected `app.js` domain.
+3. Verify `profiles.js`/`masks.js` load-order assumptions and document the stable interface.
+4. Trace duplicate assets and repeated implementations before deletion.
+5. Add enforceable selector and route checks only after the corresponding contracts are validated.
 
 Do not skip ahead to a storage rewrite because the duplication looks obvious.
 
