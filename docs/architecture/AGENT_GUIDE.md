@@ -59,14 +59,15 @@ Before changing a module, identify:
 A module must not directly mutate another domain's serialized state. Consumers should call a narrow owner-provided operation. Do not consolidate storage until historical data and migration behavior are covered by tests.
 
 Known risks from the current baseline include:
-- `desktop.js` and `widgets-ins.js` both access `snowfall-desktop-layout-v4`;
-- theme persistence touches `little-phone-beauty-v1` from `theme.js` and `theme-parts.js`;
-- `worldbook.js`, `memory.js` and `wardrobe.js` consume frozen read-only snapshots from `comm-read-contract.js`;
-- `profiles.js`/`masks.js` deferred-script timing is covered by a browser contract;
-- multiple image copies may be byte-identical, but references must be traced before deletion;
+`desktop.js` is the sole owner of `snowfall-desktop-layout-v4`; `widgets-ins.js` owns only `snowfall-inswidgets-v1`.
+- `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses its owner API for global CSS import/export.
+- `worldbook.js`, `memory.js` and `wardrobe.js` consume frozen read-only snapshots from `comm-read-contract.js`; `app.js` remains the protected communications owner.
+- `profiles.js`/`masks.js` deferred-script timing is covered by a browser contract. Explicit profile-to-communications write integration remains a protected seam.
+- `little-phone-api-v1` is currently read/written by both `app.js` and `settings.js`; do not consolidate until API-key retention and backup/import behavior are covered.
+- `settings.js` performs generic multi-domain backup import/export and can write application-owned keys; this requires versioned validation/rollback contracts.
 - `calendar.html` and `calendar-snow.html` have meaningful differences and must not be merged by filename similarity alone.
 
-These are audit leads, not permission to perform immediate edits.
+The current dependency inventory records verified ownership and unresolved seams. Re-read it before assigning a migration; do not treat completed items as open work.
 
 ## 6. Change protocol
 
@@ -107,11 +108,11 @@ Do not allow multiple agents to independently change the same storage owner, pub
 ## 9. Current execution order
 
 Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
-1. Complete the dependency inventory, including dynamic concatenation and inline/template selectors. The first-pass HTML/CSS/selector inventory is in `DEPENDENCY_INVENTORY.md`; it is not yet exhaustive.
-2. Continue the dynamic selector/inline-template inventory and storage schema/backup contract tests.
-3. Audit repeated helpers and copied standalone implementations; share only behavior that is demonstrably identical and preserve independent page contracts.
-4. Trace duplicate assets and repeated implementations before deletion.
-5. Add enforceable selector and route checks only after the corresponding contracts are validated.
+1. Complete generated inventories for HTML script/style/iframe/local-asset references, storage read/write sites, global providers/consumers, and selectors/templates/CSS. `DEPENDENCY_INVENTORY.md` is a verified first-pass map, not yet exhaustive.
+2. Establish schema, migration, malformed-data, API-config and backup import/export contract tests before changing persisted-state boundaries.
+3. Resolve remaining cross-domain seams (especially `little-phone-api-v1` and generic backup restore) through owner APIs and explicit compatibility tests.
+4. Continue duplicate implementation audits only where evidence shows identical behavior; preserve standalone contracts and delete replaced code only after caller migration.
+5. Add enforceable reference, storage-owner, global-interface and selector rules to CI only after their inventories are validated.
 
 Do not skip ahead to a storage rewrite because the duplication looks obvious.
 
