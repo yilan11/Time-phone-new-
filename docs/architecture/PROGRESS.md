@@ -193,3 +193,8 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Corrected `snowfall-calendar-photo-v1`: it is an IndexedDB database with object store `images` and record key `background`, not a localStorage key.
 - Recorded optional `window.rain.storage` adapter/fallback behavior in calendar and tarot, theater's page-local adapter, and the calendar reminder path's explicit adapter-plus-localStorage write attempts.
 - These adapter and dual-write paths are now explicit audit seams; no storage behavior was changed. The calendar adapter's intended host synchronization semantics need tests before any canonicalization.
+
+
+## Evidence correction — API configuration ownership
+
+A targeted search of all `little-phone-api-v1` access sites refined the earlier classification: `app.js` is the normal runtime owner (load/save/clear and `window.snowApi()`). `settings.js` reads the status summary and performs generic backup restore writes before reloading; it is not a competing normal save owner. The governance task is therefore to harden cross-domain backup restore and preserve the owner contract, not to invent a second API-config owner. Architecture and Agent guidance were corrected to reflect this.
