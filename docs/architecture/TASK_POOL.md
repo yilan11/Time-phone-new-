@@ -30,7 +30,8 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Generate complete public-global provider/consumer inventory; add global/import dependency policy after contracts are documented.
 - [ ] Add storage-owner checks against unauthorized direct writes.
 - [x] Add baseline backup import/export contracts for default secret redaction, local-secret preservation on keyless import, allowlist filtering and invalid top-level backup rejection (23/23 browser tests passed).
-- [ ] Extend backup contracts to per-domain schema validation, historical versions, malformed serialized values, partial write failure and atomic rollback/no-data-loss guarantees.
+- [x] Add partial multi-key write failure injection and verify reverse-order rollback restores earlier keys when rollback writes succeed.
+- [ ] Test the explicit rollback-itself-failed warning/recovery path; add per-domain schema validation, historical backup versions and malformed serialized value coverage. The current implementation is compensating rollback, not a database transaction.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
