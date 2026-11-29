@@ -34,6 +34,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Test the explicit rollback-itself-failed warning path; the UI names the key whose rollback failed and does not claim restoration (28/28 browser tests passed).
 - [x] Add first cross-domain storage schema contracts: boot fixture preservation for core data domains, profile commId backfill idempotency, malformed profile/unsupported wallet preservation, both calendar variants, IndexedDB Blob, Tarot, Theater recovery and nt/nw/wk widget keys (41/41 browser tests passed, including calendar reminder adapter dual-write).
 - [ ] Add strict per-domain backup-import schema validation and historical backup versions. Current tests are not yet a full validator for every imported domain. The current importer uses compensating rollback, not a database transaction.
+- [ ] **Blocked on product decision:** choose a consistent recovery policy for malformed/unsupported persisted data. Current audit found startup overwrite risks in demo/feed, masks and theater; later-save overwrite risks in wallet, memory, worldbook, wardrobe, music and MCP. Do not implement fail-closed or reset-to-default behavior until approved.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
