@@ -33,7 +33,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add partial multi-key write failure injection and verify reverse-order rollback restores earlier keys when rollback writes succeed.
 - [x] Test the explicit rollback-itself-failed warning path; the UI names the key whose rollback failed and does not claim restoration (28/28 browser tests passed).
 - [x] Add first cross-domain storage schema contracts: boot fixture preservation for core data domains, profile commId backfill idempotency, malformed profile/unsupported wallet preservation, both calendar variants, IndexedDB Blob, Tarot, Theater recovery and nt/nw/wk widget keys (41/41 browser tests passed, including calendar reminder adapter dual-write).
-- [ ] Complete v2 full-device backup validation and rollback: all localStorage namespaces plus all IndexedDB databases/stores/records; preserve v1 import compatibility; cover theater, widgets, logs, secrets and binary Blobs. Current v2 path is under test and is not yet declared complete.
+- [x] Implement complete backup v2 and rollback: all app-origin localStorage keys (no prefix allowlist) plus all enumerated IndexedDB databases/stores/records; preserve v1 import compatibility; include theater, widgets, logs and binary Blobs/Files; redact credentials by default and preserve them when explicitly included; do not delete data absent from an older backup. Browser CI passed 48/48, including localStorage rollback and injected IndexedDB restore failure.
 - [ ] **Blocked on product decision:** choose a consistent recovery policy for malformed/unsupported persisted data. Current audit found startup overwrite risks in demo/feed, masks and theater; later-save overwrite risks in wallet, memory, worldbook, wardrobe, music and MCP. The communications and backup decisions in ADR-0005 do not approve changing this separate recovery policy.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
@@ -47,5 +47,5 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## Approved preservation work (ADR-0005)
 - [x] Remove the destructive KK-only startup filtering; keep KK as an optional default helper. Preserve malformed/unsupported communications payloads byte-for-byte and block writes until explicit recovery. Browser tests cover both marker states, legacy/non-KK/group contacts, full histories and unreadable payloads.
-- [ ] Complete full backup v2: all origin localStorage namespaces and IndexedDB data, including theater, calendar photos, widgets and logs; preserve v1 restore compatibility and credential redaction.
+- [x] Complete full backup v2: all origin localStorage namespaces and IndexedDB data, including theater, calendar photos, widgets and logs; preserve v1 restore compatibility and credential redaction. CI: 48/48 browser tests passed.
 - [ ] Verify full backup import rollback for both localStorage and IndexedDB failure paths; no absent key/database in an older backup may delete unrelated current data.
