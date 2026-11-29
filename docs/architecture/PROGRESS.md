@@ -95,3 +95,20 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Added browser tests for valid updates, invalid CSS rejection without overwriting storage, and theme-parts JSON import/export round-trip.
 - Updated ADR-0003, architecture map, dependency inventory and task pool.
 - Validation passed: architecture check run #46287002105 succeeded; Playwright browser run #46287006207 passed all 12 tests in 13.6 seconds. Theme ownership P1 task is closed.
+
+
+## Checkpoint — 2026-11-30: read-only communications consumer boundary
+
+- Confirmed `comm-read-contract.js` is loaded after `app.js` and before `worldbook.js`.
+- The bridge exposes frozen contact and profile snapshots only; it does not expose mutable records or write operations.
+- Migrated `worldbook.js` from direct `window.comm.contacts` access to `window.snowfallCommRead.contacts()`. The protected `app.js` file and communications behavior were not modified.
+- Added architecture checks for the read-only bridge usage and required script order.
+- Added a Playwright contract test for snapshot immutability and separation from source records.
+- Validation: architecture PR check #46288387926 passed; browser PR check #46288387913 passed 13/13 tests.
+
+## Checkpoint — 2026-11-30: profiles/masks load-order contract
+
+- Traced the deferred script order: `profiles.js` loads before `masks.js`, but profile detail invokes `window.snowRefEditor` only after user interaction, after all deferred scripts have executed.
+- Added a browser contract that loads a profile fixture, verifies both public APIs and the mask-owned reference editor, and opens profile detail.
+- Validation: architecture check #46288521661 passed; browser run #46288521688 passed 14/14 tests.
+- No runtime change was needed; this was a verified deferred-initialization dependency rather than an actual load-order defect.
