@@ -121,3 +121,5 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Preserved the canonical referenced assets under `snowfall-assets/`, including `widget-panel-avatar.png` used by `desktop-widgets.js`.
 - Rechecked the tracked image tree: no remaining byte-identical image blobs were found.
 - No HTML/CSS/JS references were changed. Static HTML/CSS resource checks and browser smoke tests are being rerun against the deletions before this task is treated as validated.
+
+- Final validation for this cleanup: architecture PR run #46289087739 passed; browser PR run #46289087725 passed all 14 tests. No broken local HTML/CSS resources or browser smoke regressions were observed.
