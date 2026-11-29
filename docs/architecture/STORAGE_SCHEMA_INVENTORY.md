@@ -37,6 +37,8 @@ The communications runtime and its persisted data are a protected boundary. The 
 | Worldbook | `snowfall-worldbook-v1` | `worldbook.js` | Object: `books[]`; books contain scope, roles, enabled and entries; entries contain title/content/mode/keys/enabled/order | No schema version; accepts when `books` is an array; import supports app JSON and Tavern-style JSON | Included |
 | Wardrobe | `snowfall-wardrobe-v1` | `wardrobe.js` | Object: `items[]`, `cats[]`; categories receive default `owner:'char'` and `roles:[]` when missing | No schema version; accepts valid items array and normalizes category defaults in memory | Included |
 | Virtual wallet | `snowfall-wallet-v1` | `wallet.js` | Versioned object: `version:1`, integer-cent `balance`, `hidden`, `transactions[]`, `cards[]` | Explicit v1 validator; unsupported/malformed value falls back to default in memory and is not rewritten until a successful operation | Included |
+| Gomoku | `snowfall-gomoku-v1` | `gomoku.js` | Array of integer board-cell indices, capped at 225; load replays valid unique moves and stops at the first invalid/repeated/out-of-range or terminal move | No schema version; malformed tail is ignored in memory; save occurs on user moves | Included |
+| CSS presets | `snowfall-css-presets-v1` | `css-presets.js` | Object grouped by preset kind; each group contains named CSS preset records | No schema version; read helper accepts object else empty; explicit save | Included |
 | Music | `snowfall-music-v1` | `music.js` | Object: `api`, `cookie`, `user`, `queue[]`, `index`; queue capped at 300 and entries filtered by numeric ID | No schema version; values are normalized in memory; save occurs on user operations | Included; cookie stripped unless credentials included |
 | MCP configuration | `snowfall-mcp-v1` | `mcp.js` | Object: `servers[]`, `proxy`; server records include id/name/slug/enabled/url/token/proxy | No schema version; accepts servers array and fills default proxy if absent | Included; token and URL query credentials redacted by default |
 | Time settings | `snowfall-time-v1` | `settings.js` | Object: `aware`, `custom`, `flow`, `setAt` | No schema version; read helper applies defaults and runtime time fallback | Included |
@@ -118,6 +120,8 @@ The communications runtime and its persisted data are a protected boundary. The 
 | Worldbook | None dedicated | book/entry envelope preservation and import shape |
 | Wardrobe | None dedicated | category default normalization and item preservation |
 | Wallet | None dedicated | v1 valid roundtrip and unsupported version no-overwrite |
+| Gomoku | None dedicated | valid/invalid move replay and no eager rewrite of malformed tail |
+| CSS presets | None dedicated | preset group shape and safe roundtrip |
 | Music | None dedicated | queue filtering/cap/index normalization without eager destructive write |
 | MCP | None dedicated | server list/default proxy and secret redaction |
 | Tarot | None dedicated | all five keys, adapter fallback and malformed JSON |
