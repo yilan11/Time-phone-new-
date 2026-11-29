@@ -16,6 +16,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Verify load-order dependencies, especially `profiles.js` → `masks.js`. `profiles.js` loads first but only calls the mask-owned reference editor on user interaction after all deferred scripts load; a browser contract verifies the editor is available and renders.
 - [x] Reconcile `little-phone-beauty-v1` ownership across theme modules; `theme.js` owns persistence and `theme-parts.js` uses the owner API for JSON import/export, covered by browser tests.
 - [ ] Generate exhaustive storage read/write-site and schema/version/migration inventory, including standalone inline scripts, optional `window.rain.storage` adapters and IndexedDB. Current second pass found calendar adapter/fallback paths, reminder dual-write, theater/tarot adapters and calendar photo IndexedDB.
+- [x] Capture main text API save/clear/remember-key behavior with browser contracts (synthetic credentials only; no network calls).
 - [ ] Harden the `little-phone-api-v1` backup-restore integration: `app.js` is the normal runtime owner; `settings.js` generic restore writes serialized keys and reloads. Preserve key-retention semantics and validate rollback before introducing owner-mediated restore.
 - [ ] Define owner-mediated backup restore, per-domain validation and rollback; `settings.js` currently performs generic cross-domain writes.
 
