@@ -103,3 +103,14 @@ Do not rename IDs, classes, `data-*` attributes or iframe routes without searchi
 5. Keep CSS consolidation separate from business-state ownership changes.
 
 This document records observed dependencies, not a target design. Re-verify against current code before each migration.
+
+
+## 7. Read-only communications consumer boundary
+
+- `app.js` remains the owner of communications state and behavior and was not changed.
+- `comm-read-contract.js` loads after `app.js` and before `worldbook.js`.
+- The bridge exposes only frozen snapshots of contact fields (`id`, `name`, `avatar`, `group`) and profile fields (`name`, `account`, `status`).
+- `worldbook.js` now calls `window.snowfallCommRead.contacts()`; it no longer reads `window.comm` or the mutable contact array.
+- The static checker enforces both the bridge usage and script order. A Playwright contract verifies snapshot immutability and separation from source records.
+
+The bridge is intentionally read-only and does not create a new communications API for writes. Any future consumer needing mutations must use an explicitly reviewed owner operation rather than extending this snapshot contract.
