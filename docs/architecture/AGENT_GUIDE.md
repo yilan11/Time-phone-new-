@@ -62,7 +62,7 @@ Known risks from the current baseline include:
 - `desktop.js` and `widgets-ins.js` both access `snowfall-desktop-layout-v4`;
 - theme persistence touches `little-phone-beauty-v1` from `theme.js` and `theme-parts.js`;
 - `worldbook.js` now consumes the frozen read-only `window.snowfallCommRead` contract from `comm-read-contract.js`;
-- `profiles.js` and `masks.js` have a load-order concern to verify;
+- `profiles.js`/`masks.js` deferred-script timing is covered by a browser contract;
 - multiple image copies may be byte-identical, but references must be traced before deletion;
 - `calendar.html` and `calendar-snow.html` have meaningful differences and must not be merged by filename similarity alone.
 
