@@ -24,7 +24,7 @@ node scripts/check-architecture.mjs
 
 ## 浏览器冒烟与存储契约测试
 
-使用 Playwright + Chromium，覆盖主手机壳、独立 HTML 入口，以及备忘录的自动保存、刷新恢复和损坏数据保护。测试在隔离浏览器上下文中运行，不会触碰真实用户浏览器数据。
+使用 Playwright + Chromium，覆盖主手机壳、独立 HTML 入口，以及备忘录的自动保存、刷新恢复、损坏数据保护和桌面布局旧组件清理的数据保留契约。测试在隔离浏览器上下文中运行，不会触碰真实用户浏览器数据。
 
 ```sh
 npm install --no-save --package-lock=false @playwright/test@1.58.2
