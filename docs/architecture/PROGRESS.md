@@ -152,3 +152,24 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - Expanded the architecture checker to reject direct `comm.contacts` / `comm.profile` reads in the three read-only consumer modules.
 - Added browser tests for immutable message snapshots, memory's role list and wardrobe AI context.
 - Validation: architecture PR check #46291332012 passed; browser PR run #46291332067 passed all 20 tests (16.6 seconds).
+
+
+## Checkpoint — 2026-11-30: repository-wide dependency and ownership map expansion
+
+- Re-verified the actual repository and governance PR before continuing. Branch `architecture/agent-onboarding-2026-11-30` was at `75af71aa2ee4880fe280e662acf0b126e5c40b9f`; PR #1 remains open/unmerged and targets `architecture/governance-baseline-2026-11-29`. `main` remains `1d88947a235a2ab5ea2275f48cde792aefae3322`.
+- Enumerated the complete Git tree: 120 entries; GitHub reported `truncated=false`.
+- Rechecked the live `index.html` script/style/iframe references and key shell-module storage access sites. Corrected the script inventory count to 26 deferred scripts.
+- Expanded `DEPENDENCY_INVENTORY.md` with a responsibility-level module dependency graph, exact deferred script sequence, persisted-state ownership matrix, high-impact public global inventory, explicit unresolved ownership seams, and audit confidence/closure gates.
+- Identified two concrete P0 data-boundary seams: `little-phone-api-v1` is read/written by both `app.js` and `settings.js`; `settings.js` performs generic cross-domain backup restore writes. These are audit findings, not permission to refactor yet.
+- Refreshed `AGENT_GUIDE.md` and `AGENTS.md` so completed migrations are no longer described as open defects and the next priorities match current evidence.
+- No runtime code, communications behavior, storage schema, API payload or production deployment changed in this checkpoint.
+- Current HEAD validation before these documentation commits: both architecture and browser CI check runs succeeded on `75af71aa2ee4880fe280e662acf0b126e5c40b9f`; the browser suite reported 20 passing tests. The documentation commits themselves still require fresh CI.
+- Environment limitation: no local checkout/worktree or local browser runtime is available in this session. GitHub API commits and remote GitHub Actions are the observed editing/validation path; no local `git diff --check` or Playwright execution is claimed.
+
+### Next closed-loop tasks
+
+1. Generate exhaustive storage read/write and schema/version inventories, including inline scripts in standalone HTML and every widget document.
+2. Add isolated browser contracts for API configuration save/restore and backup export/import, including secret retention, malformed payloads, partial failure and no-data-loss behavior.
+3. Design the canonical API configuration owner only after tests capture current behavior; keep `app.js` protected unless a narrow, reviewed compatibility-preserving owner API can be proven.
+4. Generate a global provider/consumer inventory and enforce a declared cross-module API allowlist.
+5. Generate HTML/CSS/JS local-reference and dynamic selector/template inventories before CSS ownership refactors.
