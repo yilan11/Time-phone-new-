@@ -4,6 +4,9 @@
 
 ## 开发入口
 
+- [AI Agent 首要规则](AGENTS.md)：所有 AI 编码代理开始工作前必须读取。
+- [AI Agent 开发指南](docs/architecture/AGENT_GUIDE.md)：架构原则、保护边界、改动流程、测试等级和并行协作协议。
+- [GitHub Copilot 指引](.github/copilot-instructions.md)：Copilot 仓库级约束。
 - [架构地图](docs/architecture/ARCHITECTURE_MAP.md)：入口顺序、模块职责、全局接口、状态存储和已知耦合。
 - [架构决策记录](docs/architecture/DECISIONS.md)：已确认的边界与迁移决策。
 - [治理任务池](docs/architecture/TASK_POOL.md)：按风险和收益排序的待办。
