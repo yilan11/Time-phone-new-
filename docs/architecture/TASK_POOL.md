@@ -28,7 +28,8 @@ A task is complete only after callers migrate, replaced code is removed where sa
 ## P3 — enforce boundaries
 - [ ] Generate complete public-global provider/consumer inventory; add global/import dependency policy after contracts are documented.
 - [ ] Add storage-owner checks against unauthorized direct writes.
-- [ ] Add persisted-schema and backup import/export contract tests, including malformed payloads, secret retention, partial failure and no-data-loss guarantees.
+- [x] Add baseline backup import/export contracts for default secret redaction, local-secret preservation on keyless import, allowlist filtering and invalid top-level backup rejection (23/23 browser tests passed).
+- [ ] Extend backup contracts to per-domain schema validation, historical versions, malformed serialized values, partial write failure and atomic rollback/no-data-loss guarantees.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
