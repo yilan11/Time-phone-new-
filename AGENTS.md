@@ -12,6 +12,7 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 - Do not commit directly to `main`; use an isolated worktree and a task-specific branch.
 - Communications is a protected domain: do not casually modify `app.js`, communications UI, message/contact behavior, communication data structures or their persisted formats.
 - Do not change user-persisted schemas, storage keys, API request formats, backup/import/export contracts or public global interfaces without an explicit compatibility plan and regression tests.
+- Never silently replace malformed or unsupported persisted data with defaults. First preserve the original raw value and establish a tested recovery policy; destructive reset/migration requires explicit product approval.
 - Do not deploy production or merge into `main` as an incidental part of a task.
 - Do not claim a test, build, browser run or deployment succeeded unless it was actually executed and its result observed.
 
