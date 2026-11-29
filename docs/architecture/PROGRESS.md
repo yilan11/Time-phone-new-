@@ -70,3 +70,14 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 ### Next bounded task
 
 Complete the selector/HTML route inventory sufficiently to add stable reference checks. Then extend the desktop layout browser fixtures to cover v4 restoration and legacy v3 migration before moving retired-widget cleanup into the canonical desktop owner.
+
+
+## Checkpoint — 2026-11-30: desktop layout storage ownership migration
+
+- Established `desktop.js` as the sole runtime owner of `snowfall-desktop-layout-v4`.
+- Moved retired `letter` widget normalization into the desktop layout read/validation path. The owner removes the retired widget and its matching stale item before validating the remaining v4 records; it persists only after a successful parse and validation.
+- Removed the startup localStorage read/write block from `widgets-ins.js`; that module now owns only `snowfall-inswidgets-v1` and widget factory behavior.
+- Added a static architecture guard requiring the v4 key to appear in exactly one runtime JavaScript owner: `desktop.js`.
+- Updated ADR-0003, architecture map and dependency inventory.
+- Browser contracts cover v4 retired-widget cleanup while preserving an unrelated widget, plus v3-to-v4 placement migration.
+- Validation pending for this runtime migration: the preceding 10-test suite passed before the ownership change. The new code and expanded tests have been pushed and are awaiting the current GitHub Actions run. Do not mark P1 complete until both architecture and browser checks pass.
