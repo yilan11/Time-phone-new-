@@ -46,6 +46,6 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 
 ## Approved preservation work (ADR-0005)
-- [ ] Remove the destructive KK-only startup filtering only after the contact/history preservation contracts pass; keep KK as an optional default helper.
+- [x] Remove the destructive KK-only startup filtering; keep KK as an optional default helper. Preserve malformed/unsupported communications payloads byte-for-byte and block writes until explicit recovery. Browser tests cover both marker states, legacy/non-KK/group contacts, full histories and unreadable payloads.
 - [ ] Complete full backup v2: all origin localStorage namespaces and IndexedDB data, including theater, calendar photos, widgets and logs; preserve v1 restore compatibility and credential redaction.
 - [ ] Verify full backup import rollback for both localStorage and IndexedDB failure paths; no absent key/database in an older backup may delete unrelated current data.
