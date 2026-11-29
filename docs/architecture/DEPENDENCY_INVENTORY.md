@@ -281,3 +281,17 @@ The next safe closure sequence is:
 3. Generate a public-global provider/consumer inventory and enforce an allowlist for cross-module references.
 4. Complete selector/template/CSS cross-reference inventory before any CSS ownership refactor.
 5. Add domain-specific storage schema and migration tests, then consolidate only proven ownership seams.
+
+
+## 13. Standalone storage adapters and non-localStorage persistence
+
+A targeted second pass over the standalone documents and widget HTML found additional persistence contracts not represented by a localStorage-only inventory:
+
+- `calendar.html` and `calendar-snow.html` use the same three localStorage keys for events, preferences and last-reminded date. Their read/write helpers optionally prefer `window.rain.storage` and fall back to localStorage when the adapter is absent or fails. The reminder-date path explicitly attempts adapter and localStorage writes separately; treat this as an intentional-or-legacy dual-write seam until its runtime host contract is understood.
+- `calendar.html` additionally uses IndexedDB database `snowfall-calendar-photo-v1`, object store `images`, record key `background`. It stores the processed photo Blob separately from schedule JSON. Do not classify this database as a localStorage key or move it into JSON backup without a quota and migration plan.
+- `theater.html` owns `rain_theater_studio_v1`, `snowfall-theater-char-v1` and `theater_theme`. It exposes a page-local `window.rain.storage` adapter backed by that document's localStorage, plus host-facing role/AI/context callbacks.
+- `tarot.html` uses a `RAIN` adapter when present and falls back to localStorage. Its known keys are `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1` and `tarot_interp_v1`.
+- `widgets/photo-widget-runtime.js` owns common persistence mechanics only; each of `pw.html`, `pl.html` and `dc.html` provides its own `data-k` keys. The keys are listed in the ownership matrix and must not be collapsed across pages.
+- `widgets/nt.html` stores `ntText`; `widgets/wk.html` stores `wkTitle` and a dynamically generated `wkDone-YYYY-M-D` week key; `widgets/nw.html` stores `nwText` and `nwColor`. `widgets/lc.html` has no direct localStorage access in its current HTML.
+
+This pass did not inspect every data transformation or validate every standalone schema. It establishes where storage exists and which page/module owns the write path, not a normalized schema definition.
