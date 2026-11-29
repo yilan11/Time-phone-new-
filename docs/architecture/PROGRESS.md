@@ -243,7 +243,9 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 
 - User decision recorded as ADR-0005: KK is optional; no imported contact or chat history may be filtered by origin, ID, name or migration marker. Complete backup must cover all app-origin localStorage namespaces and all IndexedDB databases/stores/records, including theater, widgets, logs and calendar photo Blobs.
 - Created task branch `architecture/full-data-preservation-2026-11-30` and draft PR #2 targeting the prior governance branch. Formal `main` remains untouched.
-- Added browser tests before runtime changes for legacy/non-KK/group contacts and complete chat histories, all-localStorage export (including unknown namespaces), and IndexedDB Blob export/restore.
-- Removed the destructive contact-filter expression from `app.js`; the existing optional KK helper is still added only when absent.
+- Added browser tests before runtime changes for legacy/non-KK/group contacts and complete chat histories, unreadable communications payload preservation, all-localStorage export/import (including unknown namespaces), and IndexedDB Blob export/restore.
+- Removed the destructive contact-filter expression from `app.js`; the existing optional KK helper is still added only when absent. Added a communications fail-closed guard: malformed/unsupported persisted contact payloads are left byte-for-byte intact and startup/message writes are blocked rather than replacing them with defaults.
 - Implemented backup format v2 in `settings.js`: exports all localStorage entries, redacts credentials by default without excluding their records, enumerates IndexedDB databases when supported, serializes Blobs/binary values, and restores v1/v2 payloads while preserving unrelated local data. Added rollback handling for localStorage and existing/new IndexedDB databases.
 - Validation is pending on the final head. Do not treat the v2 backup path as complete until browser CI passes, rollback cases are exercised, and the diff is reviewed. No local browser runtime is available in this execution environment; GitHub Actions is the validation path.
+
+- First full browser CI run after runtime changes passed 45/45 tests; subsequent preflight validation and extra credential-preservation tests have since been added and require a fresh final CI run.
