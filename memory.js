@@ -16,7 +16,7 @@ let db={roles:{},settings:{auto:true,every:20}};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.roles&&typeof v.roles==='object')db={roles:v.roles,settings:Object.assign({auto:true,every:20},v.settings||{})}}catch{}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('记忆保存失败：浏览器存储空间不足。');return false}}
 function R(id){if(!db.roles[id])db.roles[id]={core:'',mems:[],bookmark:{text:'',at:0},events:[],sumAt:0};const r=db.roles[id];r.mems=r.mems||[];r.events=r.events||[];r.bookmark=r.bookmark||{text:'',at:0};return r}
-function roles(){try{return (window.comm&&window.comm.contacts||[]).map(c=>({id:c.id,name:c.name,avatar:c.avatar,messages:c.messages||[]}))}catch{return[]}}
+function roles(){try{const api=window.snowfallCommRead;if(!api)return[];return api.contacts().map(c=>({...c,messages:api.messages(c.id)}))}catch{return[]}}
 const role=id=>roles().find(r=>r.id===id);
 
 /* ---------- 时间感 ---------- */
@@ -57,7 +57,7 @@ function note(roleId,where,text){
 function after(roleId,where,messages){
   if(!roleId||!Array.isArray(messages))return;
   const last=messages.slice(-2);const mine=last.find(m=>m.mine),ai=last.find(m=>!m.mine);
-  const me=(window.comm&&window.comm.profile&&window.comm.profile.name)||'用户';
+  const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'用户';
   if(mine||ai)note(roleId,where,(mine?me+'说「'+mine.text.slice(0,60)+'」':'')+(ai?(mine?'，':'')+'你回「'+ai.text.slice(0,80)+'」':''));
   const r=R(roleId);if(!db.settings.auto)return;
   const fresh=messages.filter(m=>(m.time||0)>(r.sumAt||0)&&!String(m.text||'').startsWith('【演示回复】')).length;
@@ -81,7 +81,7 @@ async function summarize(roleId){
   try{
     const msgs=ro.messages.filter(m=>(m.time||0)>(r.sumAt||0)&&!String(m.text||'').startsWith('【演示回复】')).slice(-60);
     if(!msgs.length)return 0;
-    const me=(window.comm&&window.comm.profile&&window.comm.profile.name)||'我';
+    const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'我';
     const chat=msgs.map(m=>(m.mine?me:ro.name)+'：'+String(m.text).slice(0,300)).join('\n');
     const known=r.mems.slice(-40).map(m=>'· '+m.text).join('\n')||'（暂无）';
     const prompt=`下面是「${ro.name}」和「${me}」最近的聊天。请从「${ro.name}」的角度，提取以后值得长期记住的事：${me}的喜好、经历、计划、情绪变化、两人之间的约定和重要时刻。
