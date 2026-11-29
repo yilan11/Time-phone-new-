@@ -4,7 +4,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
-- Main script order: `kk-knowledge`, `settings`, `mcp`, `app`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
+- Main script order: `kk-knowledge`, `settings`, `mcp`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
 - Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `widgets/*.html`.
 - `mcp-proxy/` is a separate Node >=18 service.
 
@@ -26,7 +26,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
 - `desktop.js` invokes factories from `widgets-ins.js`; desktop layout persistence and retired-widget normalization are owned by `desktop.js` only. `widgets-ins.js` owns only its Ins widget data.
 - `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` reads/writes the global CSS through `window.snowfallTheme.getGlobalCSS()` / `setGlobalCSS()`.
-- `worldbook.js` reads `window.comm`, crossing into protected communications.
+- `app.js` exposes the protected communications state for existing app behavior. Non-communications consumers use `comm-read-contract.js` (`window.snowfallCommRead`) for frozen contact/profile snapshots; `worldbook.js` no longer reads `window.comm` directly.
 
 ## Storage key inventory (static; schemas not yet audited)
 | Key | Access |
