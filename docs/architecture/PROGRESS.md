@@ -70,9 +70,9 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 ### Next bounded tasks
 
 1. Complete dynamic selector and HTML route tracing so reference checks do not miss generated selectors or inline templates.
-2. Audit `little-phone-beauty-v1` access and add theme import/export regression tests before consolidating its owner API.
-3. Define a read-only contact interface for `worldbook.js` without modifying the protected communications domain.
-4. Verify the `profiles.js`/`masks.js` load-order contract.
+2. Define a read-only contact interface for `worldbook.js` without modifying the protected communications domain.
+3. Verify the `profiles.js`/`masks.js` load-order contract.
+4. Trace duplicate assets and repeated implementations before deletion.
 
 
 ## Checkpoint — 2026-11-30: desktop layout storage ownership migration
