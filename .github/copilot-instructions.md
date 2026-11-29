@@ -3,6 +3,8 @@
 Follow the repository-wide `/AGENTS.md` first. Before editing, read:
 - `docs/architecture/AGENT_GUIDE.md`
 - `docs/architecture/ARCHITECTURE_MAP.md`
+- `docs/architecture/DEPENDENCY_INVENTORY.md`
+- `docs/architecture/STORAGE_SCHEMA_INVENTORY.md`
 - `docs/architecture/DECISIONS.md`
 - `docs/architecture/TASK_POOL.md`
 - `docs/architecture/PROGRESS.md`
