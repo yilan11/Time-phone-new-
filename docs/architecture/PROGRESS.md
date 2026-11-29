@@ -44,7 +44,7 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 ## Checkpoint — 2026-11-30: initial browser verification harness
 
 - Added Playwright Chromium smoke tests for the primary phone shell and standalone pages: calendar, calendar-snow, theater, tarot and notes demo.
-- Added isolated-browser storage contract tests for notes autosave/reload and preservation of malformed existing data.
+- Added isolated-browser storage contract tests for notes autosave/reload, preservation of malformed existing data, and retired desktop-widget cleanup without losing an unrelated v4 widget record.
 - Added `.github/workflows/browser-smoke.yml`; the test runner is installed ephemerally at a pinned version in CI. No root app build system or runtime dependency was introduced.
 - Updated README and Agent guide with test commands and coverage boundaries.
 - Scope is tests, CI and documentation only. No application runtime, communications code, user data schema or production deployment changed.
