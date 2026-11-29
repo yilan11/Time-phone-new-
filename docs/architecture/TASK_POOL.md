@@ -4,17 +4,20 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P0 — evidence and guardrails
 - [x] Map runtime, entrypoints, script order, global APIs, initial storage keys and protected boundary.
+- [x] Expand the first-pass dependency inventory into a responsibility graph, exact 26-script load order, storage ownership matrix, public-global inventory and explicit confidence gaps. Exhaustive generated inventories remain open.
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
 - [x] Add browser smoke/contract tests for shell and standalone pages. Playwright Chromium suite passed in GitHub Actions (20/20); coverage includes shell/standalone smoke, notes persistence, desktop v3/v4 storage, theme ownership, read-only contact/message/profile snapshots, memory and wardrobe consumer integration, profiles/masks load order, calendar variant differences and shared photo-widget behavior.
-- [ ] Complete dependency graph: dynamic selectors, inline scripts, CSS URLs/imports and HTML-app routes. First-pass HTML/iframe/CSS/selector inventory is recorded in `DEPENDENCY_INVENTORY.md`; dynamic concatenation and template coverage remain open.
+- [ ] Complete generated dependency graph: all HTML/inline script/style/iframe/local-asset references, all dynamic selectors/templates and CSS cross-references. Current `DEPENDENCY_INVENTORY.md` is a structured first-pass map, not a generated exhaustive graph.
 
 ## P1 — ownership and dependency direction
 - [x] Make desktop layout persistence single-owner; `desktop.js` is the only runtime owner, `widgets-ins.js` no longer mutates the key, and CI enforces the boundary. v3 migration and v4 retired-widget preservation browser contracts pass.
 - [x] Define narrow read-only communications contract for read-only consumers without changing communications behavior. `worldbook.js`, `memory.js` and `wardrobe.js` use frozen contact/profile/message snapshots; CI enforces the boundary; browser contract verifies immutability. Explicit write integrations in `profiles.js`/`masks.js` remain protected exceptions.
 - [x] Verify load-order dependencies, especially `profiles.js` → `masks.js`. `profiles.js` loads first but only calls the mask-owned reference editor on user interaction after all deferred scripts load; a browser contract verifies the editor is available and renders.
 - [x] Reconcile `little-phone-beauty-v1` ownership across theme modules; `theme.js` owns persistence and `theme-parts.js` uses the owner API for JSON import/export, covered by browser tests.
-- [ ] Define storage schema/version/migration ownership per domain.
+- [ ] Generate exhaustive storage read/write-site and schema/version/migration inventory, including standalone inline scripts.
+- [ ] Resolve `little-phone-api-v1` shared writes (`app.js` + `settings.js`) only after API-key retention and backup/import tests exist.
+- [ ] Define owner-mediated backup restore, per-domain validation and rollback; `settings.js` currently performs generic cross-domain writes.
 
 ## P2 — duplicate representations
 - [x] Trace/canonicalize identical root/assets images after reference audit. Removed ten unreferenced byte-identical copies after code-reference search; canonical paths remain intact. Current tracked image tree has no duplicate blob SHAs.
@@ -23,9 +26,9 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
 
 ## P3 — enforce boundaries
-- [ ] Add global/import dependency policy after public contracts are documented.
+- [ ] Generate complete public-global provider/consumer inventory; add global/import dependency policy after contracts are documented.
 - [ ] Add storage-owner checks against unauthorized direct writes.
-- [ ] Add persisted-schema and backup import/export contract tests.
+- [ ] Add persisted-schema and backup import/export contract tests, including malformed payloads, secret retention, partial failure and no-data-loss guarantees.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
