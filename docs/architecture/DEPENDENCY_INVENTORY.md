@@ -35,7 +35,7 @@ The query strings are cache-busting/version identifiers, not separate source fil
 
 Other standalone documents:
 
-- `calendar-snow.html` — a separate calendar experience. It shares the title with `calendar.html` but is not assumed to be behaviorally identical.
+- `calendar-snow.html` — a separate calendar experience. It shares the title and core schedule keys with `calendar.html`, but the pages are not behaviorally identical: `calendar.html` has four additional photo-background controls (`bgFile`, `bgPick`, `bgReset`, `bgStatus`), photo-related CSS, and the `snowfall-calendar-photo-v1` namespace. A browser contract now protects this difference; retain both pages pending a product decision on convergence.
 - `widgets/index.html` — preview shell embedding seven widget documents: `pw.html`, `pl.html`, `dc.html`, `lc.html`, `wk.html`, `nt.html` and `nw.html`.
 - `app-templates/html-app-template.html` — a template, not a production app route.
 
