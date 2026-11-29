@@ -29,12 +29,12 @@ A task is complete only after callers migrate, replaced code is removed where sa
 ## P3 — enforce boundaries
 - [ ] Generate complete public-global provider/consumer inventory; add global/import dependency policy after contracts are documented.
 - [ ] Add storage-owner checks against unauthorized direct writes.
-- [x] Add baseline backup import/export contracts for default secret redaction, local-secret preservation on keyless import, allowlist filtering and invalid top-level backup rejection (23/23 browser tests passed).
+- [x] Add baseline backup import/export contracts for default secret redaction, local-secret preservation on keyless import, invalid top-level backup rejection and compensating rollback (existing v1 behavior).
 - [x] Add partial multi-key write failure injection and verify reverse-order rollback restores earlier keys when rollback writes succeed.
 - [x] Test the explicit rollback-itself-failed warning path; the UI names the key whose rollback failed and does not claim restoration (28/28 browser tests passed).
 - [x] Add first cross-domain storage schema contracts: boot fixture preservation for core data domains, profile commId backfill idempotency, malformed profile/unsupported wallet preservation, both calendar variants, IndexedDB Blob, Tarot, Theater recovery and nt/nw/wk widget keys (41/41 browser tests passed, including calendar reminder adapter dual-write).
-- [ ] Add strict per-domain backup-import schema validation and historical backup versions. Current tests are not yet a full validator for every imported domain. The current importer uses compensating rollback, not a database transaction.
-- [ ] **Blocked on product decision:** choose a consistent recovery policy for malformed/unsupported persisted data. Current audit found startup overwrite risks in demo/feed, masks and theater; later-save overwrite risks in wallet, memory, worldbook, wardrobe, music and MCP. Do not implement fail-closed or reset-to-default behavior until approved.
+- [ ] Complete v2 full-device backup validation and rollback: all localStorage namespaces plus all IndexedDB databases/stores/records; preserve v1 import compatibility; cover theater, widgets, logs, secrets and binary Blobs. Current v2 path is under test and is not yet declared complete.
+- [ ] **Blocked on product decision:** choose a consistent recovery policy for malformed/unsupported persisted data. Current audit found startup overwrite risks in demo/feed, masks and theater; later-save overwrite risks in wallet, memory, worldbook, wardrobe, music and MCP. The communications and backup decisions in ADR-0005 do not approve changing this separate recovery policy.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
@@ -43,3 +43,9 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Whether standalone tools remain separate HTML artifacts or become shell modules.
 - [ ] Whether a root package/build system is justified.
 - [ ] Whether calendar experiences should converge; differences need product review.
+
+
+## Approved preservation work (ADR-0005)
+- [ ] Remove the destructive KK-only startup filtering only after the contact/history preservation contracts pass; keep KK as an optional default helper.
+- [ ] Complete full backup v2: all origin localStorage namespaces and IndexedDB data, including theater, calendar photos, widgets and logs; preserve v1 restore compatibility and credential redaction.
+- [ ] Verify full backup import rollback for both localStorage and IndexedDB failure paths; no absent key/database in an older backup may delete unrelated current data.
