@@ -33,7 +33,7 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 7. Update `TASK_POOL.md` and `PROGRESS.md` with evidence, commit the work, and leave `main` untouched unless explicitly requested.
 
 ## Current high-priority work
-Follow `docs/architecture/TASK_POOL.md` and `PROGRESS.md`; do not invent a parallel backlog. Browser smoke/contract coverage and a complete dependency inventory precede desktop-layout storage consolidation. The observed dual writes to `snowfall-desktop-layout-v4` must not be "fixed" by guesswork.
+Follow `docs/architecture/TASK_POOL.md` and `PROGRESS.md`; do not invent a parallel backlog. The desktop-layout and theme storage ownership migrations, read-only worldbook contact boundary, profiles/masks deferred load order, duplicate image cleanup and first standalone widget deduplication are complete and browser-verified on the governance branch. Continue only from the remaining backlog, and do not modify protected communications behavior or `main` as collateral work.
 
 ## Completion report
 For each task, report: branch and commit, files changed, behavior changed, tests actually run and results, tests not run and why, migration/rollback risks, and remaining tasks.
