@@ -26,7 +26,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
 - `desktop.js` invokes factories from `widgets-ins.js`; desktop layout persistence and retired-widget normalization are owned by `desktop.js` only. `widgets-ins.js` owns only its Ins widget data.
 - `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` reads/writes the global CSS through `window.snowfallTheme.getGlobalCSS()` / `setGlobalCSS()`.
-- `app.js` exposes the protected communications state for existing app behavior. Non-communications consumers use `comm-read-contract.js` (`window.snowfallCommRead`) for frozen contact/profile snapshots; `worldbook.js` no longer reads `window.comm` directly.
+- `app.js` remains the protected communications state owner. Read-only consumers `worldbook.js`, `memory.js` and `wardrobe.js` use `comm-read-contract.js` (`window.snowfallCommRead`) for frozen contact/profile/message snapshots; none reads mutable `window.comm` state directly.
 
 ## Storage key inventory (static; schemas not yet audited)
 | Key | Access |
