@@ -28,7 +28,7 @@ test('backup export excludes secrets by default while retaining ordinary domain 
   ]);
   const backup = JSON.parse(require('node:fs').readFileSync(await download.path(), 'utf8'));
 
-  expect(backup).toMatchObject({ app: '雪落机', version: 1, includesKeys: false });
+  expect(backup).toMatchObject({ app: '雪落机', version: 2, includesKeys: false });
   expect(JSON.parse(backup.data[API_KEY])).toMatchObject({ enabled: true, key: '', remember: false });
   expect(JSON.parse(backup.data[WORLD_KEY]).books[0].name).toBe('保留的世界书');
   const mcp = JSON.parse(backup.data[MCP_KEY]);
@@ -67,7 +67,7 @@ test('import without keys preserves matching secrets already stored on this devi
   const restored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), API_KEY);
   expect(restored).toMatchObject({ model: 'imported-model', key: 'local-device-secret', remember: true });
   expect(await page.evaluate(key => localStorage.getItem(key), WORLD_KEY)).toContain('导入的世界书');
-  expect(await page.evaluate(() => localStorage.getItem('unrelated'))).toBeNull();
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('unrelated')))).toEqual({ shouldNotImport: true });
 });
 
 test('invalid top-level backup is rejected without overwriting existing data', async ({ page }) => {
