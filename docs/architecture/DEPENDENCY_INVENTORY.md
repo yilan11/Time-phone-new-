@@ -119,8 +119,9 @@ This document records observed dependencies, not a target design. Re-verify agai
 
 - `app.js` remains the owner of communications state and behavior and was not changed.
 - `comm-read-contract.js` loads after `app.js` and before `worldbook.js`.
-- The bridge exposes only frozen snapshots of contact fields (`id`, `name`, `avatar`, `group`) and profile fields (`name`, `account`, `status`).
-- `worldbook.js` now calls `window.snowfallCommRead.contacts()`; it no longer reads `window.comm` or the mutable contact array.
-- The static checker enforces both the bridge usage and script order. A Playwright contract verifies snapshot immutability and separation from source records.
+- The bridge exposes frozen contact snapshots (`id`, `name`, `avatar`, `group`), profile snapshots (`name`, `account`, `status`) and per-contact message snapshots (`text`, `mine`, `time`). No mutable source records or write methods are exposed.
+- `worldbook.js`, `memory.js` and `wardrobe.js` consume `window.snowfallCommRead`; they no longer read `window.comm`, `comm.contacts` or `comm.profile` directly.
+- `memory.js` obtains message snapshots through `messages(contactId)` and profile display names through `profile()`; the other consumers request only contact metadata/profile fields.
+- The static checker enforces all three consumers' bridge usage and script order. A Playwright contract verifies contact, message and profile snapshot immutability and separation from source records.
 
-The bridge is intentionally read-only and does not create a new communications API for writes. Any future consumer needing mutations must use an explicitly reviewed owner operation rather than extending this snapshot contract.
+The bridge is intentionally read-only and does not create a new communications API for writes. `profiles.js` and `masks.js` still have explicit write integrations and remain outside this read-only migration. Any future consumer needing mutations must use an explicitly reviewed owner operation rather than extending this snapshot contract.
