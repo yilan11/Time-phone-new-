@@ -31,10 +31,25 @@
     }
   };
 
+  const messages = contactId => {
+    try {
+      const source = typeof comm !== 'undefined' && Array.isArray(comm.contacts) ? comm.contacts : [];
+      const contact = source.find(item => String(item?.id || '') === String(contactId || ''));
+      const rows = Array.isArray(contact?.messages) ? contact.messages : [];
+      return Object.freeze(rows.map(message => Object.freeze({
+        text: String(message?.text || ''),
+        mine: Boolean(message?.mine),
+        time: Number.isFinite(message?.time) ? message.time : 0
+      })));
+    } catch {
+      return Object.freeze([]);
+    }
+  };
+
   Object.defineProperty(window, 'snowfallCommRead', {
     configurable: false,
     enumerable: false,
     writable: false,
-    value: Object.freeze({ contacts, profile })
+    value: Object.freeze({ contacts, profile, messages })
   });
 })();
