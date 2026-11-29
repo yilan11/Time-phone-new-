@@ -18,7 +18,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P2 — duplicate representations
 - [x] Trace/canonicalize identical root/assets images after reference audit. Removed ten unreferenced byte-identical copies after code-reference search; canonical paths remain intact. Current tracked image tree has no duplicate blob SHAs.
-- [ ] Compare calendar page semantics before deciding to share/delete.
+- [x] Compare calendar page semantics before deciding to share/delete. Both pages share calendar data keys and the common event/month/reminder core; `calendar.html` additionally owns photo-background controls and storage (`snowfall-calendar-photo-v1`). Keep both entrypoints; do not merge or delete either page. Shared-core extraction remains deferred until its product/UX contract is approved.
 - [ ] Audit standalone pages/templates for copied implementations without erasing standalone contracts.
 - [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
 
