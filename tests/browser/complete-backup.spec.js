@@ -1,0 +1,98 @@
+const { test, expect } = require('@playwright/test');
+
+async function openBackupView(page) {
+  await page.goto('/index.html');
+  await page.locator('[data-go="settings"]').first().click();
+  await expect(page.locator('#settings.active')).toBeVisible();
+  await page.locator('#settings [data-view="data"]').click();
+  await expect(page.locator('#settings [data-v="data"]')).toBeVisible();
+}
+
+test('complete backup includes arbitrary localStorage namespaces, theater, widgets and error logs', async ({ page }) => {
+  const values = {
+    rain_theater_studio_v1: JSON.stringify({ files: [{ id: 'theater-file', title: 'Theater fixture' }], history: [] }),
+    theater_theme: JSON.stringify('dark'),
+    pwImg1: 'data:image/png;base64,AA==',
+    ntText: 'widget note fixture',
+    'snowfall-errorlog-v1': JSON.stringify([{ t: 1, kind: 'fixture', text: 'keep log' }]),
+    future_plugin_namespace: JSON.stringify({ keep: true })
+  };
+  await page.goto('/index.html');
+  await page.evaluate(entries => Object.entries(entries).forEach(([key, value]) => localStorage.setItem(key, value)), values);
+  await page.reload();
+  await openBackupView(page);
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#setExport').click()
+  ]);
+  const backup = JSON.parse(require('node:fs').readFileSync(await download.path(), 'utf8'));
+  for (const [key, value] of Object.entries(values)) expect(backup.data[key]).toBe(value);
+  expect(backup.version).toBe(2);
+});
+
+test('complete backup exports calendar photo IndexedDB Blob and restores it on import', async ({ page }) => {
+  await page.goto('/calendar.html');
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('images');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put(new Blob(['calendar-photo-fixture'], { type: 'image/png' }), 'background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await openBackupView(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#setExport').click()
+  ]);
+  const backup = JSON.parse(require('node:fs').readFileSync(await download.path(), 'utf8'));
+  expect(backup.indexedDB).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'snowfall-calendar-photo-v1' })
+  ]));
+  expect(JSON.stringify(backup.indexedDB)).toContain('calendar-photo-fixture');
+
+  await page.goto('/calendar.html');
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').delete('background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await openBackupView(page);
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#setImport').setInputFiles({
+    name: 'complete-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup))
+  });
+  await expect.poll(async () => page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const value = await new Promise((resolve, reject) => {
+      const request = db.transaction('images').objectStore('images').get('background');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return value ? await value.text() : null;
+  })).toBe('calendar-photo-fixture');
+});
