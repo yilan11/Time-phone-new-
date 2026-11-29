@@ -15,7 +15,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Define narrow read-only communications contract for read-only consumers without changing communications behavior. `worldbook.js`, `memory.js` and `wardrobe.js` use frozen contact/profile/message snapshots; CI enforces the boundary; browser contract verifies immutability. Explicit write integrations in `profiles.js`/`masks.js` remain protected exceptions.
 - [x] Verify load-order dependencies, especially `profiles.js` → `masks.js`. `profiles.js` loads first but only calls the mask-owned reference editor on user interaction after all deferred scripts load; a browser contract verifies the editor is available and renders.
 - [x] Reconcile `little-phone-beauty-v1` ownership across theme modules; `theme.js` owns persistence and `theme-parts.js` uses the owner API for JSON import/export, covered by browser tests.
-- [ ] Generate exhaustive storage read/write-site and schema/version/migration inventory, including standalone inline scripts.
+- [ ] Generate exhaustive storage read/write-site and schema/version/migration inventory, including standalone inline scripts, optional `window.rain.storage` adapters and IndexedDB. Current second pass found calendar adapter/fallback paths, reminder dual-write, theater/tarot adapters and calendar photo IndexedDB.
 - [ ] Resolve `little-phone-api-v1` shared writes (`app.js` + `settings.js`) only after API-key retention and backup/import tests exist.
 - [ ] Define owner-mediated backup restore, per-domain validation and rollback; `settings.js` currently performs generic cross-domain writes.
 
