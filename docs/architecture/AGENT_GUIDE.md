@@ -92,7 +92,7 @@ Keep these separate in reports:
 - **Browser smoke/e2e:** real page loading, DOM behavior, navigation, interaction and persisted user flows.
 - **Deployment validation:** the deployed artifact and its runtime behavior.
 
-Passing one level does not imply passing another. In particular, the existing architecture checker does not prove browser interaction correctness.
+Passing one level does not imply passing another. In particular, the existing architecture checker does not prove browser interaction correctness. Initial Playwright tests live in `tests/browser/`; run them with `npm install --no-save --package-lock=false @playwright/test@1.58.2`, `npx playwright install chromium`, then `npx playwright test --config=tests/browser/playwright.config.js`. The workflow is `.github/workflows/browser-smoke.yml`. It currently covers mobile-sized page loading for the main shell and standalone tools, plus the notes demo's storage round-trip and malformed-record preservation. Expand coverage by domain only after documenting behavior and fixtures.
 
 ## 8. Parallel agent coordination
 
@@ -107,12 +107,13 @@ Do not allow multiple agents to independently change the same storage owner, pub
 ## 9. Current execution order
 
 Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
-1. Establish browser smoke/contract tests and persisted-data fixtures.
+1. Execute and review the initial browser smoke/storage-contract tests; fix the harness before expanding it.
 2. Complete the dependency inventory, including CSS and dynamic selectors.
-3. Consolidate desktop-layout persistence only after the existing v4 behavior and legacy cleanup are testable.
-4. Audit theme storage ownership, worldbook's read-only communications boundary and script load-order dependencies.
-5. Trace duplicate assets and repeated implementations before deletion.
-6. Add enforceable architecture checks after contracts are understood.
+3. Add browser fixtures for desktop layout v4 and legacy cleanup behavior.
+4. Consolidate desktop-layout persistence only after that behavior is testable.
+5. Audit theme storage ownership, worldbook's read-only communications boundary and script load-order dependencies.
+6. Trace duplicate assets and repeated implementations before deletion.
+7. Add enforceable architecture checks after contracts are understood.
 
 Do not skip ahead to a storage rewrite because the duplication looks obvious.
 
