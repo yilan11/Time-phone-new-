@@ -6,13 +6,13 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Map runtime, entrypoints, script order, global APIs, initial storage keys and protected boundary.
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
-- [x] Add browser smoke/contract tests for shell and standalone pages. Playwright Chromium suite passed in GitHub Actions (12/12 before the read-only contact bridge test); notes persistence, desktop v4 cleanup and theme ownership fixtures are included. The new contact bridge contract test is awaiting CI.
+- [x] Add browser smoke/contract tests for shell and standalone pages. Playwright Chromium suite passed in GitHub Actions (14/14); coverage includes shell/standalone smoke, notes persistence, desktop v3/v4 storage, theme ownership, read-only contact snapshots and profiles/masks load order.
 - [ ] Complete dependency graph: dynamic selectors, inline scripts, CSS URLs/imports and HTML-app routes. First-pass HTML/iframe/CSS/selector inventory is recorded in `DEPENDENCY_INVENTORY.md`; dynamic concatenation and template coverage remain open.
 
 ## P1 — ownership and dependency direction
 - [x] Make desktop layout persistence single-owner; `desktop.js` is the only runtime owner, `widgets-ins.js` no longer mutates the key, and CI enforces the boundary. v3 migration and v4 retired-widget preservation browser contracts pass.
 - [x] Define narrow read-only contact contract for worldbook without changing communications behavior. `comm-read-contract.js` returns frozen snapshots; worldbook consumes it; CI enforces script order and no direct communications access; browser contract passes.
-- [ ] Verify load-order dependencies, especially `profiles.js` → `masks.js`.
+- [x] Verify load-order dependencies, especially `profiles.js` → `masks.js`. `profiles.js` loads first but only calls the mask-owned reference editor on user interaction after all deferred scripts load; a browser contract verifies the editor is available and renders.
 - [x] Reconcile `little-phone-beauty-v1` ownership across theme modules; `theme.js` owns persistence and `theme-parts.js` uses the owner API for JSON import/export, covered by browser tests.
 - [ ] Define storage schema/version/migration ownership per domain.
 
