@@ -14,6 +14,7 @@
 4. `node --check` passed for all non-vendor root/nested JS files.
 5. Recorded script order, global APIs, cross-module references, storage namespaces, duplicate binary groups and protected scope.
 6. Added architecture map, ADRs, task pool, static checker and CI workflow.
+7. Extended the storage map to include the calendar, theater, tarot and widget preview data namespaces.
 
 ### Findings
 - `desktop.js` and `widgets-ins.js` both write desktop layout state.
