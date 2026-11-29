@@ -30,6 +30,17 @@ if (new Set(scripts).size !== scripts.length) errors.push('duplicate script refe
 scripts.forEach(s => checkRef(s, 'script'));
 styles.forEach(s => checkRef(s, 'stylesheet'));
 report(`index.html references: ${scripts.length} scripts, ${styles.length} stylesheets`);
+
+const desktopLayoutKey = 'snowfall-desktop-layout-v4';
+const layoutOwners = files
+  .filter(path => extname(path) === '.js' && !relative(root, path).replaceAll('\\\\', '/').startsWith('tests/'))
+  .filter(path => readFileSync(path, 'utf8').includes(desktopLayoutKey))
+  .map(path => relative(root, path).replaceAll('\\\\', '/'));
+if (layoutOwners.length !== 1 || layoutOwners[0] !== 'desktop.js') {
+  errors.push(`desktop layout persistence must be owned only by desktop.js; found: ${layoutOwners.join(', ') || '(none)'}`);
+} else {
+  report('desktop layout persistence has one runtime owner: desktop.js');
+}
 let jsCount = 0;
 for (const path of files.filter(p => extname(p) === '.js')) {
   const result = spawnSync(process.execPath, ['--check', path], { encoding: 'utf8' });
