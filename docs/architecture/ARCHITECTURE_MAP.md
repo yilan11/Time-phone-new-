@@ -50,6 +50,6 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 | `nwText`, `nwColor` | `widgets/nw.html` |
 
 ## Duplicate binaries
-Byte-identical root/assets copies exist for `accent-marks.png`, four cat sprites, `paw-print.png`, `soft-dot.png`, `sparkle.png`, `star-outline.png`; two avatar assets under `snowfall-assets/` also match. Do not delete until all references/path contracts are traced.
+The first-pass duplicate-image audit found ten byte-identical but unreferenced copies. Removed the root-level duplicates for `accent-marks.png`, four cat sprites, `paw-print.png`, `soft-dot.png`, `sparkle.png`, and `star-outline.png`, plus unused `snowfall-assets/blue-panel-avatar.png`. Canonical `snowfall-assets/` paths remain referenced by `index.html`/`desktop-widgets.js`. The current tracked image tree has no remaining byte-identical duplicate blobs; future binary deduplication still requires a reference audit.
 
 All non-vendor JS passed individual `node --check` at the baseline. The repository now has an initial Playwright CI suite for shell/standalone smoke tests and selected storage contracts; this is not yet full domain regression coverage. The app still has no root build/bundling system. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.
