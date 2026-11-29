@@ -15,7 +15,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Define narrow read-only communications contract for read-only consumers without changing communications behavior. `worldbook.js`, `memory.js` and `wardrobe.js` use frozen contact/profile/message snapshots; CI enforces the boundary; browser contract verifies immutability. Explicit write integrations in `profiles.js`/`masks.js` remain protected exceptions.
 - [x] Verify load-order dependencies, especially `profiles.js` → `masks.js`. `profiles.js` loads first but only calls the mask-owned reference editor on user interaction after all deferred scripts load; a browser contract verifies the editor is available and renders.
 - [x] Reconcile `little-phone-beauty-v1` ownership across theme modules; `theme.js` owns persistence and `theme-parts.js` uses the owner API for JSON import/export, covered by browser tests.
-- [ ] Generate exhaustive storage read/write-site and schema/version/migration inventory, including standalone inline scripts, optional `window.rain.storage` adapters and IndexedDB. Current second pass found calendar adapter/fallback paths, reminder dual-write, theater/tarot adapters and calendar photo IndexedDB.
+- [x] Add repository-wide storage Schema / Migration Inventory covering main shell domains, standalone apps, widget keys, optional `window.rain.storage` adapters, IndexedDB, migration triggers and backup inclusion gaps. See `STORAGE_SCHEMA_INVENTORY.md`; generated read/write-site graph and deeper schema validators remain open.
 - [x] Capture main text API save/clear/remember-key behavior with browser contracts (synthetic credentials only; no network calls).
 - [ ] Harden the `little-phone-api-v1` backup-restore integration: `app.js` is the normal runtime owner; `settings.js` generic restore writes serialized keys and reloads. Preserve key-retention semantics and validate rollback before introducing owner-mediated restore.
 - [ ] Define owner-mediated backup restore, per-domain validation and rollback; `settings.js` currently performs generic cross-domain writes.
@@ -32,7 +32,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add baseline backup import/export contracts for default secret redaction, local-secret preservation on keyless import, allowlist filtering and invalid top-level backup rejection (23/23 browser tests passed).
 - [x] Add partial multi-key write failure injection and verify reverse-order rollback restores earlier keys when rollback writes succeed.
 - [x] Test the explicit rollback-itself-failed warning path; the UI names the key whose rollback failed and does not claim restoration (28/28 browser tests passed).
-- [ ] Add per-domain schema validation, historical backup versions and malformed serialized value coverage. The current implementation is compensating rollback, not a database transaction.
+- [ ] Add strict per-domain backup-import schema validation and historical backup versions. Current cross-domain browser contracts cover valid fixtures, malformed profile preservation, unsupported wallet versions, calendar damaged JSON, IndexedDB retention, Tarot/Theater/widget persistence; this is not yet a full validator for every imported domain. The current importer uses compensating rollback, not a database transaction.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
