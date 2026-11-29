@@ -228,36 +228,97 @@ function build(){
   list.forEach(p=>{const r=el('div','set-chip');const b=el('button','',p.name);b.type='button';b.onclick=()=>{if(kind==='text'){tBase.value=p.base;tKey.value=p.key||'';tModel.value=p.model;sel.value=p.provider||guess('text',p.base);st.textContent='已套用「'+p.name+'」，点「保存」生效。'}else{f.base.value=p.base;f.key.value=p.key||'';f.model.value=p.model;if(f.voice)f.voice.value=p.voice||'';f.provider.value=p.provider||guess(kind,p.base);f.querySelector('.set-status').textContent='已套用「'+p.name+'」，点「保存」生效。'}};
    const x=el('button','set-chip-x','×');x.type='button';x.setAttribute('aria-label','删除预设');x.onclick=()=>{if(!confirm('删除预设「'+p.name+'」？'))return;const all=jget(PRESET_KEY,{});all[kind]=(all[kind]||[]).filter(y=>y.name!==p.name);jset(PRESET_KEY,all);renderPresets(kind)};r.append(b,x);box.append(r)})}
 
- /* ---------- 备份 ---------- */
- const OURS=/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes)/i;
+ /* ---------- 备份：全量 localStorage + IndexedDB ---------- */
  const SECRET=/api-v1$|mcp-v1$|presets-v1$/;
  const API_SECRET_KEYS=new Set(['little-phone-api-v1','snowfall-sub-api-v1','snowfall-image-api-v1','snowfall-voice-api-v1']);
- function strip(k,v){try{const o=JSON.parse(v);if(API_SECRET_KEYS.has(k)){o.key='';if(k==='little-phone-api-v1')o.remember=false}if(k===PRESET_KEY)Object.values(o).forEach(l=>Array.isArray(l)&&l.forEach(x=>{if(x)x.key=''}));if(/mcp-v1$/.test(k))(o.servers||[]).forEach(x=>{x.token='';x.url=String(x.url||'').replace(/([?&](?:key|token|api[_-]?key|access_token)=)[^&]*/ig,'$1')});if(/music-v1$/.test(k))o.cookie='';return JSON.stringify(o)}catch{return SECRET.test(k)||/music-v1$/.test(k)?'{}':v}}
- function preserveSecrets(k,v){const raw=localStorage.getItem(k);if(!raw)return v;try{const o=JSON.parse(v),c=JSON.parse(raw);if(API_SECRET_KEYS.has(k)){if(c.key){o.key=c.key;if(k==='little-phone-api-v1')o.remember=c.remember}}else if(k===PRESET_KEY){Object.values(o).forEach(list=>Array.isArray(list)&&list.forEach(x=>{const old=Object.values(c).flat().find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old&&old.key)x.key=old.key}))}else if(/mcp-v1$/.test(k)){(o.servers||[]).forEach(x=>{const old=(c.servers||[]).find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old){if(old.token)x.token=old.token;if(old.url&&/[?&](?:key|token|api[_-]?key|access_token)=/i.test(old.url))x.url=old.url}})}else if(/music-v1$/.test(k)&&c.cookie)o.cookie=c.cookie;return JSON.stringify(o)}catch{return raw}}
-
- $('setExport').addEventListener('click',()=>{const inc=$('setIncKeys').checked;const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!OURS.test(k)||k===LOG_KEY)continue;let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)))v=strip(k,v);data[k]=v}
-  const out={app:'雪落机',version:1,exportedAt:new Date().toISOString(),includesKeys:inc,data};const blob=new Blob([JSON.stringify(out)],{type:'application/json'});const a=el('a');a.href=URL.createObjectURL(blob);const d=new Date();a.download='雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
-  $('setDataStatus').textContent='已导出 '+Object.keys(data).length+' 项，大小约 '+Math.ceil(blob.size/1024)+' KB。文件在手机的「下载」里。'+(inc?'里面有密钥，别发给别人。':'')});
- $('setImport').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j||j.app!=='雪落机'||!j.data||typeof j.data!=='object')throw new Error('这不是雪落机的备份文件。');
-  const keys=Object.keys(j.data).filter(k=>OURS.test(k)&&typeof j.data[k]==='string');if(!keys.length)throw new Error('备份里没有内容。');
-  if(!confirm('导入会用备份覆盖这台手机上的 '+keys.length+' 项内容（导出时间 '+(j.exportedAt||'未知').slice(0,10)+'）。确定吗？'))return;
-  // Prepare all values and snapshot every destination before the first write.
+ function strip(k,v){try{const o=JSON.parse(v);if(API_SECRET_KEYS.has(k)){o.key='';if(k==='little-phone-api-v1')o.remember=false}if(/presets-v1$/.test(k))Object.values(o).forEach(l=>Array.isArray(l)&&l.forEach(x=>{if(x)x.key=''}));if(/mcp-v1$/.test(k))(o.servers||[]).forEach(x=>{x.token='';x.url=String(x.url||'').replace(/([?&](?:key|token|api[_-]?key|access_token)=)[^&]*/ig,'$1')});if(/music-v1$/.test(k))o.cookie='';return JSON.stringify(o)}catch{throw new Error('敏感数据项 '+k+' 无法解析；为避免遗漏或意外泄露，已中止导出。')}}
+ function preserveSecrets(k,v){const raw=localStorage.getItem(k);if(raw===null)return v;try{const o=JSON.parse(v),c=JSON.parse(raw);if(API_SECRET_KEYS.has(k)){if(c.key){o.key=c.key;if(k==='little-phone-api-v1')o.remember=c.remember}}else if(/presets-v1$/.test(k)){Object.values(o).forEach(list=>Array.isArray(list)&&list.forEach(x=>{const old=Object.values(c).flat().find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old&&old.key)x.key=old.key}))}else if(/mcp-v1$/.test(k)){(o.servers||[]).forEach(x=>{const old=(c.servers||[]).find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old){if(old.token)x.token=old.token;if(old.url&&/[?&](?:key|token|api[_-]?key|access_token)=/i.test(old.url))x.url=old.url}})}else if(/music-v1$/.test(k)&&c.cookie)o.cookie=c.cookie;return JSON.stringify(o)}catch{return raw}}
+ const IDB_FALLBACK_DATABASES=['snowfall-calendar-photo-v1'];
+ const IDB_TYPE='__snowfallBackupType';
+ const bytesToBase64=bytes=>{let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary)};
+ const base64ToBytes=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+ async function encodeBackupValue(value,seen=new WeakSet()){
+  if(value instanceof Blob)return {[IDB_TYPE]:'Blob',mime:value.type,data:bytesToBase64(new Uint8Array(await value.arrayBuffer()))};
+  if(value instanceof Date)return {[IDB_TYPE]:'Date',value:value.toISOString()};
+  if(value instanceof ArrayBuffer)return {[IDB_TYPE]:'ArrayBuffer',data:bytesToBase64(new Uint8Array(value))};
+  if(ArrayBuffer.isView(value))return {[IDB_TYPE]:'TypedArray',name:value.constructor.name,data:bytesToBase64(new Uint8Array(value.buffer,value.byteOffset,value.byteLength))};
+  if(Array.isArray(value)){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const out=[];for(const item of value)out.push(await encodeBackupValue(item,seen));seen.delete(value);return out}
+  if(value&&typeof value==='object'){if(seen.has(value))throw new Error('IndexedDB 数据包含循环引用，当前无法安全备份。');seen.add(value);const out={};for(const [key,item] of Object.entries(value))out[key]=await encodeBackupValue(item,seen);seen.delete(value);return out}
+  if(typeof value==='bigint')return {[IDB_TYPE]:'BigInt',value:String(value)};
+  if(typeof value==='function'||typeof value==='symbol')throw new Error('IndexedDB 数据包含不支持的值，已中止导出以避免漏备份。');
+  return value;
+ }
+ function decodeBackupValue(value){
+  if(Array.isArray(value))return value.map(decodeBackupValue);
+  if(value&&typeof value==='object'){
+   if(value[IDB_TYPE]==='Blob')return new Blob([base64ToBytes(value.data)],{type:value.mime||''});
+   if(value[IDB_TYPE]==='Date')return new Date(value.value);
+   if(value[IDB_TYPE]==='ArrayBuffer')return base64ToBytes(value.data).buffer;
+   if(value[IDB_TYPE]==='BigInt')return BigInt(value.value);
+   if(value[IDB_TYPE]==='TypedArray'){const bytes=base64ToBytes(value.data),Ctor=window[value.name];if(typeof Ctor!=='function'||!Ctor.BYTES_PER_ELEMENT)throw new Error('不支持恢复的二进制类型：'+value.name);return new Ctor(bytes.buffer)}
+   const out={};for(const [key,item] of Object.entries(value))out[key]=decodeBackupValue(item);return out;
+  }
+  return value;
+ }
+ const idbRequest=request=>new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error('IndexedDB 请求失败'))});
+ const idbDone=tx=>new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||new Error('IndexedDB 事务中止'));tx.onerror=()=>reject(tx.error||new Error('IndexedDB 事务失败'))});
+ async function listDatabaseNames(){if(indexedDB.databases){const list=await indexedDB.databases();return list.map(x=>x.name).filter(Boolean)}return IDB_FALLBACK_DATABASES.slice()}
+ async function openDatabase(name,version){return idbRequest(version?indexedDB.open(name,version):indexedDB.open(name))}
+ async function readDatabaseSnapshot(name){
+  const db=await openDatabase(name);const snapshot={name:db.name,version:db.version,stores:[]};
+  for(const storeName of Array.from(db.objectStoreNames)){
+   const tx=db.transaction(storeName,'readonly'),store=tx.objectStore(storeName);
+   const keys=await idbRequest(store.getAllKeys()),values=await idbRequest(store.getAll());
+   snapshot.stores.push({name:storeName,keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:Array.from(store.indexNames).map(indexName=>{const ix=store.index(indexName);return {name:indexName,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry}}),records:await Promise.all(values.map(async(value,i)=>({key:await encodeBackupValue(keys[i]),value:await encodeBackupValue(value)})))});
+   await idbDone(tx);
+  }
+  db.close();return snapshot;
+ }
+ async function exportIndexedDB(){const names=await listDatabaseNames(),out=[];for(const name of names)out.push(await readDatabaseSnapshot(name));return out}
+ async function restoreDatabase(snapshot){
+  if(!snapshot||typeof snapshot.name!=='string'||!Array.isArray(snapshot.stores))throw new Error('IndexedDB 备份结构无效。');
+  let db;
+  try{db=await openDatabase(snapshot.name,snapshot.version)}catch(error){throw new Error('无法打开数据库 '+snapshot.name+'：'+error.message)}
+  const missing=snapshot.stores.filter(store=>!db.objectStoreNames.contains(store.name));
+  if(missing.length){db.close();throw new Error('数据库 '+snapshot.name+' 缺少备份所需的数据表；为避免改写数据库版本，已中止恢复。')}
+  const names=snapshot.stores.map(store=>store.name);
+  if(names.length){const tx=db.transaction(names,'readwrite');for(const storeSnapshot of snapshot.stores){const store=tx.objectStore(storeSnapshot.name);store.clear();for(const record of storeSnapshot.records||[]){const key=decodeBackupValue(record.key),value=decodeBackupValue(record.value);if(store.keyPath===null)store.put(value,key);else store.put(value)}}await idbDone(tx)}
+  db.close();
+ }
+ async function rollbackDatabase(snapshot){
+  let db=await openDatabase(snapshot.name);
+  const names=snapshot.stores.map(store=>store.name).filter(name=>db.objectStoreNames.contains(name));
+  if(names.length){const tx=db.transaction(names,'readwrite');for(const storeSnapshot of snapshot.stores){if(!db.objectStoreNames.contains(storeSnapshot.name))continue;const store=tx.objectStore(storeSnapshot.name);store.clear();for(const record of storeSnapshot.records||[]){const key=decodeBackupValue(record.key),value=decodeBackupValue(record.value);if(store.keyPath===null)store.put(value,key);else store.put(value)}}await idbDone(tx)}
+  db.close();
+ }
+ $('setExport').addEventListener('click',async()=>{const button=$('setExport');button.disabled=true;try{
+  const inc=$('setIncKeys').checked,data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)))v=strip(k,v);data[k]=v}
+  const indexedDBData=await exportIndexedDB();
+  const out={app:'雪落机',version:2,exportedAt:new Date().toISOString(),includesKeys:inc,data,indexedDB:indexedDBData};
+  const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=el('a');a.href=URL.createObjectURL(blob);const d=new Date();a.download='雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+  $('setDataStatus').textContent='已导出 '+Object.keys(data).length+' 项本地数据、'+indexedDBData.length+' 个 IndexedDB 数据库，大小约 '+Math.ceil(blob.size/1024)+' KB。'+(inc?'备份包含密钥，请妥善保管。':'密钥已脱敏。');
+ }catch(error){$('setDataStatus').textContent='导出失败：'+error.message;addLog('备份导出',error.message)}finally{button.disabled=false}});
+ $('setImport').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{
+  const j=JSON.parse(await f.text());if(!j||j.app!=='雪落机'||![1,2].includes(j.version)||!j.data||typeof j.data!=='object'||Array.isArray(j.data))throw new Error('这不是受支持的雪落机备份文件。');
+  const keys=Object.keys(j.data);if(!keys.length&&!(j.version===2&&Array.isArray(j.indexedDB)&&j.indexedDB.length))throw new Error('备份里没有内容。');
+  if(keys.some(k=>typeof j.data[k]!=='string'))throw new Error('备份数据格式无效；未修改本机数据。');
+  const dbPayload=j.version===2?(j.indexedDB||[]):[];if(!Array.isArray(dbPayload))throw new Error('IndexedDB 备份格式无效。');
+  const dbNames=await listDatabaseNames(),dbBefore=[];for(const name of dbPayload)if(dbNames.includes(name.name))dbBefore.push(await readDatabaseSnapshot(name.name));
+  if(!confirm('导入将恢复 '+keys.length+' 项本地数据及 '+dbPayload.length+' 个 IndexedDB 数据库；备份中不存在的其他本机数据不会删除。确定吗？'))return;
   const updates=keys.map(k=>({key:k,value:!j.includesKeys&&(SECRET.test(k)||/music-v1$/.test(k))?preserveSecrets(k,j.data[k]):j.data[k]}));
-  const before=new Map(keys.map(k=>[k,localStorage.getItem(k)]));
-  const written=[];
+  const before=new Map(keys.map(k=>[k,localStorage.getItem(k)])),written=[];let dbApplied=false;
   try{
    for(const item of updates){localStorage.setItem(item.key,item.value);written.push(item.key)}
+   for(const snapshot of dbPayload)await restoreDatabase(snapshot);
+   dbApplied=true;
   }catch(writeError){
-   const rollbackFailed=[];
-   for(let i=written.length-1;i>=0;i--){
-    const key=written[i],previous=before.get(key);
-    try{if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push(key)}
-   }
-   if(rollbackFailed.length)throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请勿继续修改数据，先导出当前状态并保留原备份。原始错误：'+writeError.message);
-   throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message);
+   const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push('localStorage:'+key)}}
+   for(const snapshot of dbBefore){try{await rollbackDatabase(snapshot)}catch{rollbackFailed.push('IndexedDB:'+snapshot.name)}}
+   if(rollbackFailed.length)throw new Error('导入中断；自动恢复失败：'+rollbackFailed.join('、')+'。请勿继续修改数据，先保留原备份。原始错误：'+writeError.message);
+   throw new Error('导入中断，已恢复可回滚的数据。原始错误：'+writeError.message);
   }
-  alert('导入完成，马上刷新。');location.reload()}catch(err){$('setDataStatus').textContent='导入失败：'+(err instanceof SyntaxError?'文件已损坏或不是 JSON。':err.message);addLog('导入',err.message)}});
-
+  alert('导入完成，马上刷新。');location.reload();
+ }catch(err){$('setDataStatus').textContent='导入失败：'+(err instanceof SyntaxError?'文件已损坏或不是 JSON。':err.message);addLog('导入',err.message)}});
  /* ---------- 报错日志 ---------- */
  function renderLog(){const box=$('setLogList');box.replaceChildren();const list=readLog().slice().reverse();$('setLogStatus').textContent=list.length?'共 '+list.length+' 条，最新的在上面。最多保留 200 条。':'还没有报错记录。';
   list.forEach(x=>{const d=el('div','set-log-item');d.append(el('small','',new Date(x.t).toLocaleString('zh-CN',{hour12:false})+' · '+x.kind),el('div','',x.text));box.append(d)})}
