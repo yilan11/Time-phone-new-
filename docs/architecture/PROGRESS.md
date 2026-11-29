@@ -184,3 +184,12 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 - This establishes baseline behavior before changing the cross-domain restore implementation. It does not yet prove per-domain schema validity, atomic rollback after partial write failure, or compatibility with every historical backup version.
 - GitHub Actions browser-smoke run #46292117469 passed all 23 tests (27.6 seconds); static architecture check #46292117376 passed. These results correspond to the test commit before this progress-only update.
 - No application runtime, communications behavior, storage key, persisted schema or backup format changed.
+
+
+## Checkpoint — 2026-11-30: standalone persistence second pass
+
+- Inspected persistence access in both calendar variants, theater, tarot, notes demo and widget HTML documents.
+- Expanded the ownership inventory with per-widget keys (`pw*`, `pl*`, `dc*`, `ntText`, `wkTitle` / week-scoped `wkDone-*`, `nwText`, `nwColor`) and theater's `theater_theme`.
+- Corrected `snowfall-calendar-photo-v1`: it is an IndexedDB database with object store `images` and record key `background`, not a localStorage key.
+- Recorded optional `window.rain.storage` adapter/fallback behavior in calendar and tarot, theater's page-local adapter, and the calendar reminder path's explicit adapter-plus-localStorage write attempts.
+- These adapter and dual-write paths are now explicit audit seams; no storage behavior was changed. The calendar adapter's intended host synchronization semantics need tests before any canonicalization.
