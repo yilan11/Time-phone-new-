@@ -173,3 +173,14 @@ The recorded baseline validation passed: `node scripts/check-architecture.mjs` c
 3. Design the canonical API configuration owner only after tests capture current behavior; keep `app.js` protected unless a narrow, reviewed compatibility-preserving owner API can be proven.
 4. Generate a global provider/consumer inventory and enforce a declared cross-module API allowlist.
 5. Generate HTML/CSS/JS local-reference and dynamic selector/template inventories before CSS ownership refactors.
+
+
+## Checkpoint — 2026-11-30: backup contract baseline
+
+- Added `tests/browser/backup-contract.spec.js` with isolated browser tests for:
+  - default backup export redacts API keys, MCP tokens and token-bearing URL parameters while retaining ordinary domain data;
+  - importing a backup that excludes keys preserves matching secrets already stored on the device, and ignores keys outside the app allowlist;
+  - an invalid top-level backup is rejected without overwriting existing domain data.
+- This establishes baseline behavior before changing the cross-domain restore implementation. It does not yet prove per-domain schema validity, atomic rollback after partial write failure, or compatibility with every historical backup version.
+- GitHub Actions browser-smoke run #46292117469 passed all 23 tests (27.6 seconds); static architecture check #46292117376 passed. These results correspond to the test commit before this progress-only update.
+- No application runtime, communications behavior, storage key, persisted schema or backup format changed.
