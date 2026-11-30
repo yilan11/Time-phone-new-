@@ -127,3 +127,32 @@ test('phone shell opens the schedule app in an iframe', async ({ page }) => {
   await expect(frame.locator('#addCourse')).toBeVisible();
   await expect(page.locator('#app-schedule .html-app-header b')).toHaveText('课程表');
 });
+
+test('background: default image, custom upload in IndexedDB, none, cancel discards', async ({ page }) => {
+  await seed(page, {});
+  await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('snowfall-schedule-bg-v1'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+  await page.reload();
+  const bgVar = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--tt-bg'));
+  await expect(page.locator('html')).toHaveClass(/has-bg/);
+  expect(await bgVar()).toContain('snowfall-assets/schedule-bg.jpg');
+  // cancel does not apply
+  await page.locator('#bgBtn').click();
+  await page.locator('#bgNone').click();
+  await page.locator('#bgCancel').click();
+  await expect(page.locator('html')).toHaveClass(/has-bg/);
+  // upload a custom image
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8Dwn4GBgYGJAQoAAD8xA/2vX5o9AAAAAElFTkSuQmCC', 'base64');
+  await page.locator('#bgBtn').click();
+  await page.locator('#bgFile').setInputFiles({ name: 'bg.png', mimeType: 'image/png', buffer: png });
+  await expect.poll(() => page.locator('#bgPreview').evaluate(el => el.style.backgroundImage)).toContain('blob:');
+  await page.locator('#bgSave').click();
+  expect(JSON.parse(await read(page)).prefs.bg).toBe('custom');
+  await page.reload();
+  await expect.poll(bgVar).toContain('blob:');
+  // none
+  await page.locator('#bgBtn').click();
+  await page.locator('#bgNone').click();
+  await page.locator('#bgSave').click();
+  await expect(page.locator('html')).not.toHaveClass(/has-bg/);
+  expect(JSON.parse(await read(page)).prefs.bg).toBe('none');
+});

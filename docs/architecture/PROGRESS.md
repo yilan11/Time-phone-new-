@@ -339,3 +339,5 @@ This correction supersedes earlier next-step notes that described filter removal
 - Files: new `schedule.html`, `schedule.js`, `schedule.css`, `tests/browser/schedule-app-contract.spec.js`; `index.html` (placeholder `#app-schedule` → iframe; `html-apps.css?v=2`); `html-apps.css` (frame rule); `tests/browser/shell-smoke.spec.js` (standalone entry); architecture docs.
 - Storage: only `snowfall-app-timetable-v1`; legacy `timetable.v1` read-only. No change to communications, desktop layout, backup format or other keys.
 - Verification actually run (local, Playwright 1.58.2 Chromium, local config without webServer against `python3 -m http.server 4173`): `node scripts/check-architecture.mjs` passed; schedule contract 8/8 + shell smoke passed; full local suite 59/59 passed. GitHub Actions not observed for this branch. Not tested on a real phone.
+
+- 2026-11-30T14:53:24+00:00 课程表：标题与日期收紧（周导航与周末开关并为一行）；新增背景（初始 snowfall-assets/schedule-bg.jpg，自选图存 IndexedDB snowfall-schedule-bg-v1，不进备份；prefs.bg）。本地 60/60 通过。
