@@ -153,6 +153,7 @@ try{
  }
 }catch{commStorageUnreadable=true}
 // 清理仅属于默认阿遥演示角色的旧朋友圈种子数据；保留用户自建动态和所有其他联系人数据。
+const feedMigrationDebug={hasSavedDemoSnapshot,communicationsUnreadable:commStorageUnreadable,hasAyaoContact:comm.contacts.some(c=>c.id==='ayao'),beforePostIds:state.posts.map(post=>post.id),writeAttempted:false,writeSucceeded:false,storedPostIdsAfterWrite:null};
 if(!comm.contacts.some(c=>c.id==='ayao')){
  const seededPostIds=new Set(['daily','story']);
  const beforePosts=state.posts.length;
@@ -165,11 +166,16 @@ if(!comm.contacts.some(c=>c.id==='ayao')){
   // the feed cleanup if another startup routine changes that snapshot in between.
   if(hasSavedDemoSnapshot){
    try{
+    feedMigrationDebug.writeAttempted=true;
     const migratedSnapshot=JSON.stringify(state);
     localStorage.setItem(KEY,migratedSnapshot);
-    if(localStorage.getItem(KEY)!==migratedSnapshot)throw new Error('存档回读校验不一致');
+    feedMigrationDebug.storedPostIdsAfterWrite=JSON.parse(localStorage.getItem(KEY)||'null')?.posts?.map(post=>post.id)||null;
+    feedMigrationDebug.writeSucceeded=localStorage.getItem(KEY)===migratedSnapshot;
+    if(!feedMigrationDebug.writeSucceeded)throw new Error('存档回读校验不一致');
    }catch(e){console.warn('朋友圈演示数据迁移保存失败：',e)}
   }
+  window.__feedMigrationDebug=feedMigrationDebug;
+  console.info('feed migration diagnostic',feedMigrationDebug);
   renderPosts();renderNotices();
  }
 }
