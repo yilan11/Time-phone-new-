@@ -1,7 +1,7 @@
 # Storage Schema & Migration Inventory
 
 > Audit baseline: 2026-11-30  
-> Branch: `architecture/agent-onboarding-2026-11-30`  
+> Branch: `integration/safe-adoptions-2026-11-30` (selective adoption review; compare against main before future migrations)  
 > Purpose: establish the current persisted-data contract before schema normalization or migration work. This document is an evidence-based inventory, not permission to rewrite data.
 
 ## 1. Scope and evidence rules
@@ -22,7 +22,7 @@ The communications runtime and its persisted data remain a high-risk compatibili
 
 | Domain | Key(s) | Owner / write path | Current representation and validation | Version / migration status | Settings backup |
 |---|---|---|---|---|---|
-| Demo chat/feed | `little-phone-demo-v1` | `app.js` | Object: `messages[]`, `posts[]`, `notices[]`; boot checks all three are arrays, otherwise uses defaults | No schema version; invalid shape falls back in memory. Communications boot later synchronizes KK messages and writes this key | Included |
+| Demo chat/feed | `little-phone-demo-v1` | `app.js` | Object: `messages[]`, `posts[]`, `notices[]`; boot checks all three are arrays, otherwise uses defaults | No schema version; invalid shape falls back in memory. If communications storage is unreadable, both communications persistence and the coupled legacy snapshot write are blocked; otherwise boot synchronizes KK messages and writes this key | Included |
 | Main text API | `little-phone-api-v1` | `app.js` owns normal save/clear and exposes `snowfallApiConfig.restoreRaw()` for privileged backup restore; `settings.js` delegates import and rollback through that owner API | Object: `enabled`, `base`, `model`, `key`, `remember`; stored key is blank when remember is false | No schema version; explicit remember-key behavior covered by browser contract. Restore is a cross-domain privileged write | Included; key redacted unless credentials are included |
 | Encounter/story | `little-phone-encounter-v1` | `app.js` | Object: `config` with `title/persona/world/opening`, `messages[]`, `demoStep` | No schema version; loader accepts only required string config fields and message array; otherwise default in memory | Included |
 | Communications | `little-phone-communications-v1` | `app.js` only; exposed through read-only `comm-read-contract.js` for consumers | Object: `contacts[]`, `profile`; contacts include identity, messages and optional fields | No schema version. Startup retains the historical `kkOnlyMigrated` marker for compatibility but no longer filters contacts by ID, display name, or source. It adds a default KK helper only when absent. If an existing value cannot be parsed or does not satisfy the current minimum contact shape, startup blocks communications writes and preserves the original raw value, with a user-facing warning. Browser contracts cover normal legacy migration, non-KK/group/profile/message/unknown-field preservation, failed-write protection, and malformed-import non-overwrite. | Included |
@@ -55,23 +55,23 @@ The communications runtime and its persisted data remain a high-risk compatibili
 | Calendar events | `schedule.calendar.v1` | `calendar.html` and `calendar-snow.html` (same key namespace) | Array of events with string `id`, valid `date`, string `title`, optional string `note` | No explicit schema version; both variants validate before use and block writes when stored data is damaged | Included |
 | Calendar preferences | `schedule.calendar.preferences.v1` | Both calendar variants | Object: `version:1`, `caption`, `manualDate`, `decorations{}`; normalized decorations include emoji/color/bold/dot/note | Embedded version 1; normalization supplies defaults and filters invalid decoration values | Included |
 | Calendar reminder marker | `schedule.reminded.date` | Both calendar variants | Date string `YYYY-MM-DD` | No version; reads adapter then localStorage; writes to adapter and localStorage separately (dual-write seam) | Included |
-| Calendar photo background | IndexedDB `snowfall-calendar-photo-v1`, store `images`, key `background` | `calendar.html` only | Blob for photo background | DB version 1 creates object store `images`; no migration beyond initial store creation | **Not included** in current localStorage-only exporter |
+| Calendar photo background | IndexedDB `snowfall-calendar-photo-v1`, store `images`, key `background` | `calendar.html` only; Settings backup coordinator reads/writes for backup | Blob for photo background | DB version 1 creates object store `images`; backup serializes Blob bytes as a typed data URL and restores Blob bytes | Included as top-level `calendarPhoto` in backup v1 |
 | Tarot history | `tarot_history_v1` | `tarot.html` | Array of draw records; newest first, capped at 30; includes timestamp, spread, question and card positions | No schema version | Included |
 | Tarot daily draw | `tarot_daily_v1` | `tarot.html` | Object: `date`, card `key`, `rev` | No schema version | Included |
 | Tarot flip mode | `tarot_flip_v1` | `tarot.html` | Scalar string: `auto` or `manual` | No schema version | Included |
 | Tarot custom spreads | `tarot_spreads_v1` | `tarot.html` | Array of custom spread records with id/name/positions | No schema version | Included |
 | Tarot interpretation | `tarot_interp_v1` | `tarot.html` | Object: `mode`, `name`, `persona`, `charVer`, `charStyle` | No schema version | Included |
 | Theater selected character | `snowfall-theater-char-v1` | `theater.html` | Scalar character ID | No schema version | Included (key begins with `snowfall`) |
-| Theater studio | `rain_theater_studio_v1` | `theater.html` via page-local `window.rain.storage` | Object containing files, categories, history, running, kkChats, preferences, avatars and recent material | No schema version. Startup converts interrupted `running[]` entries to failed history, caps `kkChats` to last 2, purges legacy code-like material and seeds initial material | **Not included** by current backup key allow-pattern |
-| Theater theme | `theater_theme` | `theater.html` | Scalar `light` / `dark`, read through page-local storage adapter | No schema version | **Not included** by current backup key allow-pattern |
+| Theater studio | `rain_theater_studio_v1` | `theater.html` via page-local `window.rain.storage`; Settings backup includes its raw localStorage mirror | Object containing files, categories, history, running, kkChats, preferences, avatars and recent material | No schema version. Startup converts interrupted `running[]` entries to failed history, caps `kkChats` to last 2, purges legacy code-like material and seeds initial material | Included by explicit backup allow-pattern |
+| Theater theme | `theater_theme` | `theater.html`; Settings backup includes its raw localStorage mirror | Scalar `light` / `dark`, read through page-local storage adapter | No schema version | Included by explicit backup allow-pattern |
 | Notes demo | `snowfall-app-notes-demo-v1` | `notes-demo.js` | Object: `version:1`, `title`, `body`, `updatedAt`; title ≤120, body ≤50000 | Explicit v1 validation; malformed data is preserved and saving disabled | Included |
 
 ## 4. Standalone widget storage
 
 | Widget | Key(s) | Owner | Representation | Version / notes | Settings backup |
 |---|---|---|---|---|---|
-| Photo widget | `pwImg1`, `pwImg2`, `pwName1`, `pwName2` | `pw.html` markup + `photo-widget-runtime.js` | Raw text values and image data URLs | Shared mechanics only; page owns distinct keys | **Not included** |
-| Polaroid widget | `plImg1`, `plImg2`, `plTxt` | `pl.html` + shared photo runtime | Raw text values and image data URLs | Shared mechanics only; page owns distinct keys | **Not included** |
+| Photo widget | `pwImg1`, `pwImg2`, `pwName1`, `pwName2` | `pw.html` markup + `photo-widget-runtime.js` | Raw text values and image data URLs | Shared mechanics only; page owns distinct keys | Included |
+| Polaroid widget | `plImg1`, `plImg2`, `plTxt` | `pl.html` + shared photo runtime | Raw text values and image data URLs | Shared mechanics only; page owns distinct keys | Included |
 | Photo collage widget | `dcImg1`, `dcImg2` | `dc.html` + shared photo runtime | Image data URLs | Shared mechanics only; page owns distinct keys | **Not included** |
 | Note widget | `ntText` | `nt.html` | Raw text | No version | **Not included** |
 | Vertical text panel | `nwText`, `nwColor` | `nw.html` | Raw text and CSS hex color | No version | **Not included** |
@@ -83,8 +83,8 @@ The communications runtime and its persisted data remain a high-risk compatibili
 1. **Calendar adapter:** both calendar variants prefer optional `window.rain.storage.get/set`, then fall back to localStorage. The reminder marker attempts adapter and localStorage writes separately. The intended host synchronization semantics are not yet defined by a contract.
 2. **Tarot adapter:** `tarot.html` prefers `RAIN.storage`, then localStorage. Its adapter is tolerant and swallows write failures; tests must distinguish adapter success from fallback.
 3. **Theater adapter:** `theater.html` creates its own `window.rain.storage` backed by that page's localStorage. It is not automatically the same persistence domain as the parent shell.
-4. **Backup importer:** `settings.js` coordinates privileged multi-domain restore and compensating rollback. The `little-phone-api-v1` domain now delegates both apply and rollback to `app.js` through `snowfallApiConfig.restoreRaw()` so persisted and in-memory API state stay aligned. Other domains still use generic cross-domain writes; per-domain schema validation remains incomplete.
-5. **Backup coverage gap:** the current exporter scans localStorage keys matching `/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes)/i`. This omits theater studio/theme keys (`rain_theater_studio_v1`, `theater_theme`; selected-character key `snowfall-theater-char-v1` is included), widget keys (`pw*`, `pl*`, `dc*`, `ntText`, `nw*`, `wk*`) and all IndexedDB records. Whether these domains should join user backup is a product decision; do not silently expand or change the backup format.
+4. **Backup importer:** `settings.js` coordinates privileged multi-domain restore and compensating rollback. The `little-phone-api-v1` domain delegates both apply and rollback to `app.js` through `snowfallApiConfig.restoreRaw()` so persisted and in-memory API state stay aligned. Import snapshots matching localStorage keys and the calendar photo Blob before writes, then performs compensating rollback on failure. Because localStorage and IndexedDB do not share an atomic transaction, rollback can itself fail; the importer reports exact affected keys. Per-domain schema validation remains incomplete.
+5. **Backup coverage gap:** the current exporter scans localStorage keys matching `/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes)/i`. This omits  Whether these domains should join user backup is a product decision; do not silently expand or change the backup format.
 6. **Large binary data:** themes, profiles, masks, wardrobe, music and widgets may contain data URLs inside localStorage JSON. Calendar photo is a Blob in IndexedDB. Storage quota and backup size limits need explicit domain-specific handling.
 
 
@@ -95,7 +95,7 @@ The current code does not apply one consistent preservation policy. These are ex
 
 | Domain | Read failure / unsupported shape | Startup write behavior | Data-loss risk |
 |---|---|---|---|
-| Main demo/feed | `app.js` falls back to `initial()` if the stored object is malformed or missing required arrays | Communications initialization later writes the in-memory state back to `little-phone-demo-v1` | **High:** malformed prior data can be replaced on boot |
+| Main demo/feed | `app.js` falls back to `initial()` if the stored object is malformed or missing required arrays | If communications storage is unreadable, the coupled legacy snapshot write is blocked; otherwise communications initialization writes the in-memory state back to `little-phone-demo-v1` | **Mitigated for unreadable communications storage; malformed demo/feed shape alone still needs a dedicated preservation policy** |
 | Masks | Parse failure leaves the in-memory DB empty; missing/invalid list/current is repaired by `ensure()` | `masks.js` startup calls `ensure()`, which can persist a newly created default mask | **High:** malformed prior mask data can be replaced on boot |
 | Theater studio | Adapter/localStorage parse failure leaves default state | Startup seeds missing starter materials and persists the state | **High:** malformed prior theater data can be replaced during startup |
 | Profiles | Invalid top-level array/record sets `storageReadable=false` | Writes are blocked | **Protected:** fail-closed behavior already exists |
