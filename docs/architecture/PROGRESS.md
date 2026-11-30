@@ -1,13 +1,14 @@
 # Architecture governance progress
 
 ## Checkpoint — 2026-11-29
+
 - Repository: `yilan11/Time-phone-new-` (trailing hyphen is significant).
 - Base: `fix/first-round-bugfix-2026-11-29` at `b70838662e7d27bf67f68801b08d2e45e351a634`.
 - Work branch: `architecture/governance-baseline-2026-11-29`.
-- Isolated worktree: `/home/ubuntu/phone-architecture-worktree`.
-- `main` untouched; communications behavior protected and unchanged.
+- Original isolated worktree: `/home/ubuntu/phone-architecture-worktree`.
 
 ### Completed
+
 1. Created clean isolated worktree from first-round fix branch.
 2. Enumerated tracked files and runtime entrypoints.
 3. Confirmed no root package/build/test/lint configuration.
@@ -17,47 +18,51 @@
 7. Extended the storage map to include calendar, theater, tarot and widget preview namespaces.
 8. Added a README development entrypoint and explicit Agent collaboration constraints.
 
-### Findings
-- `desktop.js` and `widgets-ins.js` both write desktop layout state.
-- Theme persistence spans `theme.js` and `theme-parts.js`.
-- `worldbook.js` reads contacts through `window.comm`.
-- Global APIs and script order are implicit.
-- Identical images exist at multiple paths; calendar variants may differ.
-- Browser regression automation is not configured.
+### Initial findings
 
-### Validation status
-`node scripts/check-architecture.mjs` passed: 25 local scripts, 9 stylesheets, 27 JavaScript files and 1 inline shell script checked. `git diff --check` passed. The GitHub Actions workflow is committed, but no workflow run is visible yet. Browser/e2e not run; Playwright/Puppeteer/jsdom and a browser binary are absent in the sandbox. No app runtime, persisted schema, or communications code changed in this checkpoint.
-
-### Commits in this governance branch
-- `1c7e9c0` — establish architecture baseline and static checks.
-- `956d8d4` — extend standalone page storage inventory.
-- `ce065b2` — record the standalone inventory checkpoint.
-- `c5632d3` — add README development entrypoint and Agent rules.
-
-### Next bounded candidate
-Make desktop layout storage single-owner by moving retired-widget cleanup into `desktop.js` and removing the direct write from `widgets-ins.js`. This is deferred until a browser-level migration regression test can verify existing v4 layouts and legacy `letter` widget cleanup.
-
+- Desktop layout and theme persistence initially had multiple writers; these were subsequently consolidated behind owner APIs.
+- Global APIs and script order are implicit because the application uses classic scripts.
+- Calendar variants share storage namespaces but have distinct UI contracts.
+- Browser regression automation was not initially configured; focused Playwright coverage was later added.
 
 ## Selective adoption checkpoint — 2026-11-30
 
-- Repository: `yilan11/Time-phone-new-`.
-- Integration branch: `integration/safe-adoptions-2026-11-30`, based directly on `main` at `1d88947a235a2ab5ea2275f48cde792aefae3322`.
-- Current head at this checkpoint: `3721f5fb46ff7e7b8b18382b4f07e5e3dd44991a`.
-- PR #4 remains Draft/open and unmerged. Formal `main` has not been modified.
+- Integration branch: `integration/safe-adoptions-2026-11-30`.
+- Original base: `main` at `1d88947a235a2ab5ea2275f48cde792aefae3322`.
+- Final PR head: `87bec3254212a9b28ae7e16a43dcfb44620bceb7`.
+- PR: [#4](https://github.com/yilan11/Time-phone-new-/pull/4).
 
 ### Selective changes and protection
+
 - Adopted desktop layout storage-owner cleanup and theme global-CSS owner API with browser contracts.
-- Added read-only communications consumer bridge; removed destructive KK-only filtering while preserving imported contacts, groups, history, profile links and unknown fields.
+- Added a read-only communications consumer bridge; removed destructive KK-only filtering while preserving imported contacts, groups, history, profile links and unknown fields.
 - Malformed communications storage now blocks both communications persistence and the coupled legacy app-snapshot write; raw values remain untouched pending recovery.
 - Adopted transactional backup import/export for matched standalone widget/theater localStorage keys and calendar photo IndexedDB Blob, including secret redaction/preservation and compensating rollback. This is a best-effort compensating transaction across localStorage and IndexedDB, not an atomic cross-store database transaction; rollback failures are surfaced with exact affected keys.
 - Added regression coverage for communications protection, backup rollback, photo bytes, API owner restore, desktop layout, theme storage and responsive shell geometry.
+- Fixed fresh-install communications seeding without filtering imported roles.
+- Removed orphaned default Ayao feed posts/notices when the corresponding contact is absent, while preserving unrelated user-created feed data.
 
-### Latest observed CI evidence
-- Browser smoke run `46439915200`: completed / success (68+ tests; exact run summary is authoritative).
-- Architecture checks run `46439915139`: completed / success.
-- The earlier browser run for `127bf3f` failed only because a new test used a nonexistent `[data-go="feed"]` selector; the test was corrected to reload and assert the original raw snapshot, then both workflows passed on `3721f5f`.
+### Validation evidence
 
-### Remaining acceptance boundary
-- Automated GitHub checks are green, but actual Android/mobile behavior has not yet been verified by the user.
-- Keep PR #4 Draft and do not merge until user completes mobile acceptance and explicitly approves the merge.
-- Deferred: theater dual-write behavior changes, photo widget runtime extraction, duplicate asset deletion, course timetable migration, and communications schema redesign.
+- Architecture checks run `46470267106`: completed / success.
+- Browser smoke run `46470267112`: completed / success; the browser job reported 72 passed, 0 failed.
+- Vercel preview deployment `dpl_4itceRnZdpTHB2vUCHS1pCuPkyDi`: `READY`, built from the exact final PR head SHA above.
+- User verified the preview behavior available in the current product: communications/contact behavior, role creation and message persistence, music, wardrobe, theme, and backup import/export.
+- Feed publication itself was not user-tested because that product feature does not yet exist. Automated regression coverage simulates preservation of an existing user post; real publication acceptance is deferred until the feature is implemented.
+
+## Post-merge checkpoint — 2026-12-01
+
+- PR #4 was marked Ready and squash-merged after the user explicitly authorized merge.
+- Merge commit: `edde87e61661f0ff50c83076c500010619d8025c`.
+- GitHub confirmed PR #4 is closed with `merged=true`.
+- A direct compare confirmed `main` is identical to the merge commit at the time of this checkpoint.
+- PR #1 remains frozen and untouched.
+- Production deployment was not triggered or claimed; the verified Vercel deployment was the PR preview only.
+
+### Governance correction
+
+The original task pool and progress record still described PR #4 as Draft/unmerged. This checkpoint updates those stale statements. The task pool now records the merge as complete and preserves the remaining work as open tasks rather than treating unavailable product features as blockers.
+
+### Next bounded work
+
+Continue with the P0 dependency graph completion: inventory dynamic selectors, inline-script references, CSS URLs/imports and HTML-app routes. Keep this as a read-only audit first; do not rename selectors, consolidate CSS, alter iframe routes or change persisted schemas as part of inventory generation. Follow with focused high-risk migration-preservation tests from the P1 task pool.
