@@ -318,3 +318,16 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+
+test('malformed MCP configuration is preserved and tools are disabled', async ({ page }) => {
+  const malformed = '{broken-mcp-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-mcp-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMcp))).toBe(true);
+  await expect.poll(() => page.locator('#mcpStatus')).toContainText('原始 MCP 配置无法读取');
+  expect(await page.evaluate(() => window.snowMcp.active())).toBe(false);
+  page.on('dialog', dialog => dialog.accept('fixture-key'));
+  await page.locator('#mcpAddAmap').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-mcp-v1'))).toBe(malformed);
+});
