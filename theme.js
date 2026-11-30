@@ -350,6 +350,10 @@
   for(const status of [deskStatus,appStatus,batchStatus])status.textContent=warning.textContent;
  }
  applyDesktop();fillDesktop();collectApps();fillApp();fillBatch();
+ if(!storageReadable){
+  for(const form of [desktopForm,appForm,batchForm])for(const control of form.elements)control.disabled=true;
+  for(const status of [deskStatus,appStatus,batchStatus])status.textContent='原始主题数据无法读取，已暂停所有主题保存以保护旧设置。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。';
+ }
  // 桌面「文字」小组件点击即可改字：直接写回主题设置。
  // 预览窗口里用：套用草稿但不保存
  window.snowfallThemePreview=d=>{try{const keep=saved.apps;saved={...readTheme({...d,apps:{}}),apps:keep};applyDesktop();}catch(e){console.warn(e)}};
