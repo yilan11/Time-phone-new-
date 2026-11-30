@@ -102,11 +102,11 @@ async function load(){
   if(raw!==null){
    const saved=JSON.parse(raw);
    if(!saved||typeof saved!=='object'||Array.isArray(saved)||
-      (saved.files!==undefined&&!Array.isArray(saved.files))||
-      (saved.categories!==undefined&&!Array.isArray(saved.categories))||
-      (saved.history!==undefined&&!Array.isArray(saved.history))||
-      (saved.running!==undefined&&!Array.isArray(saved.running))||
-      (saved.kkChats!==undefined&&!Array.isArray(saved.kkChats)))throw new Error('invalid theater storage');
+      (saved.files!==undefined&&(!Array.isArray(saved.files)||saved.files.some(x=>!x||typeof x!=='object'||Array.isArray(x))))||
+      (saved.categories!==undefined&&(!Array.isArray(saved.categories)||saved.categories.some(x=>typeof x!=='string')))||
+      (saved.history!==undefined&&(!Array.isArray(saved.history)||saved.history.some(x=>!x||typeof x!=='object'||Array.isArray(x))))||
+      (saved.running!==undefined&&(!Array.isArray(saved.running)||saved.running.some(x=>!x||typeof x!=='object'||Array.isArray(x))))||
+      (saved.kkChats!==undefined&&(!Array.isArray(saved.kkChats)||saved.kkChats.some(x=>!x||typeof x!=='object'||Array.isArray(x)))))throw new Error('invalid theater storage');
    state={...state,...saved};
   }
  }catch(error){storageReadable=false;window.__theaterStorageReadable=false;render();return}
