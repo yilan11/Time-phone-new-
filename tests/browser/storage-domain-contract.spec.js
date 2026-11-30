@@ -1,0 +1,320 @@
+const { test, expect } = require('@playwright/test');
+
+const MAIN_FIXTURES = {
+  'little-phone-encounter-v1': {
+    config: { title: 'Fixture Story', persona: '角色设定', world: '世界设定', opening: '开场' },
+    messages: [{ mine: false, text: '保留的故事记录', time: 1700000000000 }],
+    demoStep: 0
+  },
+  'snowfall-memory-v1': {
+    roles: {
+      'role-fixture': {
+        core: '核心记忆',
+        mems: [{ id: 'memory-fixture', text: '长期记忆', pinned: true, at: 1700000000000 }],
+        bookmark: { text: '书签', at: 1700000000000 },
+        events: [],
+        sumAt: 0
+      }
+    },
+    settings: { auto: true, every: 20 }
+  },
+  'snowfall-char-profiles-v1': [{
+    id: 'profile-fixture', name: 'Fixture Role', gender: '未填写', setting: '保留角色设定',
+    commId: 'PROFILE_01', refs: [], face: '', updatedAt: 1700000000000
+  }],
+  'snowfall-masks-v1': {
+    current: 'mask-fixture',
+    list: [{ id: 'mask-fixture', name: '我', avatar: '', desc: '面具设定', fields: { nick: '我' }, refs: [], face: '' }]
+  },
+  'snowfall-worldbook-v1': {
+    books: [{
+      id: 'book-fixture', name: 'Fixture Book', scope: 'global', roles: [], enabled: true,
+      entries: [{ id: 'entry-fixture', title: 'Fixture Entry', content: '保留世界观条目', mode: 'always', keys: [], enabled: true, order: 0 }]
+    }]
+  },
+  'snowfall-wardrobe-v1': {
+    items: [{ id: 'wardrobe-fixture', owner: 'user', cat: 'global', name: 'Fixture Coat', cover: '', desc: '保留衣物', parts: { coat: '长外套' }, at: 1700000000000 }],
+    cats: []
+  },
+  'snowfall-wallet-v1': { version: 1, balance: 12345, hidden: false, transactions: [], cards: [] },
+  'snowfall-gomoku-v1': [0, 16, 1],
+  'snowfall-css-presets-v1': {},
+  'snowfall-music-v1': {
+    api: 'https://music.example.invalid', cookie: '', user: null,
+    queue: [{ id: 101, name: 'Fixture Track', artist: 'Fixture Artist' }], index: 0
+  },
+  'snowfall-mcp-v1': { servers: [], proxy: 'https://proxy.example.invalid' },
+  'little-phone-beauty-v1': {
+    title: 'Fixture Title', subtitle: 'Fixture Subtitle', bg: 'wallpaper', solid: '#dfe8f4',
+    icon: '#eeeeee', size: '16', wallpaper: '', css: '--theme-accent: #123456;', apps: {}
+  },
+  'snowfall-desktop-parts-v1': { status: 'color: #123456;' },
+  'snowfall-comm-parts-v1': { top: 'color: #234567;' },
+  'snowfall-encounter-parts-v1': { title: 'color: #345678;' },
+  'snowfall-theme-sets-v1': { desk: [], comm: [], enc: [] },
+  'snowfall-inswidgets-v1': { todo: [{ t: '保留清单', d: false }], polaroid: { img: '', cap: '保留拍立得文字' } },
+  'snowfall-time-v1': { aware: true, custom: '', flow: true, setAt: 1700000000000 },
+  'snowfall-statusbar-v1': { show: true },
+  'snowfall-text-provider-v1': 'OpenAI',
+  'snowfall-api-presets-v1': { text: [], sub: [], image: [], voice: [] }
+};
+
+test('main-shell domain envelopes survive boot without eager schema rewrites', async ({ page }) => {
+  await page.addInitScript(fixtures => {
+    for (const [key, value] of Object.entries(fixtures)) localStorage.setItem(key, JSON.stringify(value));
+  }, MAIN_FIXTURES);
+  await page.goto('/index.html');
+
+  await expect.poll(() => page.evaluate(() => Boolean(
+    window.snowMemory && window.snowfallProfiles && window.snowMasks &&
+    window.snowWorld && window.snowWardrobe && window.snowMcp &&
+    window.snowfallMusic && window.snowfallTheme && window.snowfallDesktop
+  ))).toBe(true);
+
+  const result = await page.evaluate(fixtures => Object.fromEntries(
+    Object.keys(fixtures).map(key => [key, localStorage.getItem(key)])
+  ), MAIN_FIXTURES);
+
+  for (const [key, value] of Object.entries(MAIN_FIXTURES)) {
+    expect(result[key], key + ' should not be rewritten during boot').toBe(JSON.stringify(value));
+  }
+
+  const exposed = await page.evaluate(() => ({
+    profileId: window.snowfallProfiles.byCommId('PROFILE_01')?.id,
+    maskId: window.snowMasks.get('mask-fixture')?.id,
+    worldbookId: window.snowWorld.books()[0]?.id,
+    musicTrackId: window.snowfallMusic.state.queue[0]?.id,
+    mcpProxy: window.snowMcp.config().proxy,
+    themeTitle: window.snowfallTheme.getQuote().title
+  }));
+  expect(exposed).toEqual({
+    profileId: 'profile-fixture',
+    maskId: 'mask-fixture',
+    worldbookId: 'book-fixture',
+    musicTrackId: 101,
+    mcpProxy: 'https://proxy.example.invalid',
+    themeTitle: 'Fixture Title'
+  });
+});
+
+test('profile commId backfill is preserved and idempotent across reloads', async ({ page }) => {
+  await page.goto('/index.html');
+  const legacy = [{ id: 'legacy-profile', name: 'Legacy Role', gender: '', setting: 'legacy setting', refs: [], face: '' }];
+  await page.evaluate(value => localStorage.setItem('snowfall-char-profiles-v1', JSON.stringify(value)), legacy);
+  await page.reload();
+
+  const migrated = await page.evaluate(() => JSON.parse(localStorage.getItem('snowfall-char-profiles-v1')));
+  expect(migrated).toHaveLength(1);
+  expect(migrated[0]).toMatchObject({ id: 'legacy-profile', name: 'Legacy Role', setting: 'legacy setting' });
+  expect(migrated[0].commId).toMatch(/^[A-Za-z0-9_]{4,20}$/);
+  const commId = migrated[0].commId;
+
+  await page.reload();
+  const reloaded = await page.evaluate(() => JSON.parse(localStorage.getItem('snowfall-char-profiles-v1')));
+  expect(reloaded[0].commId).toBe(commId);
+  expect(reloaded[0].setting).toBe('legacy setting');
+});
+
+test('malformed profile storage is preserved and not overwritten on boot', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => localStorage.setItem('snowfall-char-profiles-v1', '{malformed-profile-json'));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1')))
+    .toBe('{malformed-profile-json');
+});
+
+test('unsupported wallet schema version is not eagerly overwritten', async ({ page }) => {
+  const unsupported = JSON.stringify({ version: 99, balance: 999999, transactions: [], cards: [] });
+  await page.goto('/index.html');
+  await page.evaluate(value => localStorage.setItem('snowfall-wallet-v1', value), unsupported);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'))).toBe(unsupported);
+});
+
+const CALENDAR_VARIANTS = ['/calendar.html', '/calendar-snow.html'];
+for (const path of CALENDAR_VARIANTS) {
+  test('calendar event and preference envelopes survive boot in ' + path, async ({ page }) => {
+    const events = [{ id: 'event-fixture', date: '2099-01-02', title: 'Fixture Event', note: 'Keep this note' }];
+    const prefs = {
+      version: 1, caption: 'Fixture Caption', manualDate: null,
+      decorations: { '2099-01-02': { emoji: '❄', color: '#123456', bold: true, dot: false, note: 'Fixture decoration' } }
+    };
+    await page.addInitScript(({ events, prefs }) => {
+      localStorage.setItem('schedule.calendar.v1', JSON.stringify(events));
+      localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify(prefs));
+      localStorage.removeItem('schedule.reminded.date');
+    }, { events, prefs });
+    await page.goto(path);
+    await expect(page.locator('#calendarGrid')).toBeVisible();
+    const stored = await page.evaluate(() => ({
+      events: JSON.parse(localStorage.getItem('schedule.calendar.v1')),
+      prefs: JSON.parse(localStorage.getItem('schedule.calendar.preferences.v1'))
+    }));
+    expect(stored.events).toEqual(events);
+    expect(stored.prefs).toEqual(prefs);
+  });
+
+  test('damaged calendar JSON remains untouched in ' + path, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('schedule.calendar.v1', '{damaged-calendar-data');
+      localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify({ version: 1, caption: 'Safe', manualDate: null, decorations: {} }));
+      localStorage.removeItem('schedule.reminded.date');
+    });
+    await page.goto(path);
+    await expect(page.locator('#calendarGrid')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('schedule.calendar.v1')))
+      .toBe('{damaged-calendar-data');
+  });
+}
+
+test('calendar photo IndexedDB record survives a page reload', async ({ page }) => {
+  await page.goto('/calendar.html');
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('images');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put(new Blob(['fixture-photo'], { type: 'image/jpeg' }), 'background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await page.reload();
+  const result = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const blob = await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readonly');
+      const request = tx.objectStore('images').get('background');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return blob ? { type: blob.type, size: blob.size } : null;
+  });
+  expect(result).toEqual({ type: 'image/jpeg', size: 13 });
+});
+
+test('tarot history, daily draw, custom spreads and flip mode survive boot', async ({ page }) => {
+  const history = [{ ts: 1700000000000, spread: '单张指引', q: 'Fixture question', cards: [] }];
+  const daily = { date: '2099-01-02', key: 'M0', rev: false };
+  const spreads = [{ id: 'spread-fixture', name: 'Fixture Spread', positions: ['过去', '现在'] }];
+  const interp = { mode: 'custom', name: 'Fixture Reader', persona: 'Calm', charVer: 'serious', charStyle: 'gentle' };
+  await page.addInitScript(({ history, daily, spreads, interp }) => {
+    localStorage.setItem('tarot_history_v1', JSON.stringify(history));
+    localStorage.setItem('tarot_daily_v1', JSON.stringify(daily));
+    localStorage.setItem('tarot_flip_v1', 'manual');
+    localStorage.setItem('tarot_spreads_v1', JSON.stringify(spreads));
+    localStorage.setItem('tarot_interp_v1', JSON.stringify(interp));
+  }, { history, daily, spreads, interp });
+  await page.goto('/tarot.html');
+  await expect(page.locator('#spreads')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tarot_history_v1'))))
+    .toEqual(history);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tarot_daily_v1'))))
+    .toEqual(daily);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tarot_spreads_v1'))))
+    .toEqual(spreads);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tarot_flip_v1'))).toBe('manual');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tarot_interp_v1'))))
+    .toMatchObject(interp);
+});
+
+test('theater startup keeps user files while recovering interrupted work', async ({ page }) => {
+  const fixture = {
+    files: [{ id: 'user-file-fixture', title: 'User-authored file', description: 'Must remain intact', category: '用户分类' }],
+    categories: ['未分类', '初始', '用户分类'],
+    history: [],
+    running: [{ id: 'run-fixture', title: 'Interrupted fixture', charName: 'Fixture', created: 1700000000000 }],
+    kkChats: [],
+    kkNoticeSeen: true,
+    userAvatar: '',
+    kkLastMaterial: '',
+    page: 'history',
+    filter: '全部',
+    historyTab: 'done'
+  };
+  await page.addInitScript(({ fixture }) => {
+    localStorage.setItem('rain_theater_studio_v1', JSON.stringify(fixture));
+    localStorage.setItem('theater_theme', JSON.stringify('dark'));
+  }, { fixture });
+  await page.goto('/theater.html');
+  await expect(page.locator('#view')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('rain_theater_studio_v1'));
+    return {
+      userFile: data.files.some(file => file.id === 'user-file-fixture' && file.description === 'Must remain intact'),
+      runningCount: data.running.length,
+      recovered: data.history.some(item => item.id === 'run-fixture' && item.status === 'error')
+    };
+  })).toEqual({ userFile: true, runningCount: 0, recovered: true });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('theater_theme')))).toBe('dark');
+});
+
+test('note, vertical text and weekly check-in widgets persist their page-owned keys', async ({ page }) => {
+  await page.goto('/widgets/nt.html');
+  await page.locator('.say').fill('便签契约测试');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('ntText'))).toBe('便签契约测试');
+
+  await page.goto('/widgets/nw.html');
+  await page.locator('.txt').fill('竖排文字契约测试');
+  await page.locator('.dot input[type="color"]').evaluate(element => { element.value = '#123456'; element.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('nwText'))).toBe('竖排文字契约测试');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('nwColor'))).toBe('#123456');
+
+  await page.goto('/widgets/wk.html');
+  await page.locator('.title').fill('每周契约测试');
+  await page.locator('.day').first().click();
+  const weekKey = await page.evaluate(() => {
+    const now = new Date(), wd = (now.getDay() + 6) % 7;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
+    return 'wkDone-' + monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
+  });
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), weekKey)).toMatch(/^[01]{7}$/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('wkTitle'))).toBe('每周契约测试');
+});
+
+
+test('calendar reminder marker keeps the existing adapter plus localStorage dual-write contract', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = new Date();
+    const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+    const adapter = new Map();
+    window.__calendarAdapter = adapter;
+    window.rain = {
+      storage: {
+        get: async key => adapter.has(key) ? adapter.get(key) : null,
+        set: async (key, value) => { adapter.set(key, value); return true; }
+      }
+    };
+    localStorage.setItem('schedule.calendar.v1', JSON.stringify([
+      { id: 'today-reminder-fixture', date: today, title: 'Adapter reminder fixture', note: 'dual write' }
+    ]));
+    localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify({
+      version: 1, caption: 'Adapter fixture', manualDate: null, decorations: {}
+    }));
+    localStorage.removeItem('schedule.reminded.date');
+  });
+  await page.goto('/calendar.html');
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.calendarReady)).toBe('true');
+
+  const marker = await page.evaluate(() => {
+    const date = new Date();
+    const today = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+    return {
+      expected: today,
+      adapter: window.__calendarAdapter.get('schedule.reminded.date'),
+      local: localStorage.getItem('schedule.reminded.date')
+    };
+  });
+  expect(marker.adapter).toBe(marker.expected);
+  expect(marker.local).toBe(marker.expected);
+});

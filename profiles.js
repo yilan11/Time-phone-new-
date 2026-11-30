@@ -1,7 +1,7 @@
 /* 档案：独立本地数据；不修改通讯、钱包记录。 */
 (()=>{
 'use strict';
-const KEY='snowfall-char-profiles-v1', DEFAULT='profile-default.png';
+const KEY='snowfall-char-profiles-v1', DEFAULT='snowfall-assets/profile-default.svg';
 const $=id=>document.getElementById(id), node=(t,c,text)=>{const n=document.createElement(t);if(c)n.className=c;if(text!==undefined)n.textContent=text;return n};
 let records=[],editing=null,picture='',busy=false,storageReadable=true;
 try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(v)||v.some(x=>!x||typeof x.id!=='string'))throw Error();records=v.map(x=>({...x,name:String(x.name||'char'),gender:String(x.gender||''),setting:String(x.setting||'')}))}catch{storageReadable=false;setTimeout(()=>alert('档案数据读取失败，已禁止保存以保护原数据。请先备份浏览器数据。'),100)}

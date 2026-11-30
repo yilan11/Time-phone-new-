@@ -1,10 +1,6 @@
 /* 雪落机 · 新小组件（ins 浅色低饱和）：清单、拍立得。
    数据存 snowfall-inswidgets-v1。带 data-widget-self 的地方自己处理点击，不打开编辑面板。 */
 (function(){
-/* 「来信」小组件已删除：把桌面布局里留下的来信去掉，不然整个桌面布局会读不出来 */
-try{const L='snowfall-desktop-layout-v4',raw=localStorage.getItem(L);if(raw){const lay=JSON.parse(raw);let changed=false;
- if(lay&&lay.widgets&&typeof lay.widgets==='object'){for(const [id,wd] of Object.entries(lay.widgets)){if(wd&&wd.typeId==='letter'){delete lay.widgets[id];if(lay.items)delete lay.items[id];changed=true}}}
- if(changed)localStorage.setItem(L,JSON.stringify(lay))}}catch{}
 const KEY='snowfall-inswidgets-v1';
 let data={todo:[{t:'给角色回一句晚安',d:false},{t:'整理世界书',d:false},{t:'喝一杯热可可',d:true}],polaroid:{img:'',cap:'今天的雪很软'}};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v==='object')data={...data,...v}}catch{}

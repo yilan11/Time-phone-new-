@@ -43,17 +43,21 @@ window.snowfallMusic=(()=>{
   }
   return out.sort((a,b)=>a[0]-b[0]);
  }
+ let playRequestId=0;
  async function playAt(i){
   if(i<0||i>=st.queue.length)return;
+  const requestId=++playRequestId;
   st.index=i;save();const t=current();loading=true;message='';lyric=[];lyricLine='';emit();
   try{
    const data=await call('/song/url/v1',{id:t.id,level:'standard'});
+   if(requestId!==playRequestId||current()?.id!==t.id)return;
    const url=https(data?.data?.[0]?.url);
    if(!url)throw Error('这首歌暂时放不了（可能需要会员或没有版权）。');
    audio.src=url;await audio.play();
-   call('/lyric',{id:t.id}).then(d=>{if(current()?.id===t.id){lyric=parseLrc(d?.lrc?.lyric);emit();}}).catch(()=>{});
-  }catch(err){message=err.message||'播放失败';}
-  finally{loading=false;emit();updateSession();}
+   if(requestId!==playRequestId||current()?.id!==t.id)return;
+   call('/lyric',{id:t.id}).then(d=>{if(requestId===playRequestId&&current()?.id===t.id){lyric=parseLrc(d?.lrc?.lyric);emit();}}).catch(()=>{});
+  }catch(err){if(requestId===playRequestId)message=err.message||'播放失败';}
+  finally{if(requestId===playRequestId){loading=false;emit();updateSession();}}
  }
  function playList(tracks,start=0){st.queue=tracks.slice(0,300);save();playAt(start);}
  function toggle(){

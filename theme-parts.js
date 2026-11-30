@@ -159,8 +159,12 @@ ${src.slice(0,8000)}`;
 }
 
 /* ---------- 导入导出：JSON / PNG（数据藏在图片里）/ DOCX ---------- */
-function bundle(){let deskTheme={};try{const t=JSON.parse(localStorage.getItem('little-phone-beauty-v1'))||{};deskTheme={css:t.css||''}}catch{}
-  return {type:'xueluo-theme',version:1,exportedAt:new Date().toISOString(),desk:{global:deskTheme.css||'',...data.desk},comm:{...data.comm},enc:{...data.enc}}}
+function bundle(){
+  const owner=window.snowfallTheme;
+  if(!owner||typeof owner.getGlobalCSS!=='function')throw Error('主题存储接口未加载，无法导出桌面配色。');
+  const globalCSS=owner.getGlobalCSS();
+  return {type:'xueluo-theme',version:1,exportedAt:new Date().toISOString(),desk:{global:globalCSS,...data.desk},comm:{...data.comm},enc:{...data.enc}}
+}
 function download(blob,name){const a=el('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}})();
 const u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255];
@@ -232,7 +236,11 @@ async function importFile(f){
   for(const g in GROUPS){const src=b[g]||{};const next={};for(const p of GROUPS[g].parts){const v=String(src[p.id]||'').trim();if(!v)continue;try{parse(v);next[p.id]=v}catch{bad.push(GROUPS[g].name+'·'+p.name)}}
     if(GROUPS[g].bgSel&&okImage(src.bgImage))next.bgImage=src.bgImage;
     if(Object.keys(next).length||b[g]){saveGroup(g,next);fill(g,next)}}
-  if(b.desk&&typeof b.desk.global==='string'&&b.desk.global.trim()){try{const t=JSON.parse(localStorage.getItem('little-phone-beauty-v1'))||{};t.css=b.desk.global.trim();localStorage.setItem('little-phone-beauty-v1',JSON.stringify(t));if($('beautyGlobalCSS'))$('beautyGlobalCSS').value=t.css;if(window.snowfallThemePreview)window.snowfallThemePreview(t)}catch{bad.push('桌面配色')}}
+  if(b.desk&&typeof b.desk.global==='string'&&b.desk.global.trim()){
+    const owner=window.snowfallTheme;
+    if(!owner||typeof owner.setGlobalCSS!=='function')bad.push('桌面配色（主题存储接口未加载）');
+    else{const error=owner.setGlobalCSS(b.desk.global.trim());if(error)bad.push('桌面配色（'+error+'）');else if($('beautyGlobalCSS'))$('beautyGlobalCSS').value=b.desk.global.trim();}
+  }
   if(bad.length)alert('这些部分格式不对，没导入：'+bad.join('、'));
 }
 function start(){for(const g in GROUPS)build(g)}

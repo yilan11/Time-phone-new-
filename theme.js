@@ -325,7 +325,19 @@
  // 桌面「文字」小组件点击即可改字：直接写回主题设置。
  // 预览窗口里用：套用草稿但不保存
  window.snowfallThemePreview=d=>{try{const keep=saved.apps;saved={...readTheme({...d,apps:{}}),apps:keep};applyDesktop();}catch(e){console.warn(e)}};
- window.snowfallTheme={getQuote:()=>({title:saved.title,subtitle:saved.subtitle}),setQuote(title,subtitle){const status={textContent:''};const next={...saved,title:asText(title,30).trim()||defaults.title,subtitle:asText(subtitle,60)};if(!save(next,status,'ok'))return status.textContent||'保存失败';applyDesktop();fillDesktop();return '';}};
+ window.snowfallTheme={
+  getQuote:()=>({title:saved.title,subtitle:saved.subtitle}),
+  setQuote(title,subtitle){const status={textContent:''};const next={...saved,title:asText(title,30).trim()||defaults.title,subtitle:asText(subtitle,60)};if(!save(next,status,'ok'))return status.textContent||'保存失败';applyDesktop();fillDesktop();return '';},
+  getGlobalCSS:()=>saved.css,
+  setGlobalCSS(css){
+   const status={textContent:''};
+   if(typeof css!=='string')return '桌面 CSS 必须是文本。';
+   try{desktopRules(css);}catch(e){return e.message||'桌面 CSS 格式不正确。';}
+   const next={...saved,css};
+   if(!save(next,status,'ok'))return status.textContent||'保存失败';
+   applyDesktop();fillDesktop();return '';
+  }
+ };
  // 有些 App 会异步注册到原列表；只给新增按钮应用外观，不替换节点。
  if(inbox)new MutationObserver(()=>{
   const before=entries.size;collectApps();
