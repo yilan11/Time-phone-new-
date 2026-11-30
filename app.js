@@ -160,8 +160,19 @@ if(!comm.contacts.some(c=>c.id==='ayao')){
  state.posts=state.posts.filter(post=>!seededPostIds.has(post.id));
  state.notices=state.notices.filter(notice=>notice.text!=='阿遥发来一条消息'&&notice.text!=='阿遥发布了一条日常动态');
  if(state.posts.length!==beforePosts||state.notices.length!==beforeNotices){
-  // Persist the migrated snapshot explicitly before the later startup render can run.
-  if(!commStorageUnreadable){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){console.warn('朋友圈演示数据迁移保存失败：',e)}}
+  // The demo snapshot was independently validated before startup. Persist only its
+  // feed migration fields so an unreadable communications snapshot cannot block this
+  // safe, narrowly-scoped cleanup or cause unrelated chat/profile data to be rewritten.
+  if(hasSavedDemoSnapshot){
+   try{
+    const persisted=JSON.parse(localStorage.getItem(KEY));
+    if(persisted&&Array.isArray(persisted.posts)&&Array.isArray(persisted.notices)){
+     persisted.posts=state.posts;
+     persisted.notices=state.notices;
+     localStorage.setItem(KEY,JSON.stringify(persisted));
+    }
+   }catch(e){console.warn('朋友圈演示数据迁移保存失败：',e)}
+  }
   renderPosts();renderNotices();
  }
 }
