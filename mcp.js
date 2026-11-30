@@ -3,10 +3,23 @@
 (function(){
 const KEY='snowfall-mcp-v1';
 const DEFAULT_PROXY='https://xueluo-mcp.onrender.com';
-let cfg={servers:[],proxy:DEFAULT_PROXY};
-try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.servers)){cfg={...cfg,...v};if(!cfg.proxy)cfg.proxy=DEFAULT_PROXY}}catch{}
+let cfg={servers:[],proxy:DEFAULT_PROXY},storageReadable=true;
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw!==null){
+    const v=JSON.parse(raw);
+    if(!v||typeof v!=='object'||Array.isArray(v)||!Array.isArray(v.servers)||
+       (v.proxy!==undefined&&typeof v.proxy!=='string')||
+       v.servers.some(s=>!s||typeof s!=='object'||Array.isArray(s)||
+         typeof s.id!=='string'||typeof s.name!=='string'||typeof s.url!=='string'||
+         (s.token!==undefined&&typeof s.token!=='string')||
+         (s.enabled!==undefined&&typeof s.enabled!=='boolean')||
+         (s.proxy!==undefined&&typeof s.proxy!=='boolean')))throw new Error('invalid MCP storage');
+    cfg={...cfg,...v};if(!cfg.proxy)cfg.proxy=DEFAULT_PROXY;
+  }
+}catch{storageReadable=false}
 const sessions={};      // id -> {sid, ready, tools}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{alert('MCP 设置保存失败：浏览器存储不足。')}}
+function save(){if(!storageReadable){status('原始 MCP 配置无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置这份数据。');return false}try{localStorage.setItem(KEY,JSON.stringify(cfg));return true}catch{alert('MCP 设置保存失败：浏览器存储不足。');return false}}
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 const uid=()=>Math.random().toString(36).slice(2,8);
@@ -140,7 +153,8 @@ function mount(){
   $('mcpForm').addEventListener('submit',e=>{e.preventDefault();try{const u=new URL($('mcpUrl').value.trim());if(u.protocol!=='https:')throw new Error('请用 https 地址');const name=$('mcpName').value.trim();cfg.servers.push({id:uid(),name,slug:'m'+uid(),enabled:true,url:u.href,token:$('mcpToken').value.trim(),proxy:$('mcpUseProxy').checked});save();e.target.reset();render();status('已添加「'+name+'」。')}catch(err){status('没添加：'+err.message)}});
   $('mcpProxyForm').addEventListener('submit',e=>{e.preventDefault();const v=$('mcpProxy').value.trim().replace(/\/+$/,'');if(v){try{if(new URL(v).protocol!=='https:')throw 0}catch{status('中转地址要以 https:// 开头。');return}}cfg.proxy=v;save();Object.keys(sessions).forEach(k=>delete sessions[k]);status(v?'中转地址已保存。':'已清空中转地址。')});
   render();
+  if(!storageReadable)status('原始 MCP 配置无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。');
 }
-window.snowMcp={active:()=>cfg.servers.some(s=>s.enabled),chat,config:()=>cfg};
+window.snowMcp={active:()=>storageReadable&&cfg.servers.some(s=>s.enabled),chat,config:()=>cfg};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();
