@@ -156,7 +156,7 @@ let commPersistenceBlocked=commStorageUnreadable,commPersistenceWarningShown=fal
 if(!commPersistenceBlocked){try{localStorage.setItem(COMM_KEY,JSON.stringify(comm))}catch{commPersistenceBlocked=true}}
 try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}
 
-function commPersist(){if(commPersistenceBlocked){if(!commPersistenceWarningShown){commPersistenceWarningShown=true;commInfo('通讯数据保护中','启动迁移写入失败。为避免覆盖原始记录，本次页面已暂停通讯保存；请先备份原始数据，再重新加载。')}return false}const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));return true}catch{commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。');return false}}
+function commPersist(){if(commPersistenceBlocked){if(!commPersistenceWarningShown){commPersistenceWarningShown=true;commInfo('通讯数据保护中',commStorageUnreadable?'检测到已有通讯数据无法按当前结构读取。为避免覆盖原始记录，本次页面已暂停通讯保存；请先导出或备份原始数据，再检查兼容格式。':'启动迁移写入失败。为避免覆盖原始记录，本次页面已暂停通讯保存；请先备份原始数据，再重新加载。')}return false}const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));return true}catch{commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。');return false}}
 window.commPersist=commPersist;
 function commInfo(title,text){$('commDialogTitle').textContent=title;$('commDialogText').textContent=text;if(!$('commDialog').open)$('commDialog').showModal()}
 function commCloseMenu(){$('commMenu').hidden=true;$('commPlus').setAttribute('aria-expanded','false')}
