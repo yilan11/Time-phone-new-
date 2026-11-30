@@ -318,3 +318,18 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('malformed calendar event and preference storage is preserved in both calendar variants', async ({ page }) => {
+  const brokenEvents = '[{"id":4,"date":"not-a-date","title":false}]';
+  const brokenPrefs = '{"version":1,"caption":42,"manualDate":null,"decorations":[]}';
+  await page.addInitScript(({ events, prefs }) => {
+    localStorage.setItem('schedule.calendar.v1', events);
+    localStorage.setItem('schedule.calendar.preferences.v1', prefs);
+  }, { events: brokenEvents, prefs: brokenPrefs });
+  for (const path of ['/calendar.html', '/calendar-snow.html']) {
+    await page.goto(path);
+    await expect(page.locator('#toast')).toContainText('日历存储格式异常');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('schedule.calendar.v1'))).toBe(brokenEvents);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBe(brokenPrefs);
+  }
+});
