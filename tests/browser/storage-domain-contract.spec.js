@@ -318,3 +318,15 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('malformed Gomoku storage is preserved and game controls are disabled', async ({ page }) => {
+  const malformed = '[0,0,999]';
+  await page.addInitScript(value => localStorage.setItem('snowfall-gomoku-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect(page.locator('#app-gomoku [data-gomoku-storage-warning]')).toContainText('原始五子棋数据无法读取');
+  await expect(page.locator('#app-gomoku .gm-board button').first()).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-gomoku-v1'))).toBe(malformed);
+  await page.reload();
+  await expect(page.locator('#app-gomoku [data-gomoku-storage-warning]')).toContainText('原始五子棋数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-gomoku-v1'))).toBe(malformed);
+});
