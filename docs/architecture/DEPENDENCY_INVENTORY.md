@@ -30,6 +30,7 @@ The main shell embeds these standalone HTML documents:
 | Theater | `theater.html` | `4` |
 | Tarot | `tarot.html` | `10` |
 | Notes demo | `notes-demo.html` | `2` |
+| Schedule (课程表) | `schedule.html` | `1` |
 
 The query strings are cache-busting/version identifiers, not separate source files. Preserve them when changing the embedded app contract.
 
@@ -39,7 +40,7 @@ Other standalone documents:
 - `widgets/index.html` — preview shell embedding seven widget documents: `pw.html`, `pl.html`, `dc.html`, `lc.html`, `wk.html`, `nt.html` and `nw.html`.
 - `app-templates/html-app-template.html` — a template, not a production app route.
 
-Most standalone apps carry their own inline CSS and JavaScript. `notes-demo.html` is the exception in this set: it links `notes-demo.css` and `notes-demo.js`. `theater.html` also reuses `docx-reader.js`.
+Most standalone apps carry their own inline CSS and JavaScript. `notes-demo.html` and `schedule.html` are the exceptions in this set: they link their own `.css` and `.js` files. `theater.html` also reuses `docx-reader.js`.
 
 ## 3. CSS footprint and asset references
 
@@ -158,6 +159,7 @@ Independent document roots:
   theater.html ──> docx-reader.js
   tarot.html
   notes-demo.html ──> notes-demo.js + notes-demo.css
+  schedule.html ──> schedule.js + schedule.css
   widgets/index.html ──> pw/pl/dc/lc/wk/nt/nw.html
   app-templates/html-app-template.html (template only)
 
@@ -224,6 +226,7 @@ The count is 26 scripts (the earlier "25" count was stale). All are classic defe
 | `snowfall-wallet-v1` | `wallet.js` | wallet UI | Module-local owner; money-like values require schema validation |
 | `snowfall-gomoku-v1` | `gomoku.js` | Gomoku UI | Module-local owner |
 | `snowfall-app-notes-demo-v1` | `notes-demo.js` | notes demo page | Module-local owner; browser persistence contract exists |
+| `snowfall-app-timetable-v1` | `schedule.js` | schedule page | Module-local owner; reads legacy `timetable.v1` read-only; browser contract `schedule-app-contract.spec.js` |
 | `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | Calendar pages | `desktop.js` reads manual date preference for its calendar widget | Shared cross-document contract; both variants must remain compatible |
 | `snowfall-calendar-photo-v1` | `calendar.html` | calendar photo-background controls | Page-specific capability |
 | `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` | theater UI | Independent document owner |
