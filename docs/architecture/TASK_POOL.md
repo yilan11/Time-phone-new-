@@ -17,7 +17,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Reconcile `little-phone-beauty-v1` ownership across theme modules; `theme.js` owns persistence and `theme-parts.js` uses the owner API for JSON import/export, covered by browser tests.
 - [x] Add repository-wide storage Schema / Migration Inventory covering main shell domains, standalone apps, widget keys, optional `window.rain.storage` adapters, IndexedDB, migration triggers and backup inclusion gaps. See `STORAGE_SCHEMA_INVENTORY.md`; generated read/write-site graph and deeper schema validators remain open.
 - [x] Capture main text API save/clear/remember-key behavior with browser contracts (synthetic credentials only; no network calls).
-- [ ] Harden the `little-phone-api-v1` backup-restore integration: `app.js` is the normal runtime owner; `settings.js` generic restore writes serialized keys and reloads. Preserve key-retention semantics and validate rollback before introducing owner-mediated restore.
+- [x] Harden the `little-phone-api-v1` backup-restore integration: `app.js` exposes `snowfallApiConfig.restoreRaw()` and `settings.js` delegates both apply and compensating rollback through it. Browser contracts cover live form state, remembered-key preservation, and rollback after a later domain write fails.
 - [ ] Define owner-mediated backup restore, per-domain validation and rollback; `settings.js` currently performs generic cross-domain writes.
 
 ## P2 — duplicate representations
