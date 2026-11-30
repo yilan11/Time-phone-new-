@@ -4,8 +4,10 @@
 (function(){
 const KEY='snowfall-css-presets-v1';
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
-const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'?v:{}}catch{return{}}};
-const store=v=>{try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch{alert('预设保存失败：存储空间不足。');return false}};
+let storageReadable=true,warningNode=null;
+function showWarning(){if(warningNode?.isConnected)return;warningNode=el('p','wb-tip','原始 CSS 预设数据无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。');warningNode.dataset.cssStorageWarning='';warningNode.setAttribute('role','alert');(document.querySelector('.phone')||document.body).prepend(warningNode)}
+const load=()=>{if(!storageReadable)return{};try{const raw=localStorage.getItem(KEY);if(raw===null)return{};const v=JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v)||Object.values(v).some(items=>!Array.isArray(items)||items.some(p=>!p||typeof p!=='object'||Array.isArray(p)||typeof p.name!=='string'||typeof p.css!=='string')))throw new Error('invalid CSS preset storage');return v}catch{storageReadable=false;showWarning();return{}}};
+const store=v=>{if(!storageReadable){showWarning();return false}try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch{alert('预设保存失败：存储空间不足。');return false}};
 const KINDS=[
  ['#beautyGlobalCSS','desk-global','总 CSS'],
  ['#themeShapeCSS','app-shape','图标形态'],
