@@ -46,12 +46,22 @@ const definitions=new Map(widgetDefs.map(def=>[def.id,def]));
   const apps=Object.fromEntries(Object.entries(layout.items).filter(([id])=>id.startsWith('app:')));
   return {version:4,pages:layout.pages,current:layout.current,items:apps,widgets};
  }
- let saved=null,needsMigration=false;
+ let saved=null,needsMigration=false,needsCleanup=false;
  try{
   const raw=localStorage.getItem(KEY)??localStorage.getItem(LEGACY_KEY);
   if(raw!==null){
    const layout=JSON.parse(raw);
    if(!isRecord(layout)||![3,4].includes(layout.version)||!Number.isInteger(layout.pages)||layout.pages<1||layout.pages>MAX_PAGES||!isRecord(layout.items))throw Error('invalid layout');
+   // Retired widget records are normalized by the desktop layout owner before strict validation.
+   if(layout.version===4&&isRecord(layout.widgets)){
+    for(const [id,widget] of Object.entries(layout.widgets)){
+     if(widget&&widget.typeId==='letter'){
+      delete layout.widgets[id];
+      delete layout.items[id];
+      needsCleanup=true;
+     }
+    }
+   }
    saved=layout.version===3?migrateV3(layout):layout;
    if(!isRecord(saved.widgets))throw Error('invalid widget instances');
    for(const [id,widget] of Object.entries(saved.widgets)){
@@ -399,7 +409,7 @@ home.addEventListener('click',e=>{if(isWidgetControl(e))return;if(e.target.close
  home.addEventListener('keydown',e=>{if(isWidgetControl(e))return;const node=e.target.closest('.desktop-item');if(!node)return;if(e.key==='F2'){e.preventDefault();setEdit(true);}if(editing&&(e.key==='Enter'||e.key===' ')){e.preventDefault();done.focus();}});
 window.addEventListener('blur',()=>{if(gesture)clearGesture(false);});
 restore([...widgetEntries,...appEntries()]);render();refreshCards();refreshManagers();
- if(needsMigration)persist();
+ if(needsMigration||needsCleanup)persist();
  new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length))collect();}).observe(inbox,{childList:true});
  new MutationObserver(refreshCards).observe(sourceBin,{childList:true,characterData:true,subtree:true});
  document.querySelector('#app-calendar iframe')?.addEventListener('load',refreshCards);

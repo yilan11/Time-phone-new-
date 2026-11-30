@@ -16,6 +16,22 @@ let apiConfig={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',re
 try{const c=JSON.parse(localStorage.getItem(API_CONFIG_KEY));if(c)apiConfig={...apiConfig,...c}}catch{}
 let chatBusy=false;
 function apiStatus(text){$('apiStatus').textContent=text;$('chatStatus').textContent=chatBusy?'正在回复…':apiConfig.enabled?'AI 接口已启用':'演示模式 · 尚未启用接口'}
+function restoreApiConfigRaw(raw){
+ let next={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',remember:false};
+ if(raw!==null){
+  if(typeof raw!=='string')return false;
+  try{const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return false;next={...next,...parsed}}catch{return false}
+ }
+ try{if(raw===null)localStorage.removeItem(API_CONFIG_KEY);else localStorage.setItem(API_CONFIG_KEY,raw)}catch{return false}
+ apiConfig=next;
+ $('apiBase').value=apiConfig.base||'';
+ $('apiModel').value=apiConfig.model||'';
+ $('apiKey').value=apiConfig.key||'';
+ $('rememberKey').checked=Boolean(apiConfig.remember);
+ apiStatus(apiConfig.enabled?'接口已启用；导入后尚未验证连接。':'尚未启用接口。');
+ return true;
+}
+window.snowfallApiConfig=Object.freeze({restoreRaw:restoreApiConfigRaw});
 $('apiBase').value=apiConfig.base;$('apiModel').value=apiConfig.model;$('apiKey').value=apiConfig.key;$('rememberKey').checked=apiConfig.remember;
 apiStatus(apiConfig.enabled?'接口已启用；发送消息时才会请求，尚未验证连接。':'尚未启用接口。');
 $('apiForm').addEventListener('submit',e=>{e.preventDefault();if(chatBusy||storyBusy){apiStatus('请等待当前回复结束后再更改接口。');return}try{
@@ -120,19 +136,30 @@ fillStoryConfig();renderStory();
 // 通讯：独立角色、会话、个人资料；不提供真实通讯或支付。
 const COMM_KEY='little-phone-communications-v1';
 let comm={contacts:[{id:'ayao',name:'阿遥',persona:'温和自然，喜欢旧书店的年轻店主。',messages:state.messages,unread:!state.notices.filter(n=>n.target==='chat').every(n=>n.read)}],profile:{name:'我',account:'local-user',status:''}};
-try{const v=JSON.parse(localStorage.getItem(COMM_KEY));if(v&&Array.isArray(v.contacts)&&v.contacts.length&&v.contacts.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&Array.isArray(c.messages))&&v.profile)comm=v}catch{}
-// 按用户要求，迁移时仅保留 kk；后续仍可自行添加角色。
+let commStorageUnreadable=false;
+try{
+ const raw=localStorage.getItem(COMM_KEY);
+ if(raw!==null){
+  const v=JSON.parse(raw);
+  if(v&&Array.isArray(v.contacts)&&v.contacts.length&&v.contacts.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&Array.isArray(c.messages))&&v.profile)comm=v;
+  else commStorageUnreadable=true;
+ }
+}catch{commStorageUnreadable=true}
+// 兼容旧版迁移标记，但不再按角色 ID、名称或来源筛除联系人；导入的角色、群聊及历史记录均保留。
 const kkDefault=()=>({id:'kk',name:'kk小助手',avatar:'❄',persona:'你是kk小助手，耐心、自然地帮助用户使用雪落机。',messages:[{mine:false,text:'你好，我是kk小助手 ❄ 欢迎来到雪落机。',time:Date.now()}],unread:false});
-if(!comm.kkOnlyMigrated){comm.contacts=comm.contacts.filter(c=>c.id==='kk');comm.kkOnlyMigrated=true}else{comm.contacts=comm.contacts.filter(c=>c.id!=='ayao'&&!['阿遥','阿瑶'].includes(c.name))}
+if(!comm.kkOnlyMigrated)comm.kkOnlyMigrated=true;
 if(!comm.contacts.some(c=>c.id==='kk'))comm.contacts.unshift(kkDefault());
 {const kk=comm.contacts.find(c=>c.id==='kk');if(!/^data:image\//.test(kk.avatar||''))kk.avatar='❄';}
 let commTab='messages',activeContact='kk';
 state.messages=comm.contacts.find(c=>c.id==='kk').messages;
-try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));localStorage.setItem(KEY,JSON.stringify(state))}catch{}
+let commPersistenceBlocked=commStorageUnreadable,commPersistenceWarningShown=false;
+if(!commPersistenceBlocked){try{localStorage.setItem(COMM_KEY,JSON.stringify(comm))}catch{commPersistenceBlocked=true}}
+try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}
 
-function commPersist(){const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;try{localStorage.setItem(COMM_KEY,JSON.stringify(comm))}catch{commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。')}}
+function commPersist(){if(commPersistenceBlocked){if(!commPersistenceWarningShown){commPersistenceWarningShown=true;commInfo('通讯数据保护中',commStorageUnreadable?'检测到已有通讯数据无法按当前结构读取。为避免覆盖原始记录，本次页面已暂停通讯保存；请先导出或备份原始数据，再检查兼容格式。':'启动迁移写入失败。为避免覆盖原始记录，本次页面已暂停通讯保存；请先备份原始数据，再重新加载。')}return false}const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));return true}catch{commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。');return false}}
 window.commPersist=commPersist;
 function commInfo(title,text){$('commDialogTitle').textContent=title;$('commDialogText').textContent=text;if(!$('commDialog').open)$('commDialog').showModal()}
+if(commStorageUnreadable)commPersist();
 function commCloseMenu(){$('commMenu').hidden=true;$('commPlus').setAttribute('aria-expanded','false')}
 function commFace(c){const a=el('span','comm-face'+(c.group?' group-face':''));if(c.group){Array.from({length:9},(_,i)=>(c.members||[])[i]||'').forEach(n=>a.append(el('span','',n.slice(0,1))))}else a.textContent=c.avatar||c.name.slice(0,1);return a}
 function commRow(title,subtitle,icon,action){const b=el('button','comm-row');b.type='button';const main=el('span','comm-row-main');main.append(el('strong','',title));if(subtitle)main.append(el('span','comm-preview',subtitle));if(icon)b.append(el('span','comm-face',icon));else b.classList.add('no-face');b.append(main,el('span','comm-chevron','›'));b.onclick=action;return b}

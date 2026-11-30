@@ -10,7 +10,7 @@ function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className
 let db={books:[]};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.books))db=v}catch{}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('世界书保存失败：浏览器存储空间不足。');return false}}
-function roles(){try{return (window.comm&&window.comm.contacts||[]).map(c=>({id:c.id,name:c.name,avatar:c.avatar}))}catch{return[]}}
+function roles(){try{return window.snowfallCommRead?window.snowfallCommRead.contacts():[]}catch{return[]}}
 const roleName=id=>(roles().find(r=>r.id===id)||{}).name||'已删除的角色';
 const splitKeys=s=>String(s||'').split(/[,，、;；\n]/).map(x=>x.trim()).filter(Boolean).slice(0,30);
 

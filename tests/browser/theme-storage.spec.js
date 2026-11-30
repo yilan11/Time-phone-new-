@@ -1,0 +1,82 @@
+const { test, expect } = require('@playwright/test');
+
+const KEY = 'little-phone-beauty-v1';
+
+test('theme owner updates global CSS without overwriting other theme fields', async ({ page }) => {
+  const initial = {
+    title: '保留的桌面标题',
+    subtitle: '保留的副标题',
+    bg: 'wallpaper',
+    solid: '#dfe8f4',
+    icon: '#eeeeee',
+    size: '16',
+    wallpaper: '',
+    css: '--theme-accent: #111111;',
+    apps: {}
+  };
+
+  await page.goto('/index.html');
+  await page.evaluate(({ key, value }) => {
+    localStorage.setItem(key, JSON.stringify(value));
+  }, { key: KEY, value: initial });
+  await page.reload();
+
+  const css = '--theme-accent: #abcdef;';
+  const result = await page.evaluate(value => window.snowfallTheme.setGlobalCSS(value), css);
+  expect(result).toBe('');
+
+  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
+  expect(stored).toMatchObject({
+    title: initial.title,
+    subtitle: initial.subtitle,
+    bg: initial.bg,
+    css
+  });
+  await expect.poll(() => page.evaluate(() => window.snowfallTheme.getGlobalCSS())).toBe(css);
+
+  const beforeInvalidUpdate = JSON.stringify(stored);
+  const error = await page.evaluate(() => window.snowfallTheme.setGlobalCSS('background-image: url(https://example.invalid/wallpaper.png);'));
+  expect(error).toContain('不支持');
+
+  const afterInvalidUpdate = await page.evaluate(key => localStorage.getItem(key), KEY);
+  expect(afterInvalidUpdate).toBe(beforeInvalidUpdate);
+});
+
+test('theme parts JSON import and export use the canonical theme owner API', async ({ page }) => {
+  const css = '--theme-accent: #123456;';
+  await page.goto('/index.html');
+  const setResult = await page.evaluate(value => window.snowfallTheme.setGlobalCSS(value), css);
+  expect(setResult).toBe('');
+
+  await page.locator('[data-go="beauty"]').first().click();
+  await expect(page.locator('#beauty.active')).toBeVisible();
+  await expect(page.locator('#tp-desk')).toBeVisible();
+
+  await page.locator('#tp-desk .tp-io > button').first().click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#tp-desk .tp-menu button').first().click()
+  ]);
+  const downloaded = JSON.parse(require('node:fs').readFileSync(await download.path(), 'utf8'));
+  expect(downloaded.desk.global).toBe(css);
+
+  const importedCss = '--theme-accent: #fedcba;';
+  const payload = {
+    type: 'xueluo-theme',
+    version: 1,
+    desk: { global: importedCss },
+    comm: {},
+    enc: {}
+  };
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#tp-desk .tp-file input[type="file"]').setInputFiles({
+    name: 'theme.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+
+  await expect.poll(() => page.evaluate(key => {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw).css : null;
+  }, 'little-phone-beauty-v1')).toBe(importedCss);
+});
