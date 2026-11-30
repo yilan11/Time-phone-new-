@@ -77,3 +77,12 @@
 - Browser CI: `46392846971` and `46392858452`, both **46/46 passed**. Architecture CI: `46392846750` and `46392858373`, both **Success**. Job logs inspected.
 - No runtime code, communications records, migration marker, KK-only filter, or `main` branch changed. PR #1 remains Draft.
 - Open safety boundary: the existing `app.js` startup migration still filters contacts. Before any removal is considered, separate tests must cover unmarked historical payloads, legacy aliases, profile-linked records, arbitrary import sources, and recovery when the first migration write fails. This checkpoint does not authorize migration or filter removal.
+
+
+## First-run migration write-failure contract — 2026-11-30
+
+- Added a browser fault-injection test with an unmarked legacy communications payload. When the startup migration's first communications-key write throws a simulated quota error, the original serialized payload remains unchanged in persistent localStorage.
+- Fixture includes legacy KK and external non-KK records, old messages, profile extensions, and unknown fields. The assertion is intentionally limited to persistent storage after the failed write; it does not imply the in-memory startup state is safe, nor that a later successful save preserves the filtered records.
+- Browser CI: `46396641909` (push) and `46396650875` (PR), both **47/47 passed**. Architecture CI: `46396641873` and `46396650074`, both **Success**. Job logs inspected.
+- No runtime code, persisted user data, KK-only filter, or `main` branch changed. PR #1 remains Draft.
+- Known limitation: a successful first-run migration still filters non-KK records. This test only protects against the immediate failed-write case; it does not solve the destructive migration path.
