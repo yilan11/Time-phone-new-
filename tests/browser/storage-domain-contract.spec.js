@@ -328,6 +328,6 @@ test('malformed MCP configuration is preserved and tools are disabled', async ({
   await expect.poll(() => page.evaluate(() => Boolean(window.snowMcp))).toBe(true);
   await expect(page.locator('#mcpStatus')).toContainText('原始 MCP 配置无法读取');
   expect(await page.evaluate(() => window.snowMcp.active())).toBe(false);
-  await page.locator('#mcpAddAmap').click();
+  await page.locator('#mcpAddAmap').evaluate(button => button.click());
   await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-mcp-v1'))).toBe(malformed);
 });
