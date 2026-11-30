@@ -11,10 +11,21 @@ const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 const SLOTS=[['hat','帽子'],['hair','发饰'],['top','上衣'],['coat','外套'],['dress','裙子'],['pants','裤子'],['socks','袜子'],['shoes','鞋子'],['acc','挂饰'],['hand','手持物'],['other','其他']];
-let db={items:[],cats:[]};
-try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.items))db={items:v.items,cats:Array.isArray(v.cats)?v.cats:[]}}catch{}
-db.cats.forEach(c=>{if(!c.owner)c.owner='char';if(!Array.isArray(c.roles))c.roles=[]});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('衣柜保存失败：存储空间不足（封面图可以换小一点）。');return false}}
+let db={items:[],cats:[]},storageReadable=true;
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw!==null){
+    const v=JSON.parse(raw);
+    if(!v||typeof v!=='object'||Array.isArray(v)||!Array.isArray(v.items)||
+       (v.cats!==undefined&&!Array.isArray(v.cats))||
+       v.items.some(x=>!x||typeof x!=='object'||Array.isArray(x))||
+       (v.cats||[]).some(x=>!x||typeof x!=='object'||Array.isArray(x)||
+         (x.roles!==undefined&&!Array.isArray(x.roles))))throw new Error('invalid wardrobe storage');
+    db={items:v.items,cats:v.cats||[]};
+  }
+}catch{storageReadable=false}
+if(storageReadable)db.cats.forEach(c=>{if(!c.owner)c.owner='char';if(!Array.isArray(c.roles))c.roles=[]});
+function save(){if(!storageReadable){alert('原始衣柜数据无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置这份数据。');return false}try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('衣柜保存失败：存储空间不足（封面图可以换小一点）。');return false}}
 const roles=()=>{try{return (window.snowfallCommRead?window.snowfallCommRead.contacts():[]).filter(c=>!c.group).map(c=>({id:c.id,name:c.name}))}catch{return[]}};
 // 面具（user 的不同身份）。面具 App 还没做好时，只有「当前的我」。
 const masks=()=>{try{const l=window.snowMasks&&window.snowMasks.list&&window.snowMasks.list();if(Array.isArray(l)&&l.length)return l}catch{}const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'我';return [{id:'me',name:me+'（当前的我）'}]};
@@ -107,7 +118,9 @@ async function shrink(file,max=720){const url=URL.createObjectURL(file);try{cons
 function card(it){const b=el('button','wd-card');b.type='button';const cov=el('span','wd-cover');if(it.cover){const im=el('img');im.src=it.cover;im.alt='';cov.append(im)}
   b.append(cov,el('b','wd-name',it.name||'未命名'),el('small','wd-cat',catName(it.cat)));b.onclick=()=>{cur=it.id;draft=JSON.parse(JSON.stringify(it));draft.dirty=false;render()};return b}
 function render(){
-  build();const b=$('wdBody');if(!b)return;b.replaceChildren();const head=sc().querySelector('header b');const addBtn=sc().querySelector('.wd-add');
+  build();const b=$('wdBody');if(!b)return;b.replaceChildren();
+  if(!storageReadable)b.append(el('p','wb-tip','原始衣柜数据无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。'));
+  const head=sc().querySelector('header b');const addBtn=sc().querySelector('.wd-add');
   if(cur){addBtn.hidden=true;return renderDetail(b,head)}
   addBtn.hidden=false;
   const tabs=el('div','wb-tabs wd-tabs');[['user','user 的衣柜'],['char','char 的衣柜']].forEach(([k,n])=>{const t=el('button',view.owner===k?'on':'',n);t.type='button';t.onclick=()=>{view.owner=k;view.cat='all';render()};tabs.append(t)});
