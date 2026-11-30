@@ -156,9 +156,10 @@ try{
 if(!comm.contacts.some(c=>c.id==='ayao')){
  const seededPostIds=new Set(['daily','story']);
  const beforePosts=state.posts.length;
+ const beforeNotices=state.notices.length;
  state.posts=state.posts.filter(post=>!seededPostIds.has(post.id));
  state.notices=state.notices.filter(notice=>notice.text!=='阿遥发来一条消息'&&notice.text!=='阿遥发布了一条日常动态');
- if(state.posts.length!==beforePosts){save();renderPosts();renderNotices();}
+ if(state.posts.length!==beforePosts||state.notices.length!==beforeNotices){save();renderPosts();renderNotices();}
 }
 // 兼容旧版迁移标记，但不再按角色 ID、名称或来源筛除联系人；导入的角色、群聊及历史记录均保留。
 const kkDefault=()=>({id:'kk',name:'kk小助手',avatar:'❄',persona:'你是kk小助手，耐心、自然地帮助用户使用雪落机。',messages:[{mine:false,text:'你好，我是kk小助手 ❄ 欢迎来到雪落机。',time:Date.now()}],unread:false});
