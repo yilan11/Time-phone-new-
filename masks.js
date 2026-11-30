@@ -11,9 +11,9 @@ function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className
 const FIELDS=[['nick','称呼 / 昵称','角色怎么叫你'],['gender','性别',''],['age','年龄',''],['birthday','生日',''],['height','身高 / 体型',''],['look','外貌','发色、眼睛、气质、常见穿着…'],['personality','性格',''],['likes','喜欢',''],['dislikes','讨厌',''],['job','身份 / 职业 / 特长',''],['speech','说话方式 / 口头禅',''],['story','背景经历',''],['relation','和角色的关系','比如：青梅竹马、刚认识的同事'],['other','其他','']];
 const MAX_REFS=4;
 const P=()=>(typeof comm!=='undefined'&&comm.profile)||{};
-let db={current:'',list:[]};
-try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.list))db=v}catch{}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('面具保存失败：存储空间不足（图片可以少放几张）。');return false}}
+let db={current:'',list:[]},storageReadable=true;
+try{const raw=localStorage.getItem(KEY);if(raw!==null){const v=JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v)||!Array.isArray(v.list)||v.list.some(item=>!item||typeof item!=='object'||typeof item.id!=='string'))throw new Error('invalid mask storage');db=v}}catch{storageReadable=false}
+function save(){if(!storageReadable)return false;try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('面具保存失败：存储空间不足（图片可以少放几张）。');return false}}
 function ensure(){if(!db.list.length){const p=P();const m={id:uid(),name:p.name||'我',avatar:p.avatar||'',desc:p.persona||'',fields:{},refs:[],face:''};db.list.push(m);db.current=m.id;save()}if(!db.list.some(m=>m.id===db.current))db.current=db.list[0].id}
 const cur=()=>{ensure();return db.list.find(m=>m.id===db.current)};
 // 使用中的面具，名字/头像以通讯「我」为准（两边互通）
@@ -51,7 +51,7 @@ function build(){const s=sc();if(!s||s.dataset.built)return;s.dataset.built='1';
   s.querySelector('.mk-new').onclick=()=>{editing='new';draft={id:uid(),name:'',avatar:'',desc:'',fields:{},refs:[],face:'',dirty:false};render()};
 }
 function face(m,cls='mk-avatar'){const a=el('span',cls);if(m.avatar&&/^data:image\//.test(m.avatar)){const i=el('img');i.src=m.avatar;i.alt='';a.append(i)}else a.textContent=(m.avatar&&m.avatar.length<=2?m.avatar:(m.name||'我').slice(0,1));return a}
-function render(){build();const b=$('mkBody');if(!b)return;b.replaceChildren();sc().querySelector('.mk-new').hidden=!!editing;const head=sc().querySelector('header b');
+function render(){build();const b=$('mkBody');if(!b)return;b.replaceChildren();if(!storageReadable)b.append(el('p','wb-tip','原始面具数据无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。'));sc().querySelector('.mk-new').hidden=!!editing;const head=sc().querySelector('header b');
   if(editing)return renderEdit(b,head);
   syncFromProfile();head.textContent='面具';
   b.append(el('p','wb-tip','面具就是你在故事里的身份。「使用中」的面具，名字和头像就是通讯里「我」的名字和头像，两边改哪边都行；聊天时角色会读到它的设定。'));
