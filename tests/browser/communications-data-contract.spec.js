@@ -208,3 +208,48 @@ test('failed communications restore compensates the earlier communications write
   const afterFailure = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), COMM_KEY);
   expect(afterFailure).toEqual(previous);
 });
+
+
+test('failed first-run communications migration write leaves the original legacy payload intact', async ({ page }) => {
+  const legacy = {
+    contacts: [
+      {
+        id: 'legacy-kk',
+        name: '旧版 KK 角色',
+        persona: '旧版人设',
+        messages: [{ text: '旧版聊天记录', mine: false, time: 111, legacyField: { keep: true } }],
+        unread: false
+      },
+      {
+        id: 'legacy-external-role',
+        name: '从其他平台导入的角色',
+        persona: '外部角色设定',
+        messages: [{ text: '不可丢失的旧消息', mine: true, time: 222 }],
+        unread: true,
+        source: 'external-platform'
+      }
+    ],
+    profile: {
+      name: '旧版用户',
+      account: 'legacy-user',
+      profileExtension: { preserve: ['all', 'fields'] }
+    },
+    unknownLegacyRoot: { revision: 1, keep: true }
+  };
+
+  await page.addInitScript(({ key, value }) => {
+    localStorage.setItem(key, JSON.stringify(value));
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, nextValue) {
+      if (name === key) {
+        throw new DOMException('simulated first-run migration quota failure', 'QuotaExceededError');
+      }
+      return originalSetItem.call(this, name, nextValue);
+    };
+  }, { key: COMM_KEY, value: legacy });
+
+  await page.goto('/index.html');
+
+  const storedAfterFailedMigration = await page.evaluate(key => localStorage.getItem(key), COMM_KEY);
+  expect(storedAfterFailedMigration).toBe(JSON.stringify(legacy));
+});
