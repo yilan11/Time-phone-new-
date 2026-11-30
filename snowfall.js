@@ -46,21 +46,30 @@ function build(){
  const sh=k=>({t:k.t,x:k.x,y:k.gy,s:k.s,o:k.o,e:k.e});
  const shadowKeys=[{t:0,x:.44,gy:.26,s:.6,o:0},{t:300,x:CR[0],gy:.26,s:.75,o:.9,e:OUT},{t:760,x:CR[0],gy:.26,s:.78,o:.9},{t:860,x:CR[0]+.01,gy:.26,s:.86,o:1}];
  for(const k of leap){const u=(k.t-870)/540,gy=.25+(.22-.25)*u,hgt=4*.27*u*(1-u);shadowKeys.push({t:k.t,x:k.x,gy,s:(.8+.1*u)*(1-hgt*1.6),o:1-hgt*2.6})}
- const F=[[LAND[0],LAND[1],.70],[-.05,.04,.86],[0,0,1.12]];
- shadowKeys.push({t:1500,x:LAND[0],gy:.24,s:1,o:1},{t:1760,x:F[0][0],gy:.24,s:.95,o:1});
- // 正面小猫：落地压扁 → 回弹 → 两次小跳靠近镜头。
- const fk=[{t:0,x:LAND[0],y:LAND[1],s:.7,o:0},{t:1400,x:LAND[0],y:LAND[1],s:.7,o:0,sy:.8,sx:1.14},{t:1430,x:LAND[0],y:LAND[1]+.01,s:.7,sy:.8,sx:1.14,e:OUT},{t:1540,x:LAND[0],y:LAND[1]-.012,s:.7,sy:1.06,sx:.96,e:IO},{t:1640,x:LAND[0],y:LAND[1],s:.7,e:IO},{t:1720,x:LAND[0],y:LAND[1],s:.7,sy:.92,sx:1.05,r:-2,e:OUT}];
- let t=1760;
- for(let i=1;i<F.length;i++){const a0=F[i-1],a1=F[i],hop=arc(t,t+300,[a0[0],a0[1]],[a1[0],a1[1]],.075,a0[2],a1[2],6,1).map(k=>({...k,r:k.r*.35}));fk.push(...hop);
-   for(const k of hop){const u=(k.t-t)/300,hgt=4*.075*u*(1-u),gy=.24-.02*i+(-.02)*u;shadowKeys.push({t:k.t,x:k.x,gy,s:(.95+.25*(i-1+u))*(1-hgt*3),o:1-hgt*5})}
-   t+=300;fk.push({t:t+60,x:a1[0],y:a1[1]+.008,s:a1[2],sy:.88,sx:1.08,e:OUT},{t:t+170,x:a1[0],y:a1[1]-.006,s:a1[2],sy:1.04,sx:.98,e:IO},{t:t+240,x:a1[0],y:a1[1],s:a1[2],e:IO});t+=260}
- // t≈2880：身体前倾凑近镜头，交给拍屏。
- fk.push({t:2880,x:0,y:.005,s:1.2,sy:.97,e:IN},{t:2950,x:0,y:.03,s:1.32,o:0},{t:6300,x:0,y:.03,s:1.32,o:0});
+ // 正面小猫：像真猫一样——落地缓冲 → 歪头看你 → 晃着身子走近 → 压低身体扭屁股瞄准 → 扑向屏幕。
+ const X0=LAND[0],Y0=LAND[1],S0=.70;
+ const fk=[{t:0,x:X0,y:Y0,s:S0,o:0,sy:.8,sx:1.14},{t:1400,x:X0,y:Y0,s:S0,o:0,sy:.8,sx:1.14,r:5},
+  {t:1430,x:X0,y:Y0+.01,s:S0,sy:.8,sx:1.14,r:5,e:OUT},{t:1560,x:X0,y:Y0-.01,s:S0,sy:1.05,sx:.97,r:-1,e:IO},{t:1680,x:X0,y:Y0,s:S0,e:IO},
+  {t:1820,x:X0,y:Y0,s:S0,r:-8,e:OUT},{t:1940,x:X0,y:Y0,s:S0,r:-7,e:IO}];
+ const shadowKeys2=[{t:1430,x:X0,gy:.24,s:1.05,o:1},{t:1940,x:X0,gy:.24,s:1,o:1}];
+ // 走近：四步，每步身体左右轻晃、上下轻点，同时变大（靠近镜头）。
+ const W0=1940,W1=2420,X1=0,Y1=.03,S1=.98,steps=4;
+ for(let i=1;i<=steps;i++){const u=i/steps,um=(i-.5)/steps,lerp=(a,b,v)=>a+(b-a)*v,ease=v=>v<.5?2*v*v:1-Math.pow(-2*v+2,2)/2;
+   const tm=W0+(W1-W0)*um,te=W0+(W1-W0)*u,side=i%2?1:-1;
+   fk.push({t:tm,x:lerp(X0,X1,ease(um))+side*.006,y:lerp(Y0,Y1,ease(um))-.012,s:lerp(S0,S1,ease(um)),r:side*3.5,sy:1.02,e:IO},
+     {t:te,x:lerp(X0,X1,ease(u)),y:lerp(Y0,Y1,ease(u)),s:lerp(S0,S1,ease(u)),r:side*1,sy:.98,sx:1.01,e:IO});
+   shadowKeys2.push({t:te,x:lerp(X0,X1,ease(u)),gy:lerp(.24,.22,u),s:lerp(1,1.35,ease(u)),o:1})}
+ // 瞄准：压低、变宽，屁股左右扭三下（用小幅左右平移+倾斜表现），停顿一下。
+ const A=W1;fk.push({t:A+90,x:X1,y:Y1+.018,s:S1,sy:.86,sx:1.08,e:IO},
+  {t:A+150,x:X1+.008,y:Y1+.018,s:S1,sy:.86,sx:1.08,r:2.5,e:IO},{t:A+210,x:X1-.008,y:Y1+.018,s:S1,sy:.86,sx:1.08,r:-2.5,e:IO},{t:A+270,x:X1+.006,y:Y1+.018,s:S1,sy:.85,sx:1.09,r:2,e:IO},{t:A+330,x:X1,y:Y1+.02,s:S1,sy:.83,sx:1.1,e:IN},
+ // 扑：后腿一蹬身体拉长、迅速变大冲向镜头，空中变成伸爪（交给拍屏）。
+  {t:A+390,x:X1,y:Y1+.03,s:S1*1.25,sy:1.12,sx:.93,e:OUT},{t:A+450,x:X1,y:Y1+.12,s:S1*1.5,sy:1.06,sx:.96,o:.7,e:OUT},{t:A+500,x:X1,y:Y1+.17,s:S1*1.65,o:0},{t:6300,x:X1,y:Y1+.17,s:S1*1.65,o:0});
  track('front',fk);
- shadowKeys.push({t:2880,x:0,gy:.21,s:1.5,o:.8},{t:2960,x:0,gy:.21,s:1.6,o:0},{t:6300,x:0,gy:.21,s:1.6,o:0});
- track('shadow',shadowKeys.map(sh));
- // 拍屏：爪子从下方快速抬起，蓄力一下再拍向屏幕。
- track('pat',[{t:0,x:0,y:.5,s:.95,o:0,r:-8},{t:2920,x:0,y:.5,s:.95,o:0,r:-8},{t:2970,x:0,y:.44,s:1,r:-6,e:OUT},{t:3120,x:0,y:.30,s:1.2,r:1,e:IO},{t:3220,x:0,y:.28,s:1.18,r:3,sy:1.03,e:IN},{t:3370,x:0,y:.32,s:1.52,r:0,sy:.96,e:OUT},{t:3470,x:0,y:.33,s:1.56,o:.6},{t:3540,x:0,y:.34,s:1.58,o:0},{t:6300,x:0,y:.34,s:1.58,o:0}]);
+ shadowKeys2.push({t:A+90,x:X1,gy:.22,s:1.45,o:1},{t:A+330,x:X1,gy:.22,s:1.5,o:1},{t:A+400,x:X1,gy:.22,s:1.1,o:.5},{t:A+470,x:X1,gy:.22,s:.9,o:0},{t:6300,x:X1,gy:.22,s:.9,o:0});
+ track('shadow',[...shadowKeys,...shadowKeys2].sort((a,b)=>a.t-b.t).map(sh));
+ // 拍屏：扑过来时爪子已经抬起，在屏幕前顿一下，再重重拍下。
+ const P=A+400;
+ track('pat',[{t:0,x:0,y:.36,s:1.18,o:0,r:-6},{t:P,x:0,y:.36,s:1.18,o:0,r:-6},{t:P+90,x:0,y:.27,s:1.26,o:1,r:-2,e:OUT},{t:P+290,x:0,y:.25,s:1.3,r:3,sy:1.03,e:IO},{t:P+340,x:0,y:.25,s:1.3,r:3,sy:1.03,e:IN},{t:P+460,x:0,y:.32,s:1.52,r:0,sy:.95,e:OUT},{t:P+560,x:0,y:.33,s:1.56,o:.6},{t:P+620,x:0,y:.34,s:1.58,o:0},{t:6300,x:0,y:.34,s:1.58,o:0}]);
  opacity('flash',[[0,0],[3300,0],[3420,.95],[3530,1],[3680,0],[6300,0]]);
  track('paw',[{t:0,x:0,y:0,s:.7,o:0,r:-8},{t:3470,x:0,y:0,s:.7,o:0,r:-8},{t:3640,x:0,y:0,s:1.14,r:2,e:OUT},{t:3820,x:0,y:0,s:1,e:BACK},{t:4190,x:0,y:0,s:1,e:IO},{t:4440,x:0,y:0,s:1.1,o:0},{t:6300,x:0,y:0,s:1.1,o:0}]);
  sprite('star',[[0,-.30,-.22,.5,0,-20],[1000,-.30,-.22,.5,0,-20],[1270,-.32,-.25,1,1,0],[1630,-.34,-.28,.7,0,18],[6300,0,0,1,0]]);
