@@ -5,17 +5,27 @@ window.snowfallMusic=(()=>{
  const KEY='snowfall-music-v1';
  const $=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
  const btn=(label,fn,cls='')=>{const b=$('button',cls);b.innerHTML=label;b.type='button';if(fn)b.addEventListener('click',fn);return b;};
- let st={api:'',cookie:'',user:null,queue:[],index:-1};
- try{const raw=JSON.parse(localStorage.getItem(KEY));if(raw&&typeof raw==='object'){
-  st.api=typeof raw.api==='string'?raw.api:'';st.cookie=typeof raw.cookie==='string'?raw.cookie:'';
-  st.user=raw.user&&typeof raw.user==='object'?raw.user:null;
-  st.queue=Array.isArray(raw.queue)?raw.queue.filter(t=>t&&Number.isFinite(+t.id)).slice(0,300):[];
-  st.index=Number.isInteger(raw.index)&&raw.index<st.queue.length?raw.index:(st.queue.length?0:-1);
- }}catch{}
- function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch{}}
+ let st={api:'',cookie:'',user:null,queue:[],index:-1},storageReadable=true;
+ try{
+  const raw=localStorage.getItem(KEY);
+  if(raw!==null){
+   const value=JSON.parse(raw);
+   if(!value||typeof value!=='object'||Array.isArray(value)||
+      typeof value.api!=='string'||typeof value.cookie!=='string'||
+      !(value.user===null||(value.user&&typeof value.user==='object'&&!Array.isArray(value.user)&&
+        (typeof value.user.id==='number'||typeof value.user.id==='string')&&typeof value.user.nickname==='string'))||
+      !Array.isArray(value.queue)||value.queue.length>300||
+      value.queue.some(t=>!t||typeof t!=='object'||Array.isArray(t)||!Number.isFinite(+t.id)||+t.id<=0||
+        typeof t.name!=='string'||typeof t.artist!=='string'||typeof t.cover!=='string'||!Number.isFinite(+t.dt))||
+      !Number.isInteger(value.index)||value.index < -1||value.index >= value.queue.length||
+      (value.queue.length===0&&value.index!==-1))throw new Error('invalid music storage');
+   st={api:value.api,cookie:value.cookie,user:value.user,queue:value.queue,index:value.index};
+  }
+ }catch{storageReadable=false}
+ function save(){if(!storageReadable)return false;try{localStorage.setItem(KEY,JSON.stringify(st));return true}catch{return false}}
  const audio=new Audio();audio.preload='none';
  const listeners=new Set();
- let lyric=[],lyricLine='',loading=false,message='';
+ let lyric=[],lyricLine='',loading=false,message=storageReadable?'':'原始音乐数据无法读取，已暂停保存。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。';
  function emit(){for(const fn of listeners)try{fn();}catch{}}
  const current=()=>st.queue[st.index]||null;
  const https=u=>typeof u==='string'?u.replace(/^http:\/\//,'https://'):'';
@@ -166,6 +176,7 @@ window.snowfallMusic=(()=>{
   let tab='search';
   function show(k){
    tab=k;setup.hidden=true;
+   if(!storageReadable){setStatus('原始音乐数据无法读取，已暂停保存。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。');return;}
    for(const b of tabs.children)b.classList.toggle('is-on',b.dataset.tab===k);
    for(const [name,p] of Object.entries(panes))p.hidden=name!==k;
    if(!apiBase()){openSetup();return;}
