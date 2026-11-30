@@ -69,3 +69,39 @@ test('owner-mediated restore updates persisted and in-memory API configuration',
   await expect(page.locator('#apiKey')).toHaveValue(SECRET);
   await expect(page.locator('#rememberKey')).toBeChecked();
 });
+
+test('backup import restores text API configuration through its owner API', async ({ page }) => {
+  const restored = {
+    enabled: true,
+    base: 'https://restored.example.invalid/v1',
+    model: 'restored-model',
+    key: 'restored-fixture-secret',
+    remember: true
+  };
+  const payload = {
+    app: '雪落机',
+    version: 1,
+    includesKeys: true,
+    data: { [KEY]: JSON.stringify(restored) }
+  };
+
+  await page.goto('/index.html');
+  await page.locator('[data-go="settings"]').first().click();
+  await page.locator('#settings [data-view="data"]').click();
+  page.once('dialog', dialog => dialog.accept());
+  const loaded = page.waitForEvent('load');
+  await page.locator('#setImport').setInputFiles({
+    name: 'api-config-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await loaded;
+
+  await openTextApi(page);
+  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
+  expect(stored).toEqual(restored);
+  await expect(page.locator('#apiBase')).toHaveValue(restored.base);
+  await expect(page.locator('#apiModel')).toHaveValue(restored.model);
+  await expect(page.locator('#apiKey')).toHaveValue(restored.key);
+  await expect(page.locator('#rememberKey')).toBeChecked();
+});
