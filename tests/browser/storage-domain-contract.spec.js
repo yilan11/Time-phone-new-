@@ -318,3 +318,15 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('malformed profile storage is preserved and profile mutations are disabled', async ({ page }) => {
+  const malformed = '{broken-profile-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-char-profiles-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect(page.locator('#profileStatus')).toContainText('原始档案数据无法读取');
+  await expect(page.locator('#profileCreate')).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1'))).toBe(malformed);
+  await page.reload();
+  await expect(page.locator('#profileStatus')).toContainText('原始档案数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1'))).toBe(malformed);
+});
