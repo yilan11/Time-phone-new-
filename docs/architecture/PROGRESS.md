@@ -258,3 +258,15 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - Added 3 Playwright tests: widget/theater/IndexedDB photo round-trip (including exact Blob byte equality and unknown fields), malformed/unsupported backup rejection, and rollback after simulated IndexedDB write failure. Full browser suite: **44/44 passed** (run `46388582879`, job log inspected). Architecture checks: **Success** (run `46388582907`, job log inspected).
 - No communications code, KK-only migration, or persisted communications records were changed. No changes were made to `main`; PR #1 remains Draft.
 - Next P0 work remains the separate communications compatibility test matrix (imports/exports/restores, legacy records, unknown fields, groups, and non-KK roles) before any filter removal.
+
+
+## P0 checkpoint — 2026-11-30: communications backup integrity contracts
+
+- Added `tests/browser/communications-data-contract.spec.js` before any communications runtime change.
+- The backup round-trip fixture covers multiple non-KK role records, a group conversation and member list, legacy message fields/attachments, unknown root/contact/profile/message fields, and historical message contents. It verifies the communications payload survives Settings export, import and application reload.
+- A fault-injection contract makes a later domain write fail after the communications key has been written; it verifies compensating rollback restores the exact prior communications JSON.
+- The fixtures set the existing `kkOnlyMigrated: true` marker and avoid the legacy names that the still-active migration filters. This deliberately verifies backup integrity without changing or bypassing the current KK-only migration. It does **not** prove preservation for an unmarked pre-migration legacy payload.
+- First CI run exposed a test-harness omission (the test did not accept the import confirmation dialog); the test was corrected without changing runtime code.
+- Final GitHub Actions: browser smoke runs `46392846971` (push) and `46392858452` (PR) both passed **46/46**; architecture checks `46392846750` (push) and `46392858373` (PR) both succeeded. All corresponding job logs were inspected.
+- No communications runtime, KK-only filter, persisted user record, or `main` branch was changed. PR #1 remains Draft and unmerged.
+- Remaining P0 gate: separately characterize and protect unmarked legacy imports/startup migration, profile-linked records, and all source formats before any decision to remove the KK-only filter. No filter removal is authorized by this checkpoint.
