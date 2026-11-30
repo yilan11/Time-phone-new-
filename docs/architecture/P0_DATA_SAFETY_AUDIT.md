@@ -43,13 +43,22 @@
 - Existing browser storage contracts cover multiple domain fixtures, calendar adapter/localStorage reminder dual-write behavior, and retention of the calendar photo IndexedDB Blob in the browser. They do **not** prove that Settings backup exports or restores those adapter/IndexedDB/widget records.
 - Last verified GitHub Actions on the audited head: Architecture checks run `46296981114` succeeded; Browser smoke run `46296981116` succeeded with **41/41** Playwright tests. Job logs were inspected. These are baseline results, not proof of full backup coverage.
 
-## Safety gates before implementation
+## Implemented safety behavior — 2026-11-30
 
-1. Add failing-first backup round-trip tests for every confirmed omitted storage surface, including IndexedDB Blob bytes and standalone widget raw values.
-2. Define a versioned representation for binary records and a deterministic storage-source contract. Do not silently stringify Blob data or claim an adapter is captured when its owner is inaccessible.
-3. Make import fail closed on malformed envelope/unsupported version/invalid key-value representation; preserve unknown domain fields by validating only required invariants and retaining the full original object.
-4. Test full restore and rollback across localStorage plus IndexedDB. If atomic rollback cannot be guaranteed, report exactly which stores/keys remain changed and retain the source backup.
-5. Only after these contracts pass should the exporter/importer be changed. Communications filtering removal is a separate later batch and remains prohibited in this batch.
+1. Settings export now includes the standalone widget key families used by the repository: `pw*`, `pl*`, `dc*`, `ntText`, `nw*`, and `wk*`. This covers their saved image data URLs, captions, notes, vertical text, and weekly check-ins.
+2. Theater studio state (`rain_theater_studio_v1`) and theme (`theater_theme`) are localStorage-backed on the theater page. Startup and save paths keep the same-origin backup-visible representation current; the theme remains JSON-serialized for compatibility.
+3. Calendar photo data is read from IndexedDB database `snowfall-calendar-photo-v1`, store `images`, key `background`. The version-1 envelope adds optional `calendarPhoto: { type, dataUrl }` (or null), encoding the original Blob bytes as base64 without re-encoding the image.
+4. Import fails closed for wrong app identity, unsupported versions, malformed envelope shapes, non-string values under recognized application keys, and malformed/unsupported photo payloads. Legacy version-1 backups without `calendarPhoto` remain accepted and leave the current photo untouched.
+5. Before writes, import snapshots all destination localStorage values and (when the photo field is present) the existing photo Blob. If a write fails, it compensates in reverse order for localStorage and restores/deletes the IndexedDB photo to its previous state. If compensation itself fails, the status names the exact localStorage key or photo record. This is intentionally best-effort compensation, not a cross-store atomic transaction.
+6. Existing default secret redaction and keyless secret preservation remain unchanged. Unknown fields inside serialized domain values are copied opaquely, not normalized or discarded.
+
+## Verification
+
+- Added three Playwright contracts for widget/theater/Blob byte-for-byte export-import round-trip, malformed/unsupported backup rejection, and cross-store compensation after a simulated IndexedDB write failure.
+- Existing contracts continue to cover secret redaction, secret preservation, invalid top-level backups, localStorage rollback, and explicit rollback-failure reporting.
+- Final browser smoke run `46388582879`: **44/44 passed**. Job log inspected; runtime `1.1m`.
+- Final architecture check run `46388582907`: **Success**. Job log inspected.
+- No cross-database atomic transaction framework was introduced. No communications filtering or persisted communications data was changed.
 
 ## Explicit non-goals in this batch
 
