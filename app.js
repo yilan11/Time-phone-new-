@@ -159,6 +159,7 @@ try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}
 function commPersist(){if(commPersistenceBlocked){if(!commPersistenceWarningShown){commPersistenceWarningShown=true;commInfo('通讯数据保护中',commStorageUnreadable?'检测到已有通讯数据无法按当前结构读取。为避免覆盖原始记录，本次页面已暂停通讯保存；请先导出或备份原始数据，再检查兼容格式。':'启动迁移写入失败。为避免覆盖原始记录，本次页面已暂停通讯保存；请先备份原始数据，再重新加载。')}return false}const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));return true}catch{commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。');return false}}
 window.commPersist=commPersist;
 function commInfo(title,text){$('commDialogTitle').textContent=title;$('commDialogText').textContent=text;if(!$('commDialog').open)$('commDialog').showModal()}
+if(commStorageUnreadable)commPersist();
 function commCloseMenu(){$('commMenu').hidden=true;$('commPlus').setAttribute('aria-expanded','false')}
 function commFace(c){const a=el('span','comm-face'+(c.group?' group-face':''));if(c.group){Array.from({length:9},(_,i)=>(c.members||[])[i]||'').forEach(n=>a.append(el('span','',n.slice(0,1))))}else a.textContent=c.avatar||c.name.slice(0,1);return a}
 function commRow(title,subtitle,icon,action){const b=el('button','comm-row');b.type='button';const main=el('span','comm-row-main');main.append(el('strong','',title));if(subtitle)main.append(el('span','comm-preview',subtitle));if(icon)b.append(el('span','comm-face',icon));else b.classList.add('no-face');b.append(main,el('span','comm-chevron','›'));b.onclick=action;return b}
