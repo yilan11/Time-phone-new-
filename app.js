@@ -153,31 +153,24 @@ try{
  }
 }catch{commStorageUnreadable=true}
 // 清理仅属于默认阿遥演示角色的旧朋友圈种子数据；保留用户自建动态和所有其他联系人数据。
-const feedMigrationDebug={hasSavedDemoSnapshot,communicationsUnreadable:commStorageUnreadable,hasAyaoContact:comm.contacts.some(c=>c.id==='ayao'),beforePostIds:state.posts.map(post=>post.id),writeAttempted:false,writeSucceeded:false,storedPostIdsAfterWrite:null};
 if(!comm.contacts.some(c=>c.id==='ayao')){
  const seededPostIds=new Set(['daily','story']);
- const beforePosts=state.posts.length;
- const beforeNotices=state.notices.length;
  state.posts=state.posts.filter(post=>!seededPostIds.has(post.id));
  state.notices=state.notices.filter(notice=>notice.text!=='阿遥发来一条消息'&&notice.text!=='阿遥发布了一条日常动态');
- if(state.posts.length!==beforePosts||state.notices.length!==beforeNotices){
-  // The legacy snapshot was validated before migration. Write the migrated state
-  // directly: re-reading and conditionally merging the same key can silently skip
-  // the feed cleanup if another startup routine changes that snapshot in between.
-  if(hasSavedDemoSnapshot){
-   try{
-    feedMigrationDebug.writeAttempted=true;
-    const migratedSnapshot=JSON.stringify(state);
-    localStorage.setItem(KEY,migratedSnapshot);
-    feedMigrationDebug.storedPostIdsAfterWrite=JSON.parse(localStorage.getItem(KEY)||'null')?.posts?.map(post=>post.id)||null;
-    feedMigrationDebug.writeSucceeded=localStorage.getItem(KEY)===migratedSnapshot;
-    if(!feedMigrationDebug.writeSucceeded)throw new Error('存档回读校验不一致');
-   }catch(e){console.warn('朋友圈演示数据迁移保存失败：',e)}
-  }
-  window.__feedMigrationDebug=feedMigrationDebug;
-  console.info('feed migration diagnostic',feedMigrationDebug);
-  renderPosts();renderNotices();
+ // Always reconcile a validated legacy snapshot, even if its in-memory feed was
+ // already cleaned by an earlier startup path while storage still contains old seeds.
+ if(hasSavedDemoSnapshot){
+  try{
+   const migratedSnapshot=JSON.stringify(state);
+   if(localStorage.getItem(KEY)!==migratedSnapshot)localStorage.setItem(KEY,migratedSnapshot);
+   window.__feedMigrationDebug={
+    hasSavedDemoSnapshot,
+    communicationsUnreadable:commStorageUnreadable,
+    persistedPostIds:JSON.parse(localStorage.getItem(KEY)||'null')?.posts?.map(post=>post.id)||null
+   };
+  }catch(e){console.warn('朋友圈演示数据迁移保存失败：',e)}
  }
+ renderPosts();renderNotices();
 }
 // 兼容旧版迁移标记，但不再按角色 ID、名称或来源筛除联系人；导入的角色、群聊及历史记录均保留。
 const kkDefault=()=>({id:'kk',name:'kk小助手',avatar:'❄',persona:'你是kk小助手，耐心、自然地帮助用户使用雪落机。',messages:[{mine:false,text:'你好，我是kk小助手 ❄ 欢迎来到雪落机。',time:Date.now()}],unread:false});
