@@ -250,7 +250,7 @@ function validEvents(v){return Array.isArray(v)&&v.every(e=>e&&typeof e.id==='st
 function validPrefs(v){return !!v&&typeof v==='object'&&!Array.isArray(v)&&v.version===1&&typeof v.caption==='string'&&(v.manualDate===null||parseDate(v.manualDate))&&!!v.decorations&&typeof v.decorations==='object'&&!Array.isArray(v.decorations)&&Object.entries(v.decorations).every(([k,d])=>parseDate(k)&&d&&typeof d==='object'&&!Array.isArray(d)&&(d.emoji===undefined||typeof d.emoji==='string')&&(d.color===undefined||d.color===null||typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color))&&(d.bold===undefined||typeof d.bold==='boolean')&&(d.dot===undefined||typeof d.dot==='boolean')&&(d.note===undefined||typeof d.note==='string'))}
 async function readData(key,valid,fallback){
  let damaged=false,unreadable=false;
- try{if(window.rain?.storage?.get){const raw=await window.rain.storage.get(key);if(raw!=null){const v=decode(raw);if(valid(v))return v;damaged=true}}}catch{unreadable=true}
+ try{if(window.rain?.storage?.get){const raw=await window.rain.storage.get(key);if(raw!=null){const v=decode(raw);if(valid(v))return v;damaged=true}}}catch{blocked.add(key);toast('日历存储暂不可读，已暂停该项保存以保护旧数据。请先备份后检查。');return fallback}
  if(damaged){blocked.add(key);toast('检测到日历存储格式异常，已保留原数据，未覆盖。请先备份后修复。');return fallback}
  try{const raw=localStorage.getItem(key);if(raw!=null){const v=decode(raw);if(valid(v))return v;damaged=true}}catch{unreadable=true}
  if(damaged){blocked.add(key);toast('检测到日历存储格式异常，已保留原数据，未覆盖。请先备份后修复。')}
@@ -259,7 +259,7 @@ async function readData(key,valid,fallback){
 }
 async function writeData(key,value){
  if(blocked.has(key)){toast('原数据格式异常，已阻止覆盖；请先备份并修复该日历数据。');return false}
- try{if(window.rain?.storage?.set){const result=await window.rain.storage.set(key,value);if(result===false)return false;return true}}catch{}
+ if(window.rain?.storage?.set){try{const result=await window.rain.storage.set(key,value);if(result===false){toast('日历适配存储拒绝写入，本次修改未保存。');return false}return true}catch{toast('日历适配存储暂不可用，本次修改未保存。');return false}}
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{toast('保存失败：本地存储不可用或已满。本次修改未保存，请释放空间后重试。');return false}
 }
 function normalizePrefs(v){
