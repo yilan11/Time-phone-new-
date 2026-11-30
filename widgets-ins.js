@@ -9,7 +9,7 @@ function valid(v){return !!v&&typeof v==='object'&&!Array.isArray(v)&&
   (v.polaroid.img===undefined||typeof v.polaroid.img==='string')&&(v.polaroid.cap===undefined||typeof v.polaroid.cap==='string')))}
 try{const raw=localStorage.getItem(KEY);if(raw!==null){const v=JSON.parse(raw);if(!valid(v))throw new Error('invalid widgets storage');data={...data,...v,polaroid:{...data.polaroid,...(v.polaroid||{})}}}}catch{storageReadable=false}
 const save=()=>{if(!storageReadable)return false;try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch{alert('保存失败：浏览器存储空间不足。');return false}};
-function showWarning(node){if(!storageReadable||!node.querySelector('[data-inswidgets-storage-warning]')){if(storageReadable)return;const p=h('p','wb-tip','原始小组件数据无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。');p.dataset.inswidgetsStorageWarning='';p.setAttribute('role','alert');node.prepend(p)}}
+function showWarning(node){if(!storageReadable&&!node.querySelector('[data-inswidgets-storage-warning]')){const p=h('p','wb-tip','原始小组件数据无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。');p.dataset.inswidgetsStorageWarning='';p.setAttribute('role','alert');node.prepend(p)}}
 const h=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
 const svg=s=>{const t=document.createElement('template');t.innerHTML=s.trim();return t.content.firstChild};
 const lives=new Map();const born=new WeakMap();
