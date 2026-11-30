@@ -18,7 +18,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add repository-wide storage Schema / Migration Inventory covering main shell domains, standalone apps, widget keys, optional `window.rain.storage` adapters, IndexedDB, migration triggers and backup inclusion gaps. See `STORAGE_SCHEMA_INVENTORY.md`; generated read/write-site graph and deeper schema validators remain open.
 - [x] Capture main text API save/clear/remember-key behavior with browser contracts (synthetic credentials only; no network calls).
 - [x] Harden the `little-phone-api-v1` backup-restore integration: `app.js` exposes `snowfallApiConfig.restoreRaw()` and `settings.js` delegates both apply and compensating rollback through it. Browser contracts cover live form state, remembered-key preservation, and rollback after a later domain write fails.
-- [ ] Define owner-mediated backup restore, per-domain validation and rollback; `settings.js` currently performs generic cross-domain writes.
+- [ ] Extend owner-mediated backup restore to the remaining domains only after defining each domain's validation and rollback contract; `settings.js` still performs generic cross-domain writes for those domains.
 
 ## P2 — duplicate representations
 - [x] Trace/canonicalize identical root/assets images after reference audit. Removed ten unreferenced byte-identical copies after code-reference search; canonical paths remain intact. Current tracked image tree has no duplicate blob SHAs.
@@ -28,7 +28,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P3 — enforce boundaries
 - [ ] Generate complete public-global provider/consumer inventory; add global/import dependency policy after contracts are documented.
-- [ ] Add storage-owner checks against unauthorized direct writes.
+- [x] Enforce the single runtime owner for `little-phone-api-v1` and require its narrow restore API in static architecture CI; broader per-domain direct-write checks remain open.
 - [x] Add baseline backup import/export contracts for default secret redaction, local-secret preservation on keyless import, allowlist filtering and invalid top-level backup rejection (23/23 browser tests passed).
 - [x] Add partial multi-key write failure injection and verify reverse-order rollback restores earlier keys when rollback writes succeed.
 - [x] Test the explicit rollback-itself-failed warning path; the UI names the key whose rollback failed and does not claim restoration (28/28 browser tests passed).
