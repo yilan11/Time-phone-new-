@@ -331,3 +331,11 @@ This correction supersedes earlier next-step notes that described filter removal
 - The first CI attempt correctly exposed that the new owner check was too broad: `settings.js` must reference the API key to delegate privileged restore, so counting every key-name reference incorrectly treated a legitimate consumer as a second owner.
 - Narrowed the rule to prohibit literal-key `localStorage.setItem/removeItem` calls in runtime JavaScript while requiring the canonical key declaration and explicit `restoreRaw` owner API in `app.js`. This matches the actual contract: references may exist in consumers; direct persistence writes must not bypass the owner.
 - The intermediate static-check failures were checker defects, not runtime behavior regressions. The corrected checker is committed as `44999656cde0d5a9d079552d27b067120900a72e`; its CI result is pending.
+
+
+## Feature batch — 课程表 App (2026-11-30)
+
+- Branch `feature/schedule-app-2026-11-30` from `architecture/agent-onboarding-2026-11-30` (dc5b6cf). User request: adapt their `class_schedule.html` into the phone as the native 课程表 App (ADR-0006).
+- Files: new `schedule.html`, `schedule.js`, `schedule.css`, `tests/browser/schedule-app-contract.spec.js`; `index.html` (placeholder `#app-schedule` → iframe; `html-apps.css?v=2`); `html-apps.css` (frame rule); `tests/browser/shell-smoke.spec.js` (standalone entry); architecture docs.
+- Storage: only `snowfall-app-timetable-v1`; legacy `timetable.v1` read-only. No change to communications, desktop layout, backup format or other keys.
+- Verification actually run (local, Playwright 1.58.2 Chromium, local config without webServer against `python3 -m http.server 4173`): `node scripts/check-architecture.mjs` passed; schedule contract 8/8 + shell smoke passed; full local suite 59/59 passed. GitHub Actions not observed for this branch. Not tested on a real phone.

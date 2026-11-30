@@ -5,7 +5,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
 - Main script order (26 deferred classic scripts): `kk-knowledge`, `settings`, `mcp`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract. See `DEPENDENCY_INVENTORY.md` for the full dependency and ownership map.
-- Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `widgets/*.html`. The two calendar variants share the event/month/reminder data contract; `calendar.html` additionally has photo-background controls and IndexedDB database `snowfall-calendar-photo-v1` (object store `images`, record `background`). Keep their entrypoints distinct.
+- Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `schedule.html`, `widgets/*.html`. The two calendar variants share the event/month/reminder data contract; `calendar.html` additionally has photo-background controls and IndexedDB database `snowfall-calendar-photo-v1` (object store `images`, record `background`). Keep their entrypoints distinct.
 - `mcp-proxy/` is a separate Node >=18 service.
 
 ## Responsibility boundaries
@@ -46,7 +46,7 @@ The key list below is an index only. See [Storage Schema & Migration Inventory](
 | `snowfall-errorlog-v1`, `snowfall-time-v1` | `settings.js` |
 | `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `css-presets.js`, `theme-parts.js` |
 | `little-phone-beauty-v1` | `theme.js` (canonical owner; theme-parts uses the owner API) |
-| `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
+| `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1`, `snowfall-app-timetable-v1` | respective modules |
 | `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `calendar.html`, `calendar-snow.html`; preferences also read by `desktop.js` |
 | `snowfall-statusbar-v1` | `theme-preview.js` |
 | `snowfall-calendar-photo-v1` | `calendar.html` IndexedDB (`images` / `background`), not localStorage |
