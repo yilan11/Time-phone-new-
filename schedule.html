@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>课程表 · 雪落机</title>
-<link rel="stylesheet" href="schedule.css?v=2">
-<script defer src="schedule.js?v=2"></script>
+<link rel="stylesheet" href="schedule.css?v=3">
+<script defer src="schedule.js?v=3"></script>
 </head>
 <body>
 <main class="app">
@@ -40,7 +40,9 @@
   <div class="actions sticky"><button class="btn" id="cancelSettings" type="button">取消</button><button class="btn primary" id="saveSettings" type="button">保存设置</button></div>
 </div></div>
 <div class="overlay" id="bgOverlay"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bgTitle"><h2 id="bgTitle">课程表背景</h2>
-  <div class="bgpreview" id="bgPreview"><div class="bgpreview-card">预览</div></div>
+  <div class="seg" role="group" aria-label="选择要换的背景"><button class="btn small" type="button" data-bgtab="grid" aria-pressed="true">课程表里面</button><button class="btn small" type="button" data-bgtab="page" aria-pressed="false">课程表外面</button></div>
+  <div class="bgpreview" id="bgPreview" data-bgpart="page"><div class="bgpreview-card" id="bgPreviewCard" data-bgpart="grid"><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+  <p class="notice" id="bgHint"></p>
   <div class="actions"><button class="btn" id="bgAlbum" type="button">相册 / 文件</button><button class="btn" id="bgCamera" type="button">拍照</button></div>
   <input id="bgFile" type="file" accept="image/*" hidden><input id="bgCam" type="file" accept="image/*" capture="environment" hidden>
   <div class="actions"><button class="btn" id="bgDefault" type="button">恢复初始背景</button><button class="btn" id="bgNone" type="button">不用背景</button></div>

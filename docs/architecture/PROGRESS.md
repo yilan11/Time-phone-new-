@@ -341,3 +341,4 @@ This correction supersedes earlier next-step notes that described filter removal
 - Verification actually run (local, Playwright 1.58.2 Chromium, local config without webServer against `python3 -m http.server 4173`): `node scripts/check-architecture.mjs` passed; schedule contract 8/8 + shell smoke passed; full local suite 59/59 passed. GitHub Actions not observed for this branch. Not tested on a real phone.
 
 - 2026-11-30T14:53:24+00:00 课程表：标题与日期收紧（周导航与周末开关并为一行）；新增背景（初始 snowfall-assets/schedule-bg.jpg，自选图存 IndexedDB snowfall-schedule-bg-v1，不进备份；prefs.bg）。本地 60/60 通过。
+- 2026-11-30T15:01:39+00:00 课程表背景分两处：课程表里面（格子后面，初始云和海鸥）/外面（整页，初始无），各自可换图（prefs.bgGrid/bgPage，IndexedDB grid/background）。本地 60/60。

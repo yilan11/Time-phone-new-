@@ -128,31 +128,43 @@ test('phone shell opens the schedule app in an iframe', async ({ page }) => {
   await expect(page.locator('#app-schedule .html-app-header b')).toHaveText('课程表');
 });
 
-test('background: default image, custom upload in IndexedDB, none, cancel discards', async ({ page }) => {
+test('backgrounds: inside grid defaults to sky image, outside page none; each can take its own image; cancel discards', async ({ page }) => {
   await seed(page, {});
   await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('snowfall-schedule-bg-v1'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
   await page.reload();
-  const bgVar = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--tt-bg'));
-  await expect(page.locator('html')).toHaveClass(/has-bg/);
-  expect(await bgVar()).toContain('snowfall-assets/schedule-bg.jpg');
-  // cancel does not apply
+  const v = n => page.evaluate(n => document.documentElement.style.getPropertyValue(n), n);
+  const html = page.locator('html');
+  await expect(html).toHaveClass(/has-grid-bg/);
+  await expect(html).not.toHaveClass(/(^|\s)has-bg(\s|$)/);
+  expect(await v('--tt-grid-bg')).toContain('snowfall-assets/schedule-bg.jpg');
+  const gridImg = await page.locator('.gridwrap').evaluate(el => getComputedStyle(el).backgroundImage);
+  expect(gridImg).toContain('schedule-bg.jpg');
+  // cancel discards
   await page.locator('#bgBtn').click();
   await page.locator('#bgNone').click();
   await page.locator('#bgCancel').click();
-  await expect(page.locator('html')).toHaveClass(/has-bg/);
-  // upload a custom image
+  await expect(html).toHaveClass(/has-grid-bg/);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8Dwn4GBgYGJAQoAAD8xA/2vX5o9AAAAAElFTkSuQmCC', 'base64');
+  // outside page image
   await page.locator('#bgBtn').click();
-  await page.locator('#bgFile').setInputFiles({ name: 'bg.png', mimeType: 'image/png', buffer: png });
+  await page.locator('[data-bgtab="page"]').click();
+  await page.locator('#bgFile').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png });
   await expect.poll(() => page.locator('#bgPreview').evaluate(el => el.style.backgroundImage)).toContain('blob:');
+  // inside grid image
+  await page.locator('[data-bgtab="grid"]').click();
+  await page.locator('#bgFile').setInputFiles({ name: 'g.png', mimeType: 'image/png', buffer: png });
+  await expect.poll(() => page.locator('#bgPreviewCard').evaluate(el => el.style.backgroundImage)).toContain('blob:');
   await page.locator('#bgSave').click();
-  expect(JSON.parse(await read(page)).prefs.bg).toBe('custom');
+  await expect.poll(async () => { const r = await read(page); return r && JSON.parse(r).prefs.bgGrid + '/' + JSON.parse(r).prefs.bgPage; }).toBe('custom/custom');
   await page.reload();
-  await expect.poll(bgVar).toContain('blob:');
-  // none
+  await expect.poll(() => v('--tt-grid-bg')).toContain('blob:');
+  await expect.poll(() => v('--tt-bg')).toContain('blob:');
+  // none for both
   await page.locator('#bgBtn').click();
   await page.locator('#bgNone').click();
+  await page.locator('[data-bgtab="page"]').click();
+  await page.locator('#bgNone').click();
   await page.locator('#bgSave').click();
-  await expect(page.locator('html')).not.toHaveClass(/has-bg/);
-  expect(JSON.parse(await read(page)).prefs.bg).toBe('none');
+  await expect(html).not.toHaveClass(/has-grid-bg/);
+  await expect(html).not.toHaveClass(/(^|\s)has-bg(\s|$)/);
 });
