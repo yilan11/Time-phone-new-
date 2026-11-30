@@ -279,3 +279,13 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - No runtime migration logic or KK-only filtering was changed.
 - Browser smoke: **47/47 passed** on push run `46396641909` and PR run `46396650875`. Architecture checks: Success on push run `46396641873` and PR run `46396650074`. Job logs inspected.
 - Next required test gate remains preservation of unmarked non-KK records through startup migration. The current migration still filters these records; no removal is authorized until a reviewed preservation strategy and passing regression tests exist.
+
+
+## Checkpoint — 2026-11-30: failed first-run migration follow-up write guard
+
+- Added a profile-linked communications fixture with `profileId` and `commId` and verified both fields survive Settings backup export/import.
+- Added a one-time startup write-failure test that subsequently invokes the normal `commPersist()` path. The test first reproduced a real overwrite defect: the follow-up save replaced the original legacy payload with the filtered in-memory contacts.
+- Added a narrow page-session guard in `app.js`: when the initial communications-key write fails, later `commPersist()` calls are blocked and a single warning explains that the original data is being protected. The unrelated shell-state write is isolated from this guard.
+- Final validation on `dd490f36bfd4b3cf9fabcd5cce5d8f2c3b773146`: Browser smoke run `46399396209` passed **47/47**; Architecture check run `46399396235` passed. Job logs inspected.
+- No KK-only or legacy-name filtering was removed; no migration behavior was redesigned; no real user data was touched. PR #1 remains Draft and `main` remains unchanged.
+- Open P0 risk: a successful first-run migration still filters non-KK contacts. The new guard only protects the original persisted payload after a failed migration write, not the successful destructive path.
