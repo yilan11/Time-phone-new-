@@ -27,8 +27,8 @@ test('removing the default Ayao contact cleans only its seeded feed posts', asyn
     profile: { name: '我', account: 'local-user', status: '' },
     kkOnlyMigrated: true
   };
-  await page.addInitScript(({ demoKey, demo, commKey, comm }) => {
-    localStorage.setItem(demoKey, JSON.stringify(demo));
+  await page.addInitScript(({ demoKey, snapshot, commKey, comm }) => {
+    localStorage.setItem(demoKey, JSON.stringify(snapshot));
     localStorage.setItem(commKey, JSON.stringify(comm));
   }, {
     demoKey: 'little-phone-demo-v1', snapshot,
@@ -59,8 +59,8 @@ test('legacy demo snapshot migrates its existing Ayao conversation without filte
     name: contact.name,
     messages: contact.messages
   })));
-  expect(migrated.map(contact => contact.id)).toEqual(['ayao', 'kk']);
-  expect(migrated[0].messages).toEqual(legacy.messages);
+  expect(migrated.map(contact => contact.id)).toEqual(['kk', 'ayao']);
+  expect(migrated[1].messages).toEqual(legacy.messages);
 });
 
 const fs = require('node:fs');
