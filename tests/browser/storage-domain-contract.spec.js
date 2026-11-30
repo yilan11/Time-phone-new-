@@ -325,7 +325,7 @@ test('malformed MCP configuration is preserved and tools are disabled', async ({
   await page.addInitScript(value => localStorage.setItem('snowfall-mcp-v1', value), malformed);
   await page.goto('/index.html');
   await expect.poll(() => page.evaluate(() => Boolean(window.snowMcp))).toBe(true);
-  await expect.poll(() => page.locator('#mcpStatus')).toContainText('原始 MCP 配置无法读取');
+  await expect(page.locator('#mcpStatus')).toContainText('原始 MCP 配置无法读取');
   expect(await page.evaluate(() => window.snowMcp.active())).toBe(false);
   page.on('dialog', dialog => dialog.accept('fixture-key'));
   await page.locator('#mcpAddAmap').click();
