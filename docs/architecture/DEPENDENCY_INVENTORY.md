@@ -295,3 +295,39 @@ A targeted second pass over the standalone documents and widget HTML found addit
 - `widgets/nt.html` stores `ntText`; `widgets/wk.html` stores `wkTitle` and a dynamically generated `wkDone-YYYY-M-D` week key; `widgets/nw.html` stores `nwText` and `nwColor`. `widgets/lc.html` has no direct localStorage access in its current HTML.
 
 This pass did not inspect every data transformation or validate every standalone schema. It establishes where storage exists and which page/module owns the write path, not a normalized schema definition.
+
+
+
+## 14. P0 dependency audit addendum (2026-12-01, preliminary)
+
+This addendum supersedes conflicting first-pass statements above where noted. It is based on a fresh read of the `main` tree at `edde87e61661f0ff50c83076c500010619d8025c` and targeted source inspection. It remains a partial audit, not an exhaustive generated graph.
+
+### Corrections to the first-pass inventory
+
+1. **Repository tree count:** the current recursive Git tree contains 136 entries. The earlier 120-entry statement in §12 is stale.
+2. **Photo widget runtime:** the current tree does not contain `widgets/photo-widget-runtime.js`. `pw.html`, `pl.html` and `dc.html` each still contain their own inline persistence/event script. The claim in §7 that a shared runtime was extracted is not true of the audited `main` tree and must not be treated as completed work.
+3. **Photo widget storage ownership:** the page-local keys are distinct and must remain distinct:
+   - `pw.html`: `pwImg1`, `pwImg2`, `pwName1`, `pwName2`
+   - `pl.html`: `plImg1`, `plImg2`, `plTxt`
+   - `dc.html`: `dcImg1`, `dcImg2`
+4. **Widget storage matrix gaps:** targeted source reads confirm `wk.html` uses `wkTitle` plus a dynamically generated `wkDone-YYYY-M-D` key; `nt.html` uses `ntText`; `nw.html` uses `nwText` and `nwColor`. `lc.html` has no direct localStorage call in the inspected source. Add these page-owned keys to the ownership matrix before any storage migration.
+
+### Cross-document and public-global seams
+
+- `theater.html` creates its own page-local `window.rain` adapter. That adapter reaches parent-window `snowApi`, `snowWorld`, `snowMemory`, `snowWardrobe` and `snowLog` where available; it also reads contacts/profile data through a parent-window lookup with a same-origin localStorage fallback.
+- In `app.js`, `comm` is declared as a top-level lexical `let`, not assigned as `window.comm`. Therefore `theater.html`'s `host.comm` lookup is not a reliable way to access that binding; its current behavior depends on the localStorage fallback for communications data. Do not convert this to a public mutable global without a separately reviewed API contract.
+- `calendar.html`, `calendar-snow.html` and `tarot.html` optionally consume `window.rain` adapters and fall back to their own same-origin localStorage behavior. The inspected main-shell bundle does not itself define a general `window.rain` provider; the adapter is page/host-dependent, not a guaranteed shell service.
+- The calendar reminder-date path attempts adapter and localStorage writes separately. This is a dual-write seam and should be preserved until its intended host behavior and migration semantics are explicitly decided.
+- `calendar.html` additionally opens IndexedDB `snowfall-calendar-photo-v1`, store `images`, record `background`; this is separate from its JSON/localStorage schedule state.
+
+### Dynamic DOM and selector risk confirmed
+
+Targeted scans of the principal shell modules confirm runtime-created DOM and selector dependencies in `app.js`, `settings.js`, `desktop.js`, `desktop-widgets.js`, `theme.js`, `theme-parts.js`, `theme-preview.js` and `widgets-ins.js`. Examples include template-built settings views, desktop/widget nodes, theme preview iframes, dynamic selectors, and template-based SVG fragments. Literal selector extraction alone will not close this graph.
+
+### Current confidence and remaining P0 work
+
+**Confirmed in this addendum:** current tree count; absence of the claimed photo runtime; page-specific photo-widget keys; targeted keys for `wk`, `nt`, `nw`; page-local `window.rain` ownership; the theater parent-window/localStorage fallback seam; the calendar IndexedDB namespace.
+
+**Still incomplete:** exhaustive scan of every inline script and JS/CSS selector; complete global provider/consumer mapping; complete storage-key and IndexedDB enumeration; iframe message/event contracts; validation of every local asset reference across all HTML/CSS/JS-generated URLs; browser tests for standalone pages under both embedded and direct-open modes.
+
+**Safe next gate:** generate repository-wide inventories from the actual tree (HTML resource/iframe references, storage read/write sites, public-global assignments and reads, CSS selector definitions/usages), then validate the generated findings against browser behavior. No selector rename, CSS reordering, shared-runtime extraction, storage-key consolidation or iframe-route change should occur before that gate.
