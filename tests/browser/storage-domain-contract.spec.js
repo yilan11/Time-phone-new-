@@ -318,3 +318,22 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+
+test('malformed memory storage is preserved and automatic writes are blocked', async ({ page }) => {
+  const malformed = '{broken-memory-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-memory-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMemory))).toBe(true);
+  await page.evaluate(() => {
+    window.snowMemory.open();
+    window.snowMemory.note('role-fixture', '通讯', '不应覆盖损坏数据');
+  });
+  await expect(page.locator('#memBody')).toContainText('原始记忆数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-memory-v1'))).toBe(malformed);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMemory))).toBe(true);
+  await page.evaluate(() => window.snowMemory.open());
+  await expect(page.locator('#memBody')).toContainText('原始记忆数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-memory-v1'))).toBe(malformed);
+});
