@@ -197,6 +197,7 @@ test('failed communications restore compensates the earlier communications write
       'snowfall-memory-v1': JSON.stringify({ roles: { imported: [{ id: 'new', text: 'new' }] } })
     }
   };
+  page.on('dialog', dialog => dialog.accept());
   await page.locator('#setImport').setInputFiles({
     name: 'communications-partial-failure.json',
     mimeType: 'application/json',
