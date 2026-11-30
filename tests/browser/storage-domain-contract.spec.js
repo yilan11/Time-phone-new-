@@ -318,3 +318,14 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('malformed tarot history is preserved and tarot writes are blocked', async ({ page }) => {
+  const malformed = '[{"ts":"bad","spread":false,"q":3,"cards":[]} ]';
+  await page.addInitScript(value => localStorage.setItem('tarot_history_v1', value), malformed);
+  await page.goto('/tarot.html');
+  await expect(page.locator('#status')).toContainText('原始塔罗数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tarot_history_v1'))).toBe(malformed);
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('原始塔罗数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tarot_history_v1'))).toBe(malformed);
+});
