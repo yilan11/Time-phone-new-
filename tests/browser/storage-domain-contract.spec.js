@@ -318,3 +318,23 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+
+test('malformed mask storage is preserved instead of being replaced by the startup default', async ({ page }) => {
+  const malformed = '{broken-mask-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-masks-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMasks))).toBe(true);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-masks-v1'))).toBe(malformed);
+});
+
+test('malformed theater studio storage is preserved and startup writes are blocked', async ({ page }) => {
+  const malformed = '{broken-theater-data';
+  await page.addInitScript(value => localStorage.setItem('rain_theater_studio_v1', value), malformed);
+  await page.goto('/theater.html');
+  await expect(page.locator('#view')).toContainText('原始小剧场数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('rain_theater_studio_v1'))).toBe(malformed);
+  await page.reload();
+  await expect(page.locator('#view')).toContainText('原始小剧场数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('rain_theater_studio_v1'))).toBe(malformed);
+});
