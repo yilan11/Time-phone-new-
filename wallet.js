@@ -5,7 +5,7 @@ const walletDefault=()=>({version:1,balance:0,hidden:false,transactions:[],cards
 let wallet=walletDefault(),walletPage='home',walletHistory=[],walletPending=null,walletCardId=null,walletCardType='debit',walletStorageReadable=true;
 function validWallet(s){return !!s&&typeof s==='object'&&!Array.isArray(s)&&s.version===1&&Number.isSafeInteger(s.balance)&&s.balance>=0&&typeof s.hidden==='boolean'&&Array.isArray(s.transactions)&&Array.isArray(s.cards)&&
  s.transactions.every(t=>t&&typeof t==='object'&&!Array.isArray(t)&&typeof t.id==='string'&&['in','out'].includes(t.direction)&&Number.isSafeInteger(t.amount)&&t.amount>0&&Number.isFinite(t.time)&&Number.isSafeInteger(t.balance)&&t.balance>=0&&typeof t.type==='string')&&
- s.cards.every(c=>c&&typeof c==='object'&&!Array.isArray(c)&&typeof c.id==='string'&&['debit','credit','member'].includes(c.type)&&typeof c.name==='string'&&/^\\d{4}$/.test(c.last4)&&
+ s.cards.every(c=>c&&typeof c==='object'&&!Array.isArray(c)&&typeof c.id==='string'&&['debit','credit','member'].includes(c.type)&&typeof c.name==='string'&&/^[0-9]{4}$/.test(c.last4)&&
   (c.type!=='credit'||(Number.isSafeInteger(c.limit)&&c.limit>=0&&Number.isSafeInteger(c.used)&&c.used>=0&&Number.isInteger(c.due)&&c.due>=1&&c.due<=28))&&
   (c.type!=='member'||(typeof c.level==='string'&&Number.isSafeInteger(c.points)&&c.points>=0&&typeof c.benefits==='string')))}
 try{const raw=localStorage.getItem(WALLET_KEY);if(raw!==null){const value=JSON.parse(raw);if(!validWallet(value))throw new Error('invalid wallet storage');wallet=value}}catch{walletStorageReadable=false}
