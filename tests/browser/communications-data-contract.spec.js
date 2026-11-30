@@ -1,3 +1,32 @@
+test('fresh install seeds only the KK helper and does not invent a deleted demo contact', async ({ page }) => {
+  await page.goto('/index.html');
+  const contacts = await page.evaluate(() => window.comm.contacts.map(contact => ({
+    id: contact.id,
+    name: contact.name
+  })));
+  expect(contacts).toEqual([{ id: 'kk', name: 'kk小助手' }]);
+});
+
+test('legacy demo snapshot migrates its existing Ayao conversation without filtering contacts', async ({ page }) => {
+  const legacy = {
+    messages: [{ text: '必须保留的旧版阿遥聊天', mine: true, time: 123 }],
+    posts: [{ id: 'legacy-post', type: '日常', text: '旧动态', likes: 0, liked: false, comments: [] }],
+    notices: [{ text: '旧通知', target: 'chat', read: false }]
+  };
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
+    key: 'little-phone-demo-v1',
+    value: legacy
+  });
+  await page.goto('/index.html');
+  const migrated = await page.evaluate(() => window.comm.contacts.map(contact => ({
+    id: contact.id,
+    name: contact.name,
+    messages: contact.messages
+  })));
+  expect(migrated.map(contact => contact.id)).toEqual(['ayao', 'kk']);
+  expect(migrated[0].messages).toEqual(legacy.messages);
+});
+
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 
