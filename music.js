@@ -16,7 +16,7 @@ window.snowfallMusic=(()=>{
         (typeof value.user.id==='number'||typeof value.user.id==='string')&&typeof value.user.nickname==='string'))||
       !Array.isArray(value.queue)||value.queue.length>300||
       value.queue.some(t=>!t||typeof t!=='object'||Array.isArray(t)||!Number.isFinite(+t.id)||+t.id<=0||
-        typeof t.name!=='string'||typeof t.artist!=='string'||typeof t.cover!=='string'||!Number.isFinite(+t.dt))||
+        typeof t.name!=='string'||typeof t.artist!=='string'||(t.cover!==undefined&&typeof t.cover!=='string')||(t.dt!==undefined&&!Number.isFinite(+t.dt)))||
       !Number.isInteger(value.index)||value.index < -1||value.index >= value.queue.length||
       (value.queue.length===0&&value.index!==-1))throw new Error('invalid music storage');
    st={api:value.api,cookie:value.cookie,user:value.user,queue:value.queue,index:value.index};
