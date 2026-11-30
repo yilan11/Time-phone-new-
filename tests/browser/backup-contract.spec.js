@@ -292,3 +292,66 @@ test('unsupported or malformed backup versions are rejected before any write', a
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('snowfall-worldbook-v1')).books[0].name)).toBe('原有数据');
   }
 });
+
+
+test('failed IndexedDB photo restore rolls back local data and preserves the previous Blob', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(async () => {
+    localStorage.setItem('snowfall-worldbook-v1', JSON.stringify({ books: [{ id: 'old', name: '原有世界书' }] }));
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('images');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put(new Blob([new Uint8Array([9, 8, 7])], { type: 'image/webp' }), 'background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await page.reload();
+  await openBackupView(page);
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    let failed = false;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (!failed) {
+        failed = true;
+        throw new DOMException('simulated IndexedDB write failure', 'QuotaExceededError');
+      }
+      return original.apply(this, args);
+    };
+  });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: { 'snowfall-worldbook-v1': JSON.stringify({ books: [{ id: 'new', name: '不应覆盖' }] }) },
+    calendarPhoto: { type: 'image/webp', dataUrl: 'data:image/webp;base64,AQIDBA==' }
+  };
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#setImport').setInputFiles({
+    name: 'photo-write-failure.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('导入失败');
+  const state = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const blob = await new Promise((resolve, reject) => {
+      const request = db.transaction('images', 'readonly').objectStore('images').get('background');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return {
+      world: JSON.parse(localStorage.getItem('snowfall-worldbook-v1')).books[0].name,
+      photoBytes: Array.from(new Uint8Array(await blob.arrayBuffer()))
+    };
+  });
+  expect(state.world).toBe('原有世界书');
+  expect(state.photoBytes).toEqual([9, 8, 7]);
+});
