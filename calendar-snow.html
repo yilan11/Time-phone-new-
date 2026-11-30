@@ -259,7 +259,7 @@ async function readData(key,valid,fallback){
 }
 async function writeData(key,value){
  if(blocked.has(key)){toast('原数据格式异常，已阻止覆盖；请先备份并修复该日历数据。');return false}
- if(window.rain?.storage?.set){try{const result=await window.rain.storage.set(key,value);if(result===false){toast('日历适配存储拒绝写入，本次修改未保存。');return false}return true}catch{toast('日历适配存储暂不可用，本次修改未保存。');return false}}
+ if(window.rain?.storage?.set){try{const result=await window.rain.storage.set(key,value);if(result===false){toast('日历适配存储拒绝写入，本次修改未保存。');return false}}catch{toast('日历适配存储暂不可用，本次修改未保存。');return false}}
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{toast('保存失败：本地存储不可用或已满。本次修改未保存，请释放空间后重试。');return false}
 }
 function normalizePrefs(v){
@@ -386,11 +386,16 @@ $('saveBtn').onclick=()=>transaction($('saveBtn'),async()=>{
 });
 $('themeBtn').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'};
 $('dismissRemind').onclick=()=>{$('remindWrap').classList.remove('show')};
+async function writeReminder(value){
+ if(blocked.has(REMIND_KEY)){toast('原始提醒标记格式异常，已阻止覆盖。');return false}
+ if(window.rain?.storage?.set){try{const result=await window.rain.storage.set(REMIND_KEY,value);if(result===false)return false}catch{return false}}
+ try{localStorage.setItem(REMIND_KEY,value);return true}catch{toast('提醒标记未能保存到本机存储。');return false}
+}
 async function checkDailyReminders(){
  const realToday=dateKey(new Date()),due=events.filter(e=>e.date===realToday);if(!due.length)return;
  const last=await readData(REMIND_KEY,v=>typeof v==='string'&&!!parseDate(v),'');
  if(last===realToday)return;
- if(!await writeData(REMIND_KEY,realToday))return;
+ if(!await writeReminder(realToday))return;
  const p=node('p','',due.map(e=>`• ${e.title}${e.note?'：'+e.note:''}`).join('\n'));p.style.whiteSpace='pre-wrap';$('remindText').replaceChildren(p);$('remindWrap').classList.add('show');
 }
 function refreshRealDate(){
