@@ -1,0 +1,14 @@
+name: Architecture checks
+on:
+  pull_request:
+  push:
+    branches: [main, 'architecture/**', 'fix/**']
+permissions:
+  contents: read
+jobs:
+  static-architecture-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate static application contracts
+        run: node scripts/check-architecture.mjs

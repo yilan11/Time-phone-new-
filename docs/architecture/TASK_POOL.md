@@ -1,0 +1,36 @@
+# Architecture governance task pool
+
+A task is complete only after callers migrate, replaced code is removed where safe, and regression checks are added.
+
+## P0 — evidence and guardrails
+- [x] Map runtime, entrypoints, script order, global APIs, initial storage keys and protected boundary.
+- [x] Add static validation for primary-shell references and JS syntax.
+- [x] Add a CI workflow to run static validation on PRs and relevant pushes.
+- [ ] Add browser smoke/contract tests for shell and standalone pages.
+- [ ] Complete dependency graph: dynamic selectors, inline scripts, CSS URLs/imports and HTML-app routes.
+
+## P1 — ownership and dependency direction
+- [ ] Make desktop layout persistence single-owner; migrate `widgets-ins.js` direct writes after behavior tests.
+- [ ] Define narrow read-only contact contract for worldbook without changing communications behavior.
+- [ ] Verify load-order dependencies, especially `profiles.js` → `masks.js`.
+- [ ] Reconcile `little-phone-beauty-v1` ownership across theme modules.
+- [ ] Define storage schema/version/migration ownership per domain.
+
+## P2 — duplicate representations
+- [ ] Trace/canonicalize identical root/assets images after reference audit.
+- [ ] Compare calendar page semantics before deciding to share/delete.
+- [ ] Audit standalone pages/templates for copied implementations without erasing standalone contracts.
+- [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
+
+## P3 — enforce boundaries
+- [ ] Add global/import dependency policy after public contracts are documented.
+- [ ] Add storage-owner checks against unauthorized direct writes.
+- [ ] Add persisted-schema and backup import/export contract tests.
+- [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
+- [ ] Audit MCP proxy dependencies/security and lockfile strategy.
+
+## Deferred — product/architecture decision
+- [ ] Whether root app should migrate to ES modules.
+- [ ] Whether standalone tools remain separate HTML artifacts or become shell modules.
+- [ ] Whether a root package/build system is justified.
+- [ ] Whether calendar experiences should converge; differences need product review.
