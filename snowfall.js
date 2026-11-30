@@ -25,7 +25,26 @@ for(let i=0;i<64;i++){
 }
 function add(el,frames){const a=el.animate(frames.map(({t,...f})=>({...f,offset:t/DURATION})),{duration:DURATION,fill:'both',easing:'linear'});a.pause();a.currentTime=time;animations.push(a)}
 // 每个动作节点仍使用原 PNG；新增的只是位置/转向过渡，不重绘或替换角色模型。
-function sprite(id,points){const w=stage.clientWidth,h=stage.clientHeight;add(typeof id==='string'?$(id):id,points.map(([t,x,y,s,o,r=0,easing])=>({t,opacity:o,transform:`translate(-50%,-50%) translate(${x*w}px,${y*h}px) scale(${s}) rotate(${r}deg)`,...(easing?{easing}:{})})));}
+const alphaBounds=new WeakMap();
+function visibleCenterOffset(el){
+ if(alphaBounds.has(el))return alphaBounds.get(el);
+ let dx=0,dy=0;
+ try{
+  const iw=el.naturalWidth,ih=el.naturalHeight,canvas=document.createElement('canvas');
+  canvas.width=iw;canvas.height=ih;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(el,0,0);
+  const data=ctx.getImageData(0,0,iw,ih).data;
+  let minX=iw,minY=ih,maxX=-1,maxY=-1;
+  for(let y=0;y<ih;y++)for(let x=0;x<iw;x++)if(data[(y*iw+x)*4+3]>12){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+  if(maxX>=minX){dx=((minX+maxX+1)/2-iw/2)*(el.getBoundingClientRect().width/iw);dy=((minY+maxY+1)/2-ih/2)*(el.getBoundingClientRect().height/ih);}
+ }catch(e){console.warn('角色透明边距校正不可用，使用图片画布中心',e)}
+ const result={x:dx,y:dy};alphaBounds.set(el,result);return result;
+}
+function sprite(id,points){
+ const el=typeof id==='string'?$(id):id,w=stage.clientWidth,h=stage.clientHeight,offset=visibleCenterOffset(el);
+ add(el,points.map(([t,x,y,s,o,r=0,easing])=>({t,opacity:o,transform:`translate(-50%,-50%) translate(${x*w-offset.x*s}px,${y*h-offset.y*s}px) scale(${s}) rotate(${r}deg)`,...(easing?{easing}:{})})));
+}
 function opacity(id,points){add($(id),points.map(([t,opacity])=>({t,opacity})));}
 function build(){
  animations.forEach(a=>a.cancel());animations=[];
@@ -36,10 +55,10 @@ sprite('crouch',[[0,.08,.16,.74,0,-8],[1120,.08,.16,.74,0,-8],[1130,.08,.16,.74,
  // 2. 起跳与腾空：沿原有方向分段加速、越过最高点、再自然下落；主节点时序不变。
  // 入场主动作：从右上方画框外斜向左下跳入；使用原始 cat-leap.png，不重绘角色。
  // 右上方入场：位置向左下移动的同时逐渐放大；在落地帧出现前完全淡出。
-sprite('leap',[[0,.92,-.72,.58,0,-18],[90,.88,-.66,.60,1,-17,'cubic-bezier(.2,.8,.2,1)'],[280,.72,-.48,.65,1,-15],[480,.53,-.29,.71,1,-12],[680,.34,-.10,.78,1,-8],[850,.19,.04,.84,1,-4],[980,.12,.12,.89,1,0,'cubic-bezier(.35,0,.65,1)'],[1080,.10,.14,.91,1,2],[1110,.10,.14,.91,0,0],[6300,.10,.14,.91,0]]);
+sprite('leap',[[0,.92,-.72,.58,0,-18],[90,.88,-.66,.60,1,-17,'cubic-bezier(.2,.8,.2,1)'],[280,.72,-.48,.65,1,-15],[480,.53,-.29,.71,1,-12],[680,.34,-.10,.78,1,-8],[850,.19,.04,.84,1,-4],[980,.08,.16,.89,1,0,'cubic-bezier(.35,0,.65,1)'],[1080,.08,.16,.91,1,2],[1110,.08,.16,.91,0,0],[6300,.08,.16,.91,0]]);
  // 3. 正面接近：逐步减速，靠近屏幕时轻轻回弹，避免突然放大/瞬移。
  // 正面靠近镜头：落地姿势先完全退场，再由正面图单独出现；持续放大模拟靠近观众。
-sprite('front',[[0,-.25,.12,.48,0],[1430,-.25,.12,.48,0,-8],[1450,-.23,.10,.52,1,-7,'cubic-bezier(.2,.7,.2,1)'],[1650,-.19,.04,.61,1,-5],[1880,-.13,-.02,.72,1,-3],[2110,-.08,-.05,.84,1,-1],[2340,-.04,-.03,.97,1,0],[2570,-.02,0,1.10,1,1],[2780,0,.01,1.22,1,0],[2920,0,.01,1.30,0,0],[6300,0,0,1.3,0]]);
+sprite('front',[[0,.08,.16,.48,0],[1430,.08,.16,.48,0,-8],[1450,.08,.16,.52,1,-7,'cubic-bezier(.2,.7,.2,1)'],[1650,.07,.13,.61,1,-5],[1880,.05,.09,.72,1,-3],[2110,.03,.06,.84,1,-1],[2340,.02,.04,.97,1,0],[2570,.01,.02,1.10,1,1],[2780,0,.01,1.22,1,0],[2920,0,.01,1.30,0,0],[6300,0,.01,1.3,0]]);
  // 4. 拍屏：沿用原拍屏素材与原有拍屏时段，只加入前探、接触、轻微回弹的过渡。
  sprite('pat',[[0,0,.39,.95,0],[2820,0,.39,.95,0,-3],[2960,0,.375,.98,1,-4,'cubic-bezier(.2,.7,.2,1)'],[3060,0,.345,1.02,1,-2],[3160,0,.30,1.26,1,0],[3270,0,.285,1.30,1,1],[3370,0,.32,1.50,1,1],[3450,0,.335,1.54,1,0],[3520,0,.34,1.58,0,1],[3650,0,.35,1.55,0,-1],[6300,0,.34,1.58,0]]);
  opacity('flash',[[0,0],[3300,0],[3420,.95],[3530,1],[3680,0],[6300,0]]);
