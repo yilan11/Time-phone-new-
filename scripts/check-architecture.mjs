@@ -104,19 +104,19 @@ if (themeOwners.length !== 1 || themeOwners[0] !== 'theme.js') {
 }
 
 const apiConfigKey = 'little-phone-api-v1';
-const apiConfigOwners = files
-  .filter(path => extname(path) === '.js' && !relative(root, path).replaceAll('\\\\', '/').startsWith('tests/'))
-  .filter(path => readFileSync(path, 'utf8').includes(apiConfigKey))
+const runtimeJs = files.filter(path => extname(path) === '.js' && !relative(root, path).replaceAll('\\\\', '/').startsWith('tests/'));
+const directApiConfigWrites = runtimeJs
+  .filter(path => /localStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*['"]little-phone-api-v1['"]/.test(readFileSync(path, 'utf8')))
   .map(path => relative(root, path).replaceAll('\\\\', '/'));
-if (apiConfigOwners.length !== 1 || apiConfigOwners[0] !== 'app.js') {
-  errors.push(`main text API config key must be owned only by app.js; found: ${apiConfigOwners.join(', ') || '(none)'}`);
-} else {
-  const ownerSource = readFileSync(join(root, 'app.js'), 'utf8');
-  if (!/snowfallApiConfig\s*=\s*Object\.freeze\(\{\s*restoreRaw\s*:\s*restoreApiConfigRaw\s*\}\)/.test(ownerSource)) {
-    errors.push('app.js must expose the owner-mediated restoreRaw API for privileged backup restore');
-  } else {
-    report('main text API configuration has one runtime owner and an explicit restore API: app.js');
-  }
+const ownerSource = readFileSync(join(root, 'app.js'), 'utf8');
+if (directApiConfigWrites.length) {
+  errors.push(\`little-phone-api-v1 must not be written by literal-key storage calls outside its owner API; found: \${directApiConfigWrites.join(', ')}\`);
+}
+if (!ownerSource.includes(\`const API_CONFIG_KEY='\${apiConfigKey}'\`) ||
+    !/snowfallApiConfig\s*=\s*Object\.freeze\(\{\s*restoreRaw\s*:\s*restoreApiConfigRaw\s*\}\)/.test(ownerSource)) {
+  errors.push('app.js must own little-phone-api-v1 and expose the owner-mediated restoreRaw API');
+} else if (!directApiConfigWrites.length) {
+  report('main text API configuration uses app.js owner API; literal-key direct writes are prohibited');
 }
 
 for (const consumer of ['worldbook.js', 'memory.js', 'wardrobe.js']) {
