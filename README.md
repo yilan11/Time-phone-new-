@@ -9,6 +9,10 @@
 - [治理任务池](docs/architecture/TASK_POOL.md)：按风险和收益排序的待办。
 - [治理进度](docs/architecture/PROGRESS.md)：已完成批次、提交和验证记录。
 
+- [Agent 开发指南](docs/architecture/AGENT_GUIDE.md)：Agent 接手前的工作顺序、边界与验证要求。
+- [依赖清单](docs/architecture/DEPENDENCY_INVENTORY.md)：主壳、独立 HTML、样式与高影响选择器关系。
+- [存储结构清单](docs/architecture/STORAGE_SCHEMA_INVENTORY.md)：持久化键、数据域、迁移风险与测试缺口。
+
 ## 本地静态检查
 
 需要 Node.js。运行：
