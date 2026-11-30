@@ -318,3 +318,31 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('standalone weekly widget preserves unsupported completion data', async ({ page }) => {
+  const key = await page.evaluate(() => {
+    const now = new Date(), wd = (now.getDay() + 6) % 7;
+    const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
+    return 'wkDone-' + mon.getFullYear() + '-' + (mon.getMonth() + 1) + '-' + mon.getDate();
+  });
+  const malformed = '0102bad';
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key, value: malformed });
+  await page.goto('/widgets/wk.html');
+  await expect(page.locator('[data-widget-storage-warning]')).toContainText('小组件原始数据无法读取');
+  await page.locator('#wkRow .day').first().click();
+  await expect.poll(() => page.evaluate(k => localStorage.getItem(k), key)).toBe(malformed);
+});
+test('standalone photo widget preserves invalid image data', async ({ page }) => {
+  const malformed = 'not-an-image-data-url';
+  await page.addInitScript(value => localStorage.setItem('dcImg1', value), malformed);
+  await page.goto('/widgets/dc.html');
+  await expect(page.locator('[data-widget-storage-warning]')).toContainText('小组件原始数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('dcImg1'))).toBe(malformed);
+});
+test('standalone note widget preserves invalid color data', async ({ page }) => {
+  const malformed = 'not-a-color';
+  await page.addInitScript(value => localStorage.setItem('nwColor', value), malformed);
+  await page.goto('/widgets/nw.html');
+  await expect(page.locator('[data-widget-storage-warning]')).toContainText('小组件原始数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('nwColor'))).toBe(malformed);
+});
