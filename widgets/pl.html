@@ -40,8 +40,29 @@
   (function () {
     var me = document.currentScript;
     var root = (me && me.previousElementSibling && me.previousElementSibling.previousElementSibling) || document.querySelector('.pl');
-    function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-    function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    var blockedKeys = Object.create(null);
+    function warnStorage() {
+      if (root.querySelector('[data-widget-storage-warning]')) return;
+      var warning = document.createElement('p');
+      warning.dataset.widgetStorageWarning = '';
+      warning.setAttribute('role', 'alert');
+      warning.textContent = '小组件原始数据无法读取或格式不受支持，已暂停相关保存以保护旧数据。请先备份，再修复或明确重置。';
+      warning.style.cssText = 'padding:8px;color:#9a4b3b;font-size:12px;';
+      root.insertBefore(warning, root.firstChild);
+    }
+    function save(k, v) {
+      if (blockedKeys[k]) { warnStorage(); return false; }
+      try { localStorage.setItem(k, v); return true; }
+      catch (e) { warnStorage(); return false; }
+    }
+    function load(k, validate) {
+      try {
+        var value = localStorage.getItem(k);
+        if (value !== null && validate && !validate(value)) { blockedKeys[k] = true; warnStorage(); return null; }
+        return value;
+      } catch (e) { blockedKeys[k] = true; warnStorage(); return null; }
+    }
+
 
     // 文字：点击修改，自动保存；回车结束编辑；粘贴只保留纯文字
     root.querySelectorAll('[contenteditable]').forEach(function (el) {
@@ -58,7 +79,7 @@
 
     // 照片：点击导入；1MB 以内存原图，更大的按比例缩小（最长边 1200）
     root.querySelectorAll('.photo').forEach(function (ph) {
-      var input = ph.querySelector('input'), k = ph.dataset.k, saved = load(k);
+      var input = ph.querySelector('input'), k = ph.dataset.k, saved = load(k, function (v) { return /^data:image\/(?:png|jpe?g|webp);base64,/.test(v); });
       if (saved) ph.style.backgroundImage = 'url(' + saved + ')';
       function show(url) { ph.style.backgroundImage = 'url(' + url + ')'; save(k, url); }
       input.addEventListener('change', function () {
