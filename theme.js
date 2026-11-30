@@ -58,6 +58,7 @@
   if(!isRecord(raw))return false;
   if(raw.title!==undefined&&typeof raw.title!=='string'||raw.subtitle!==undefined&&typeof raw.subtitle!=='string')return false;
   if(raw.bg!==undefined&&!(raw.bg==='wallpaper'||raw.bg==='custom'||color(raw.bg)))return false;
+  if(raw.bg==='custom'&&!(typeof raw.wallpaper==='string'&&dataImage(raw.wallpaper,imageKinds.wall)))return false;
   if(raw.solid!==undefined&&!color(raw.solid)||raw.icon!==undefined&&!color(raw.icon))return false;
   if(raw.size!==undefined&&!['14','16','18'].includes(raw.size))return false;
   if(raw.wallpaper!==undefined&&raw.wallpaper!==''&&!dataImage(raw.wallpaper,imageKinds.wall))return false;
