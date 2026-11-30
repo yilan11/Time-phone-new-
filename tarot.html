@@ -305,12 +305,36 @@ let customSpreads=[];
 function getSpread(k){ if(SPREADS[k]) return SPREADS[k]; const c=customSpreads.find(x=>x.id===k); return c||SPREADS.single; }
 let pickMode=false, fanDeck=[], pickedIdx=[];
 
-/* ---------- 存储：优先 rain.storage，失败回退 localStorage ---------- */
+/* ---------- 存储：按 key 校验；损坏时保留原值并暂停该 key 的写入 ---------- */
+const blockedStorage=new Set();
+function validStoredValue(k,v){
+ if(k==="tarot_history_v1")return Array.isArray(v)&&v.length<=30&&v.every(d=>d&&typeof d==="object"&&!Array.isArray(d)&&Number.isFinite(d.ts)&&typeof d.spread==="string"&&typeof d.q==="string"&&Array.isArray(d.cards)&&d.cards.every(c=>c&&typeof c==="object"&&!Array.isArray(c)&&typeof c.key==="string"&&typeof c.pos==="string"&&typeof c.rev==="boolean"));
+ if(k==="tarot_daily_v1")return !!v&&typeof v==="object"&&!Array.isArray(v)&&typeof v.date==="string"&&typeof v.key==="string"&&typeof v.rev==="boolean";
+ if(k==="tarot_flip_v1")return v==="auto"||v==="manual";
+ if(k==="tarot_spreads_v1")return Array.isArray(v)&&v.every(x=>x&&typeof x==="object"&&!Array.isArray(x)&&typeof x.id==="string"&&typeof x.name==="string"&&Array.isArray(x.positions)&&x.positions.length>0&&x.positions.length<=12&&x.positions.every(p=>typeof p==="string"));
+ if(k==="tarot_interp_v1")return !!v&&typeof v==="object"&&!Array.isArray(v)&&["mode","name","persona","charVer","charStyle"].every(p=>v[p]===undefined||typeof v[p]==="string");
+ return false;
+}
+function blockStorage(k){blockedStorage.add(k);toast("原始塔罗数据无法读取，已暂停该项保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。")}
 const store={
-  async get(k){ try{ if(RAIN&&RAIN.storage&&RAIN.storage.get){const v=await RAIN.storage.get(k); if(v!==null&&v!==undefined) return v;} }catch(e){}
-    try{ const v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } },
-  async set(k,v){ try{ if(RAIN&&RAIN.storage&&RAIN.storage.set){ await RAIN.storage.set(k,v); return; } }catch(e){}
-    try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  async get(k){
+    if(blockedStorage.has(k))return null;
+    if(RAIN&&RAIN.storage&&RAIN.storage.get){
+      try{const v=await RAIN.storage.get(k);if(v!==null&&v!==undefined){if(validStoredValue(k,v))return v;blockStorage(k);return null}}
+      catch(e){blockStorage(k);return null}
+    }
+    let raw;try{raw=localStorage.getItem(k)}catch(e){blockStorage(k);return null}
+    if(raw===null)return null;
+    let v;try{v=JSON.parse(raw)}catch(e){blockStorage(k);return null}
+    if(!validStoredValue(k,v)){blockStorage(k);return null}
+    return v;
+  },
+  async set(k,v){
+    if(blockedStorage.has(k))return false;
+    if(!validStoredValue(k,v)){blockStorage(k);return false}
+    if(RAIN&&RAIN.storage&&RAIN.storage.set){try{const result=await RAIN.storage.set(k,v);if(result===false){blockStorage(k);return false}return true}catch(e){blockStorage(k);return false}}
+    try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("塔罗数据保存失败：浏览器存储空间不可用或已满。");return false}
+  }
 };
 function toast(msg){ try{ if(RAIN&&RAIN.toast){ RAIN.toast(msg); return; } }catch(e){} $("status").textContent=msg; }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
