@@ -299,3 +299,10 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - Final commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251`: Browser CI **48/48**; Architecture CI passed; push and PR workflow logs inspected.
 - No real user data was touched. PR #1 remains Draft; `main` remains unchanged.
 - Follow-up: continue auditing backup import, schema compatibility, contact/profile referential integrity, and all persistence entry points before declaring P0 data safety complete.
+
+
+## Current-state correction — 2026-11-30
+
+The earlier checkpoints in this file are historical snapshots and intentionally retain their original wording. The current runtime state is commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251`: the KK-only startup filter and hard-coded `ayao` / 阿遥 / 阿瑶 deletion have been removed. `kkOnlyMigrated` remains only as a compatibility marker; contacts are not filtered by ID, display name, or source. A default KK helper is added only when absent. The unmarked legacy fixture verifies preservation of non-KK contacts, groups, profile associations, messages, unknown fields, and subsequent normal saves. Browser CI passed 48/48 and architecture CI passed. No real user data was accessed or modified.
+
+This correction supersedes earlier next-step notes that described filter removal as unauthorized or pending. The remaining communications P0 work is backup/restore schema validation, source-format compatibility, contact/profile referential integrity, and recovery behavior.
