@@ -316,3 +316,11 @@ This correction supersedes earlier next-step notes that described filter removal
 - Other backup domains still use generic cross-domain writes. Full per-domain schema validation, historical backup compatibility, and a product decision on corrupt-data recovery remain open.
 - Protected boundaries unchanged: communications behavior/data, desktop layout v4 and existing user layouts, backup format/version, and standalone page contracts.
 - Verification: the preceding 90e7420 commit passed Architecture checks and Browser smoke tests. The new code/test/doc commits are awaiting their own CI run; do not treat the prior pass as validation of this batch.
+
+
+## Storage ownership enforcement follow-up (2026-11-30)
+
+- Corrected the dependency inventory's stale row that still described `little-phone-api-v1` backup restore as bypassing its owner. The current path delegates both apply and rollback through `snowfallApiConfig.restoreRaw()`.
+- Extended `scripts/check-architecture.mjs` to require the `little-phone-api-v1` key to appear in exactly one runtime JavaScript file (`app.js`) and require the narrow owner restore API. This turns the just-completed ownership boundary into an enforceable CI rule.
+- Updated the task pool: this specific owner seam is closed; broader backup restore for other domains remains open until per-domain schema validation and rollback contracts are defined.
+- The latest static-check and browser workflows must validate the new commits. The previous browser run had not yet completed when this note was written; no unverified pass is claimed.
