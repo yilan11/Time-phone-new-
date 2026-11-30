@@ -121,9 +121,9 @@ fillStoryConfig();renderStory();
 const COMM_KEY='little-phone-communications-v1';
 let comm={contacts:[{id:'ayao',name:'阿遥',persona:'温和自然，喜欢旧书店的年轻店主。',messages:state.messages,unread:!state.notices.filter(n=>n.target==='chat').every(n=>n.read)}],profile:{name:'我',account:'local-user',status:''}};
 try{const v=JSON.parse(localStorage.getItem(COMM_KEY));if(v&&Array.isArray(v.contacts)&&v.contacts.length&&v.contacts.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&Array.isArray(c.messages))&&v.profile)comm=v}catch{}
-// 按用户要求，迁移时仅保留 kk；后续仍可自行添加角色。
+// 兼容旧版迁移标记，但不再按角色 ID、名称或来源筛除联系人；导入的角色、群聊及历史记录均保留。
 const kkDefault=()=>({id:'kk',name:'kk小助手',avatar:'❄',persona:'你是kk小助手，耐心、自然地帮助用户使用雪落机。',messages:[{mine:false,text:'你好，我是kk小助手 ❄ 欢迎来到雪落机。',time:Date.now()}],unread:false});
-if(!comm.kkOnlyMigrated){comm.contacts=comm.contacts.filter(c=>c.id==='kk');comm.kkOnlyMigrated=true}else{comm.contacts=comm.contacts.filter(c=>c.id!=='ayao'&&!['阿遥','阿瑶'].includes(c.name))}
+if(!comm.kkOnlyMigrated)comm.kkOnlyMigrated=true;
 if(!comm.contacts.some(c=>c.id==='kk'))comm.contacts.unshift(kkDefault());
 {const kk=comm.contacts.find(c=>c.id==='kk');if(!/^data:image\//.test(kk.avatar||''))kk.avatar='❄';}
 let commTab='messages',activeContact='kk';
