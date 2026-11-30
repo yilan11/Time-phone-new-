@@ -340,3 +340,13 @@ This correction supersedes earlier next-step notes that described filter removal
 - This is additive test coverage; no profile or communications schema, key, or migration was changed. Non-KK contacts and groups remain supported. No real user data was accessed.
 - Remaining P0 boundary: backup import still performs generic cross-domain writes for all domains except the main text API; strict per-domain validation and a consistent malformed-data recovery policy remain open. The broader recovery-policy decision is still product-level and must not be silently implemented.
 - Protection: formal `main` remains unchanged; PR #1 remains Draft and unmerged.
+
+
+## Final bounded storage-safety closeout — 2026-11-30
+
+- User-approved recovery policy: malformed, unreadable or unsupported persisted data is preserved in its original serialized form; writes that could overwrite it are blocked; the UI must explain that data is protected and requires manual recovery. Restoring defaults is never automatic and requires an explicit user action.
+- Evidence already present on this branch: backup import/export redaction and allowlist contracts; invalid top-level backup rejection; injected multi-key write failure and compensating rollback coverage; explicit rollback-failure warning; profile malformed/unknown-version preservation; wallet unsupported-version preservation; IndexedDB, Tarot, Theater and widget persistence fixtures; communications malformed-import byte-for-byte preservation; profile/contact linkage and idempotent commId backfill. The latest code-test commit reports 52/52 Playwright tests passed.
+- Latest documentation head `9584da6864d97354d20b50bb6490af015d8755f9`: Architecture checks run `46412632579` succeeded; Browser smoke run `46412632655` completed successfully (job `141827167856`, including Chromium install and mobile browser smoke/storage contracts).
+- Bounded audit conclusion: these fixtures establish useful protection for the covered domains, but they do not constitute a full per-domain backup schema validator or prove every storage domain follows the approved recovery policy. Known follow-up gaps remain explicitly listed in `TASK_POOL.md`; they are deferred rather than expanded into this closeout.
+- No further runtime refactor or broad migration is authorized by this closeout. Architecture governance is paused after this record. PR #1 remains Open/Draft and unmerged; formal `main` remains at `1d88947a235a2ab5ea2275f48cde792aefae3322`.
+- Timetable HTML adaptation is separate product work: use a new independent branch based on the V4 baseline, first inspect and verify `timetable.v1` data compatibility, and do not include it in PR #1.
