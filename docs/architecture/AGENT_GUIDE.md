@@ -63,7 +63,7 @@ Known risks from the current baseline include:
 - `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses its owner API for global CSS import/export.
 - `worldbook.js`, `memory.js` and `wardrobe.js` consume frozen read-only snapshots from `comm-read-contract.js`; `app.js` remains the protected communications owner.
 - `profiles.js`/`masks.js` deferred-script timing is covered by a browser contract. Explicit profile-to-communications write integration remains a protected seam.
-- `app.js` is the normal runtime owner of `little-phone-api-v1`; `settings.js` reads summaries and restores the key through its generic backup importer. Treat backup restore as a privileged cross-domain write path and test secret retention/rollback before changing it.
+- `app.js` owns `little-phone-api-v1` and exposes `snowfallApiConfig.restoreRaw()` for privileged restore. `settings.js` delegates both import and compensating rollback through that API; browser contracts protect key retention and live in-memory state. Other backup domains still use generic cross-domain writes.
 - `settings.js` performs generic multi-domain backup import/export and can write application-owned keys; this requires versioned validation/rollback contracts.
 - `calendar.html` and `calendar-snow.html` have meaningful differences and must not be merged by filename similarity alone.
 
