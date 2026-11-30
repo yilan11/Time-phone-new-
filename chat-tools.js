@@ -25,7 +25,7 @@ async function translate(text,lang){
   finally{clearTimeout(t)}
 }
 async function translateMsg(c,m){
-  if(!c||!m||m.mine||!c.tr||!c.tr.on)return;const key=c.id+':'+m.time;if(busy.has(key))return;busy.add(key);
+  await Promise.resolve();if(!c||!m||m.mine||m.sys||!c.tr||!c.tr.on)return;const key=c.id+':'+m.time;if(busy.has(key))return;busy.add(key);
   try{m.tr=await translate(m.text,c.tr.lang||'简体中文');m.trLang=c.tr.lang;commPersist();save();if(c.id===activeContact)renderMessages()}
   catch(e){if(window.snowLog)window.snowLog('翻译',e.message||String(e))}finally{busy.delete(key)}
 }
@@ -40,15 +40,16 @@ const origRender=renderMessages;
 renderMessages=function(){
   origRender();const c=contact();const box=$('messages');if(!box)return;const bubbles=[...box.querySelectorAll(':scope>.bubble')];
   const me=(typeof comm!=='undefined'&&comm.profile)||{};
-  let lastTheirs=-1;state.messages.forEach((m,i)=>{if(!m.mine)lastTheirs=i});
+  let lastTheirs=-1;state.messages.forEach((m,i)=>{if(!m.mine&&!m.sys)lastTheirs=i});
   let prevTime=0;
   state.messages.forEach((m,i)=>{const b=bubbles[i];if(!b)return;
+    if(m.sys){const line=el('div','msg-sys',m.text.replace(/^（|）$/g,''));box.insertBefore(line,b);b.remove();return}
     if(m.tr&&!m.mine&&!(c&&c.tr&&c.tr.hide)){const t=el('div','bubble-tr',m.tr);b.insertBefore(t,b.querySelector('small')||null)}
     const small=b.querySelector(':scope>small');if(small)small.remove();
     // 隔了 5 分钟以上，中间显示一行时间（真实聊天 App 的样子）
     if(!prevTime||(m.time||0)-prevTime>5*60*1000)box.insertBefore(el('div','msg-divider',fmt(m.time)),b);prevTime=m.time||prevTime;
     const row=el('div','msg-row'+(m.mine?' mine':''));const col=el('div','msg-col');box.insertBefore(row,b);
-    const face=m.mine?avatar(me.avatar,me.name||'我','chat-face'):avatar(c&&c.avatar,c&&c.name,'chat-face');
+    const face=m.mine?avatar(me.avatar,me.name||'我','chat-face'):avatar(c&&c.avatar,c&&c.name,'chat-face');try{if(window.snowAvatar)window.snowAvatar.decorate(face,m.mine?'me':(c&&c.id))}catch{}
     const meta=el('div','msg-meta');meta.append(el('span','msg-time',new Date(m.time||Date.now()).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})));
     if(m.mine&&c&&c.readReceipt){const read=i<lastTheirs||(i===state.messages.length-1&&false);meta.append(el('span','msg-read'+(read?' is-read':''),read?'已读':'未读'))}
     col.append(b,meta);row.append(face,col)});

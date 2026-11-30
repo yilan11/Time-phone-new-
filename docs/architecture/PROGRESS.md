@@ -299,3 +299,11 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - Final commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251`: Browser CI **48/48**; Architecture CI passed; push and PR workflow logs inspected.
 - No real user data was touched. PR #1 remains Draft; `main` remains unchanged.
 - Follow-up: continue auditing backup import, schema compatibility, contact/profile referential integrity, and all persistence entry points before declaring P0 data safety complete.
+
+
+## Checkpoint — 2026-11-30: avatar app (feature/avatar-app-2026-11-30)
+
+- Product feature requested by the owner, built on top of `architecture/agent-onboarding-2026-11-30`. See ADR-0005.
+- New `avatar.js` + styles in `ins.css`; seams in `app.js`, `chat-tools.js`, `masks.js`; desktop entry and `#app-avatar` in `index.html`.
+- Not included: AI-generated avatars (needs image API), preset app (still only on `preview`).
+- Local checks: `node scripts/check-architecture.mjs` passed. Local Playwright results are listed in the commit report; GitHub Actions results are recorded only after they are observed.

@@ -78,7 +78,7 @@ function renderEdit(b,head){
 }
 // 通讯「我」点头像也能换（和使用中的面具互通）
 document.addEventListener('click',e=>{const f=e.target.closest('#commContent .comm-profile .comm-face');if(!f)return;e.preventDefault();pick(src=>{const p=P();p.avatar=src;syncFromProfile();if(typeof commPersist==='function')commPersist();if(typeof renderComm==='function')renderComm()},256)});
-window.snowMasks={list:()=>{ensure();return db.list.map(m=>({id:m.id,name:m.name}))},current:()=>cur().id,get:id=>db.list.find(m=>m.id===id)||null,inject,refs:()=>{const m=cur();return {refs:m.refs||[],face:m.face||''}}};
+window.snowMasks={syncFromProfile,setAvatar:(id,src)=>{const x=db.list.find(y=>y.id===id);if(!x)return;x.avatar=src||'';save();if(id===db.current)pushToProfile()},list:()=>{ensure();return db.list.map(m=>({id:m.id,name:m.name}))},current:()=>cur().id,get:id=>db.list.find(m=>m.id===id)||null,inject,refs:()=>{const m=cur();return {refs:m.refs||[],face:m.face||''}}};
 if(/[?&]preview=/.test(location.search))return;
 function start(){ensure();syncFromProfile();const s=sc();if(!s)return;build();new MutationObserver(()=>{if(s.classList.contains('active')&&!editing)render()}).observe(s,{attributes:true,attributeFilter:['class']})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();

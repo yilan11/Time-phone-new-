@@ -24,3 +24,9 @@
 - Context: `calendar.html` and `calendar-snow.html` share the schedule event, month navigation and reminder core and use the same schedule storage namespaces. They are not identical: `calendar.html` includes photo-background controls, related styles and the separate `snowfall-calendar-photo-v1` namespace.
 - Decision: Keep both standalone entrypoints and their existing routes. Do not delete either file or perform a blind merge. Any shared-core extraction must preserve the photo-background capability and both pages' presentation contracts, and should follow a product decision about their intended long-term relationship.
 - Consequence: Added a browser contract for their shared core and distinct photo-background feature. The implementation remains duplicated for now; consolidation is deferred rather than assumed.
+
+## ADR-0005 — Avatar app as an additive communications consumer
+- Status: Accepted by the product owner's explicit request (2026-11-29/30: "除了API生成头像其他都加上去", plus a per-role switch for self-changing avatar/nickname/bio).
+- Context: The avatar app touches the protected communications domain (contact avatars, chat rendering, the chat submit path).
+- Decision: `avatar.js` owns `snowfall-avatars-v1` (history, frames, shapes, couple pairs, pat suffix, user status). Communications changes are additive only: optional contact fields `nick`, `bio`, `auto{avatar,name,bio}`, `status`, `patSuffix`, `pendingCouple`, and optional message field `sys`. No existing field, key or request format changes. `app.js` gains two narrow seams: `window.snowChatHooks` (extra system-prompt text) and `window.__snowPat` (one-shot pat submit). `masks.js` exposes `snowMasks.setAvatar` / `syncFromProfile`.
+- Consequence: Covered by `tests/browser/avatar-app-contract.spec.js` (unknown contact fields survive; tags only apply when the role's switch is on; double-tap pat). Old data without the new fields behaves as before.

@@ -25,9 +25,9 @@ const next={enabled:true,base,model,key,remember};localStorage.setItem(API_CONFI
 }catch(err){apiStatus('未保存：'+err.message)}});
 $('disableApi').addEventListener('click',()=>{if(chatBusy||storyBusy){apiStatus('请等待当前回复结束后再关闭接口。');return}try{localStorage.removeItem(API_CONFIG_KEY);apiConfig.enabled=false;apiConfig.key='';apiConfig.remember=false;$('apiKey').value='';$('rememberKey').checked=false;apiStatus('已关闭接口并忘记密钥，恢复演示模式。')}catch{apiStatus('无法清除本机配置，请检查浏览器存储权限。')}});
 $('chatForm').addEventListener('submit',async e=>{
-e.preventDefault();if(chatBusy)return;const input=$('chatInput');const text=input.value.trim();if(!text)return;
+e.preventDefault();if(chatBusy)return;const input=$('chatInput');const pat=window.__snowPat;window.__snowPat=null;const text=pat||input.value.trim();if(!text)return;
 if(apiConfig.enabled&&!apiConfig.key){apiStatus('请重新填写密钥并保存后再聊天。');go('settings');return}
-message(text,true);input.value='';
+message(text,true);if(pat){const lm=state.messages.at(-1);if(lm){lm.sys=true;save();renderMessages()}}else input.value='';
 if(!apiConfig.enabled){message('【演示回复】我看到了你的消息。请在设置中连接 AI，启用真实回复。',false);return}
 chatBusy=true;const button=$('chatForm').querySelector('button');button.disabled=true;input.disabled=true;apiStatus('正在请求 AI…');
 const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),window.snowMcp&&window.snowMcp.active()?150000:60000);
@@ -36,6 +36,7 @@ const endpoint=apiConfig.base.endsWith('/chat/completions')?apiConfig.base:apiCo
 const history=state.messages.filter(m=>!m.text.startsWith('【演示回复】')).slice(-30).map(m=>({role:m.mine?'user':'assistant',content:m.text}));
 let systemPrompt='你在虚构小手机中扮演角色。'+(comm.contacts.find(c=>c.id===activeContact)?.persona||'温和自然的阿遥')+'。不要声称能在网页关闭后行动、看到现实环境或主动推送消息。';
 try{if(window.snowWorld)systemPrompt+=window.snowWorld.inject(activeContact,history.slice(-6).map(h=>h.content).join('\n'))}catch(e){console.warn('世界书读取失败',e)}
+try{if(window.snowChatHooks)window.snowChatHooks.forEach(h=>{systemPrompt+=h(activeContact)||''})}catch(e){console.warn('聊天扩展失败',e)}
 try{if(window.snowMasks&&activeContact!=='kk')systemPrompt+=window.snowMasks.inject()}catch(e){console.warn('面具读取失败',e)}
 try{if(window.snowWardrobe)systemPrompt+=window.snowWardrobe.inject(activeContact)}catch(e){console.warn('衣柜读取失败',e)}
 try{if(window.snowMemory)systemPrompt+=window.snowMemory.inject(activeContact,'通讯',{prevAt:state.messages.at(-2)?.time})}catch(e){console.warn('记忆读取失败',e)}
