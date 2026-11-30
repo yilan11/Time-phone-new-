@@ -103,6 +103,22 @@ if (themeOwners.length !== 1 || themeOwners[0] !== 'theme.js') {
   report('theme persistence has one runtime owner: theme.js');
 }
 
+const apiConfigKey = 'little-phone-api-v1';
+const apiConfigOwners = files
+  .filter(path => extname(path) === '.js' && !relative(root, path).replaceAll('\\\\', '/').startsWith('tests/'))
+  .filter(path => readFileSync(path, 'utf8').includes(apiConfigKey))
+  .map(path => relative(root, path).replaceAll('\\\\', '/'));
+if (apiConfigOwners.length !== 1 || apiConfigOwners[0] !== 'app.js') {
+  errors.push(`main text API config key must be owned only by app.js; found: ${apiConfigOwners.join(', ') || '(none)'}`);
+} else {
+  const ownerSource = readFileSync(join(root, 'app.js'), 'utf8');
+  if (!/snowfallApiConfig\s*=\s*Object\.freeze\(\{\s*restoreRaw\s*:\s*restoreApiConfigRaw\s*\}\)/.test(ownerSource)) {
+    errors.push('app.js must expose the owner-mediated restoreRaw API for privileged backup restore');
+  } else {
+    report('main text API configuration has one runtime owner and an explicit restore API: app.js');
+  }
+}
+
 for (const consumer of ['worldbook.js', 'memory.js', 'wardrobe.js']) {
   const source = readFileSync(join(root, consumer), 'utf8');
   if (/window\.comm\b|comm\.contacts\b|comm\.profile\b/.test(source)) {
