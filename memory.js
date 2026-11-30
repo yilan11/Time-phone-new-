@@ -12,9 +12,21 @@ const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 const EVENT_TTL=12*3600e3,MAX_EVENTS=8,MAX_MEMS=200;
-let db={roles:{},settings:{auto:true,every:20}};
-try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.roles&&typeof v.roles==='object')db={roles:v.roles,settings:Object.assign({auto:true,every:20},v.settings||{})}}catch{}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('记忆保存失败：浏览器存储空间不足。');return false}}
+let db={roles:{},settings:{auto:true,every:20}},storageReadable=true;
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw!==null){
+    const v=JSON.parse(raw);
+    if(!v||typeof v!=='object'||Array.isArray(v)||
+       !v.roles||typeof v.roles!=='object'||Array.isArray(v.roles)||
+       (v.settings!==undefined&&(!v.settings||typeof v.settings!=='object'||Array.isArray(v.settings)))||
+       Object.values(v.roles).some(r=>!r||typeof r!=='object'||Array.isArray(r)||
+         (r.mems!==undefined&&!Array.isArray(r.mems))||
+         (r.events!==undefined&&!Array.isArray(r.events))))throw new Error('invalid memory storage');
+    db={roles:v.roles,settings:Object.assign({auto:true,every:20},v.settings||{})};
+  }
+}catch{storageReadable=false}
+function save(){if(!storageReadable){alert('原始记忆数据无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置这份数据。');return false}try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('记忆保存失败：浏览器存储空间不足。');return false}}
 function R(id){if(!db.roles[id])db.roles[id]={core:'',mems:[],bookmark:{text:'',at:0},events:[],sumAt:0};const r=db.roles[id];r.mems=r.mems||[];r.events=r.events||[];r.bookmark=r.bookmark||{text:'',at:0};return r}
 function roles(){try{const api=window.snowfallCommRead;if(!api)return[];return api.contacts().map(c=>({...c,messages:api.messages(c.id)}))}catch{return[]}}
 const role=id=>roles().find(r=>r.id===id);
@@ -49,13 +61,13 @@ function inject(roleId,where,opt={}){
 }
 // 记一条「在某处发生了什么」，给其他 App 接续用
 function note(roleId,where,text){
-  if(!roleId||!text)return;const r=R(roleId);
+  if(!storageReadable||!roleId||!text)return;const r=R(roleId);
   r.events.push({where,text:String(text).replace(/\s+/g,' ').slice(0,220),at:Date.now()});
   r.events=r.events.filter(e=>Date.now()-e.at<EVENT_TTL*2).slice(-MAX_EVENTS);save();
 }
 // 通讯聊完一轮后调用：记近况，够数了自动整理
 function after(roleId,where,messages){
-  if(!roleId||!Array.isArray(messages))return;
+  if(!storageReadable||!roleId||!Array.isArray(messages))return;
   const last=messages.slice(-2);const mine=last.find(m=>m.mine),ai=last.find(m=>!m.mine);
   const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'用户';
   if(mine||ai)note(roleId,where,(mine?me+'说「'+mine.text.slice(0,60)+'」':'')+(ai?(mine?'，':'')+'你回「'+ai.text.slice(0,80)+'」':''));
@@ -76,6 +88,7 @@ async function callAI(prompt){
   catch(e){if(e.name==='AbortError')throw new Error('整理超时');throw e}finally{clearTimeout(t)}
 }
 async function summarize(roleId){
+  if(!storageReadable)throw new Error('原始记忆数据无法读取，已暂停整理和保存以保护旧数据。请先导出备份并修复数据。');
   const ro=role(roleId);if(!ro)throw new Error('找不到这个角色');
   const r=R(roleId);busy[roleId]=true;
   try{
@@ -119,6 +132,7 @@ function counts(ro){const r=db.roles[ro.id];const all=(ro.messages||[]).filter(r
 function avatarNode(ro){const a=el('span','mem-avatar');if(/^data:image\//.test(ro.avatar||'')){const i=el('img');i.src=ro.avatar;i.alt='';a.append(i)}else a.textContent=(ro.avatar&&ro.avatar.length<=2?ro.avatar:(ro.name||'?').slice(0,1));return a}
 function render(){
   build();const b=body();if(!b)return;b.replaceChildren();
+  if(!storageReadable)b.append(el('p','wb-tip','原始记忆数据无法读取，已暂停保存与自动整理以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。'));
   const head=$('app-memory').querySelector('header b');
   if(!cur){
     head.textContent='记忆';
