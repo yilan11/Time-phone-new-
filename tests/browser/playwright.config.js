@@ -5,6 +5,7 @@ const repositoryRoot = path.resolve(__dirname, '../..');
 module.exports = defineConfig({
   testDir: '.',
   testMatch: '**/*.spec.js',
+  testIgnore: '**/responsive-layout.spec.js',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -17,6 +18,33 @@ module.exports = defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },
+  projects: [
+    {
+      name: 'responsive-320x568',
+      testMatch: '**/responsive-layout.spec.js',
+      use: { viewport: { width: 320, height: 568 }, deviceScaleFactor: 1 }
+    },
+    {
+      name: 'responsive-360x800',
+      testMatch: '**/responsive-layout.spec.js',
+      use: { viewport: { width: 360, height: 800 }, deviceScaleFactor: 1 }
+    },
+    {
+      name: 'responsive-user-392x818',
+      testMatch: '**/responsive-layout.spec.js',
+      use: { viewport: { width: 392, height: 818 }, deviceScaleFactor: 1 }
+    },
+    {
+      name: 'responsive-430x932',
+      testMatch: '**/responsive-layout.spec.js',
+      use: { viewport: { width: 430, height: 932 }, deviceScaleFactor: 1 }
+    },
+    {
+      name: 'responsive-tablet-768x1024',
+      testMatch: '**/responsive-layout.spec.js',
+      use: { viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 }
+    }
+  ],
   webServer: {
     cwd: repositoryRoot,
     command: 'python3 -m http.server 4173 --bind 127.0.0.1',
