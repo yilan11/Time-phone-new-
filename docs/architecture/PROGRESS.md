@@ -237,3 +237,13 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - GitHub Actions browser run #46296440331 passed all 41 tests (59.3 seconds), including the calendar reminder adapter + localStorage dual-write contract. Architecture check run #46296440416 passed on the same test commit.
 - No business data was migrated, no storage key was renamed, no backup format or allowlist was changed, and no communications runtime was modified.
 - Remaining P0 gaps: strict per-domain validation during backup import, adapter failure/fallback contracts, additional music/Gomoku/mask/worldbook/wardrobe edge fixtures, historical backup-version handling, and a generated read/write-site inventory. Backup inclusion for excluded standalone/widget/IndexedDB data and any change to the existing destructive communications migration require explicit product approval.
+
+
+## P0 checkpoint — 2026-11-30: persisted-data safety audit
+
+- Completed a read-only audit of storage owners, localStorage, optional `window.rain.storage` adapters, IndexedDB, Settings backup export/import, and compensating rollback paths. Evidence and boundaries are recorded in `P0_DATA_SAFETY_AUDIT.md`.
+- Confirmed the current Settings exporter is not complete: it omits Theater studio/theme keys, all standalone widget namespaces, and the calendar photo Blob in IndexedDB. Calendar/Tarot adapter-only values are not proven reachable from the Settings exporter; Theater's adapter is page-local.
+- Confirmed the importer is opaque and multi-key, does not enforce a supported backup version or per-domain schema, and silently filters unknown keys/non-string values. Existing rollback is compensating, not transactional.
+- Inspected the last successful GitHub Actions job logs: architecture checks run `46296981114` passed; browser smoke run `46296981116` passed **41/41**. These are baseline checks only and do not prove full backup coverage.
+- No runtime code, persisted user data, communications behavior, backup format, or `main` branch was changed in this read-only audit batch.
+- Next bounded batch: add failing-first backup round-trip tests for standalone widget keys, Theater state/theme, IndexedDB Blob bytes, malformed/unsupported backup envelopes, and preservation of unknown serialized fields. Only after those tests define the safe contract should backup implementation change. KK-only removal remains out of scope until separate communications import/export/restore compatibility tests pass.
