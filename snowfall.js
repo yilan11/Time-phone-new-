@@ -55,7 +55,9 @@ function render(t){time=Math.max(0,Math.min(DURATION,Number.isFinite(t)?t:0));fo
 function tick(now){if(done)return;if(last)render(time+now-last);last=now;if(time>=DURATION){finish('complete');return}raf=requestAnimationFrame(tick);}
 observer=new ResizeObserver(()=>{if(!ready||done)return;cancelAnimationFrame(resize);resize=requestAnimationFrame(()=>{try{build()}catch(e){console.warn('开屏尺寸调整失败',e);finish('error')}})});observer.observe(stage);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!done)finish('background')});
-const previewMode=/[?&]preview=(desk|comm|enc)\\b/.test(location.search);\n// 预览链接必须能看到完整开屏；仅正式使用时尊重系统的减少动态效果设置。\nif(!previewMode&&matchMedia('(prefers-reduced-motion: reduce)').matches){finish('reduced-motion');return}
+const previewMode=['preview=desk','preview=comm','preview=enc'].some(v=>location.search.includes(v));
+// 预览链接必须能看到完整开屏；仅正式使用时尊重系统的减少动态效果设置。
+if(!previewMode&&matchMedia('(prefers-reduced-motion: reduce)').matches){finish('reduced-motion');return}
 if(typeof stage.animate!=='function'){finish('unsupported');return}
 const imgs=[...stage.querySelectorAll('img')];
 Promise.all(imgs.map(im=>new Promise((resolve,reject)=>{if(im.complete){im.naturalWidth?resolve():reject(new Error('PNG unavailable'));return}im.onload=resolve;im.onerror=()=>reject(new Error('PNG unavailable'))}))).then(()=>{if(done)return;ready=true;build();siblings.forEach(n=>n.inert=true);raf=requestAnimationFrame(tick)}).catch(e=>{console.warn('开屏素材未能加载，直接进入桌面',e);finish('asset-error')});
