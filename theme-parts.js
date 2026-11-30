@@ -17,6 +17,7 @@ const GROUPS={
   {id:'dots',name:'页码点',sel:'#home .desktop-pages',tip:'翻页的小圆点',ex:'color: #8fb5d2; opacity: .8;'}]},
  comm:{key:'snowfall-comm-parts-v1',name:'通讯',pane:'themeComm',bgSel:'#chat .chat-messages',parts:[
   {id:'top',name:'顶栏',sel:'#chat>header, #communications>.comm-header',tip:'聊天页和通讯列表最上面那一栏',ex:'background: rgba(255,255,255,.7); color: #3e3655;'},
+  {id:'page',name:'通讯页背景',sel:'#communications',tip:'通讯列表那一整页的底色',ex:'background: linear-gradient(180deg,#f7f2fb,#eef3f9);'},
   {id:'bg',name:'聊天背景',sel:'#chat .chat-messages',tip:'聊天记录的背景（背景图片请用上面的上传）',ex:'background: linear-gradient(180deg,#f7f2fb,#eef3f9);'},
   {id:'mine',name:'我的气泡',sel:'#chat .bubble.mine',tip:'我发的消息',ex:'background: #e9dcf5; color: #3e3655; border-radius: 18px 18px 4px 18px;'},
   {id:'theirs',name:'角色气泡',sel:'#chat .bubble:not(.mine)',tip:'角色发的消息',ex:'background: #ffffff; color: #3e3655; border-radius: 18px 18px 18px 4px;'},
@@ -54,7 +55,8 @@ function parse(src){
 }
 const load=k=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:{}}catch{return{}}};
 const data={};for(const g in GROUPS)data[g]=load(GROUPS[g].key);
-const W='html:root:root:root body ',TEXT=/^(color|font-|letter-spacing|line-height|text-)/;
+/* 前缀带 4 个 :not(#id)：要压过 ins.css 里 .screen:not(#home)… 这类 3 个 ID 的规则，否则顶栏、按键等分区不生效 */
+const W='html:root:root:root body:not(#sp0):not(#sp1):not(#sp2):not(#sp3) ',TEXT=/^(color|font-|letter-spacing|line-height|text-)/;
 const okImage=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)&&s.length<1500000;
 function cssFor(g,src){
   let text='';
@@ -78,6 +80,9 @@ window.snowThemeParts={GROUPS,parse,apply,draft,cssFor,data:()=>data,save:saveGr
 window.snowDesktopParts={apply:src=>apply('desk',src),parse,PARTS:GROUPS.desk.parts,draft:()=>draft('desk')};
 if(isPreview)return;
 
+/* ---------- 内置整套预设（只读，选中后先预览，点保存才应用） ---------- */
+const BUILTIN={comm:[{name:'泛黄信纸（内置）',data:{"top": "background: #efe1c0; color: #3b2f22; box-shadow: 0 1px 0 #d6c096; font-family: serif; letter-spacing: 1px;", "bg": "background-color: #f3e5c6; background-image: radial-gradient(circle at 18% 8%, rgba(255,251,238,.75), rgba(255,251,238,0) 55%), radial-gradient(circle at 88% 92%, rgba(186,140,80,.28), rgba(186,140,80,0) 50%), repeating-linear-gradient(180deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 31px, rgba(150,118,76,.16) 31px, rgba(150,118,76,.16) 32px);", "mine": "background: #e7d3a6; color: #3b2f22; border: 1px solid #c8ad7c; border-radius: 3px; box-shadow: 2px 2px 0 rgba(120,88,48,.18); font-family: Courier New, serif; letter-spacing: .5px; line-height: 1.7;", "theirs": "background: #fbf3df; color: #3b2f22; border: 1px dashed #bfa274; border-radius: 3px; box-shadow: 2px 2px 0 rgba(120,88,48,.12); font-family: Courier New, serif; letter-spacing: .5px; line-height: 1.7;", "time": "color: #977f58; font-size: 10px; font-style: italic; font-family: Courier New, serif; letter-spacing: 1px;", "name": "color: #3b2f22; font-family: serif; letter-spacing: 2px;", "face": "border: 3px solid #fbf3df; border-radius: 2px; box-shadow: 0 0 0 1px #b99c6c, 2px 3px 6px rgba(90,60,30,.22);", "input": "background: #efe1c0; box-shadow: 0 -1px 0 #d6c096; border-radius: 0;", "buttons": "background: #3b2f22; color: #f3e5c6; border-radius: 999px;", "list": "background: rgba(251,243,223,.8); border-radius: 0; box-shadow: inset 0 -1px 0 rgba(160,128,86,.3); font-family: serif;", "tabs": "background: #efe1c0; color: #6b5639; box-shadow: 0 -1px 0 #d6c096;", "packet": "background: linear-gradient(135deg, #b25640, #8b3a2b); color: #fbefd6; border: 1px dashed #efd6a4; border-radius: 4px;", "page": "background-color: #f3e5c6; background-image: radial-gradient(circle at 15% 0%, rgba(255,251,238,.8), rgba(255,251,238,0) 60%), radial-gradient(circle at 90% 100%, rgba(186,140,80,.25), rgba(186,140,80,0) 55%);"}}]};
+
 /* ---------- 整套预设（可切换） ---------- */
 const SETS='snowfall-theme-sets-v1';
 const loadSets=()=>load(SETS);const storeSets=v=>{try{localStorage.setItem(SETS,JSON.stringify(v));return true}catch{alert('预设保存失败：存储空间不足');return false}};
@@ -99,12 +104,12 @@ function build(g){
   ex.onclick=()=>exMenu.hidden=!exMenu.hidden;
   io.append(el('span','tp-label','导入 / 导出（全部美化）'),ex,im,exMenu);
   const st=el('p','theme-note tp-status');st.setAttribute('role','status');
-  function refreshSets(pick){const list=loadSets()[g]||[];sel.replaceChildren(el('option','',list.length?'切换到…':'还没有整套预设'));sel.options[0].value='';list.forEach((s,i)=>{const o=el('option','',s.name);o.value=i;sel.append(o)});sel.value=pick!==undefined?String(pick):''}
-  sel.onchange=()=>{const list=loadSets()[g]||[];const s=list[+sel.value];if(!s)return;fill(g,s.data);st.textContent=`已切换到「${s.name}」，预览里看看，满意就点保存。`};
+  function refreshSets(pick){const list=loadSets()[g]||[];sel.replaceChildren(el('option','',list.length?'切换到…':'还没有整套预设'));sel.options[0].value='';(BUILTIN[g]||[]).forEach((s,i)=>{const o=el('option','',s.name);o.value='b'+i;sel.append(o)});if(!list.length&&(BUILTIN[g]||[]).length)sel.options[0].textContent='切换到…';list.forEach((s,i)=>{const o=el('option','',s.name);o.value=i;sel.append(o)});sel.value=pick!==undefined?String(pick):''}
+  sel.onchange=()=>{const list=loadSets()[g]||[];const s=sel.value[0]==='b'?(BUILTIN[g]||[])[+sel.value.slice(1)]:list[+sel.value];if(!s)return;fill(g,s.data);st.textContent=`已切换到「${s.name}」，预览里看看，满意就点保存。`};
   sv.onclick=()=>{const all=loadSets();const list=all[g]||[];const def=`${G.name}预设 ${list.length+1} · ${stamp()}`;const name=prompt('预设名字（不改就用默认名字）',def);if(name===null)return;
     const d=draft(g);if(g==='desk'&&$('beautyGlobalCSS'))d.global=$('beautyGlobalCSS').value;list.push({name:(name.trim()||def).slice(0,30),data:d,at:Date.now()});all[g]=list.slice(-30);if(storeSets(all)){refreshSets(all[g].length-1);st.textContent='已存为整套预设。'}};
-  rn.onclick=()=>{const all=loadSets();const s=(all[g]||[])[+sel.value];if(!s){st.textContent='先在下拉框选一个预设';return}const v=prompt('新名字',s.name);if(v&&v.trim()){s.name=v.trim().slice(0,30);storeSets(all);refreshSets(+sel.value)}};
-  dl.onclick=()=>{const all=loadSets();const i=+sel.value;const s=(all[g]||[])[i];if(!s){st.textContent='先在下拉框选一个预设';return}if(!confirm(`删除整套预设「${s.name}」？`))return;all[g].splice(i,1);storeSets(all);refreshSets()};
+  rn.onclick=()=>{if(sel.value[0]==='b'){st.textContent='内置预设不能改名或删除，可以先保存再「存为整套预设」变成自己的。';return}const all=loadSets();const s=(all[g]||[])[+sel.value];if(!s){st.textContent='先在下拉框选一个预设';return}const v=prompt('新名字',s.name);if(v&&v.trim()){s.name=v.trim().slice(0,30);storeSets(all);refreshSets(+sel.value)}};
+  dl.onclick=()=>{if(sel.value[0]==='b'){st.textContent='内置预设不能改名或删除，可以先保存再「存为整套预设」变成自己的。';return}const all=loadSets();const i=+sel.value;const s=(all[g]||[])[i];if(!s){st.textContent='先在下拉框选一个预设';return}if(!confirm(`删除整套预设「${s.name}」？`))return;all[g].splice(i,1);storeSets(all);refreshSets()};
   inp.onchange=async()=>{const f=inp.files[0];inp.value='';if(!f)return;try{await importFile(f);st.textContent='导入好了，已经应用。'}catch(e){st.textContent='导入失败：'+(e.message||e)}};
   box.append(sets,io,st);
   // 总 CSS（通讯 / 相遇才需要新建；桌面用原来的全局主题 CSS 框）

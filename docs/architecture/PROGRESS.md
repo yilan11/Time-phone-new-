@@ -350,3 +350,5 @@ This correction supersedes earlier next-step notes that described filter removal
 - Bounded audit conclusion: these fixtures establish useful protection for the covered domains, but they do not constitute a full per-domain backup schema validator or prove every storage domain follows the approved recovery policy. Known follow-up gaps remain explicitly listed in `TASK_POOL.md`; they are deferred rather than expanded into this closeout.
 - No further runtime refactor or broad migration is authorized by this closeout. Architecture governance is paused after this record. PR #1 remains Open/Draft and unmerged; formal `main` remains at `1d88947a235a2ab5ea2275f48cde792aefae3322`.
 - Timetable HTML adaptation is separate product work: use a new independent branch based on the V4 baseline, first inspect and verify `timetable.v1` data compatibility, and do not include it in PR #1.
+
+- 2026-12-01 通讯美化：内置整套预设「泛黄信纸」；新增通讯分区「通讯页背景」(page，加性字段)；分区 CSS 前缀加 4 个 :not(#id) 以压过 ins.css 的 3-ID 规则（此前顶栏/按键分区不生效）。theme-parts.js ?v=3。本地 Playwright 52/52，架构检查通过；真机未测。
