@@ -43,7 +43,7 @@ function attach(t,kind,label){
 function scan(root=document){
   for(const [sel,kind,label] of KINDS)root.querySelectorAll(sel).forEach(t=>{if(t.classList.contains('theme-prompt'))return;attach(t,typeof kind==='function'?kind(t):kind,typeof label==='function'?label(t):label)});
 }
-function start(){scan();let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;scan()})}).observe(document.body,{childList:true,subtree:true})}
+function start(){load();if(!storageReadable)showWarning();scan();let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;scan()})}).observe(document.body,{childList:true,subtree:true})}
 if(/[?&]preview=(desk|comm|enc)\b/.test(location.search))return;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(start,50));else setTimeout(start,50);
 })();
