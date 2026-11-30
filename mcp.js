@@ -120,18 +120,19 @@ function render(){
   cfg.servers.forEach(s=>{
     const row=el('div','mcp-row');
     const top=el('div','mcp-row-top');const name=el('b','',s.name);
-    const sw=el('label','mcp-switch');const cb=el('input');cb.type='checkbox';cb.checked=!!s.enabled;cb.addEventListener('change',()=>{s.enabled=cb.checked;save();status(s.name+(s.enabled?' 已启用':' 已停用'))});sw.append(cb,document.createTextNode('启用'));
+    const sw=el('label','mcp-switch');const cb=el('input');cb.type='checkbox';cb.checked=!!s.enabled;cb.addEventListener('change',()=>{if(!storageReadable){status('原始 MCP 配置无法读取，已暂停保存。');cb.checked=!!s.enabled;return}s.enabled=cb.checked;save();status(s.name+(s.enabled?' 已启用':' 已停用'))});sw.append(cb,document.createTextNode('启用'));
     top.append(name,sw);
     const info=el('small','',(s.proxy?'经中转 · ':'')+s.url.replace(/key=[^&]+/,'key=••••'));
     const acts=el('div','mcp-acts');
     const test=el('button','secondary','测试');test.type='button';
     test.addEventListener('click',async()=>{status('正在连接「'+s.name+'」…');reset(s);try{const st=await ensure(s);status('「'+s.name+'」连接成功，有 '+st.tools.length+' 个工具：'+st.tools.map(t=>t.name).slice(0,12).join('、'))}catch(e){status('「'+s.name+'」连接失败：'+(e instanceof TypeError?'网络或跨域被拦（瑞幸要填中转地址）。':e.message))}});
-    const del=el('button','secondary','删除');del.type='button';del.addEventListener('click',()=>{if(!confirm('删除「'+s.name+'」？'))return;cfg.servers=cfg.servers.filter(x=>x!==s);reset(s);save();render()});
+    const del=el('button','secondary','删除');del.type='button';del.addEventListener('click',()=>{if(!storageReadable){status('原始 MCP 配置无法读取，已暂停保存。');return}if(!confirm('删除「'+s.name+'」？'))return;cfg.servers=cfg.servers.filter(x=>x!==s);reset(s);save();render()});
     acts.append(test,del);row.append(top,info,acts);box.append(row);
   });
   $('mcpProxy').value=cfg.proxy||'';
 }
 function addPreset(k){
+  if(!storageReadable){status('原始 MCP 配置无法读取，已暂停保存。');return}
   const p=PRESETS[k];const v=prompt(p.note+'\n\n'+p.ask+'：');if(!v||!v.trim())return;
   const s={id:uid(),name:p.name,slug:p.slug,enabled:true,...p.build(v.trim())};
   cfg.servers=cfg.servers.filter(x=>x.slug!==p.slug);cfg.servers.push(s);save();render();status('已添加「'+p.name+'」，点「测试」检查连接。');
@@ -150,8 +151,8 @@ function mount(){
   anchor.after(box);
   $('mcpAddAmap').addEventListener('click',()=>addPreset('amap'));
   $('mcpAddLuckin').addEventListener('click',()=>addPreset('luckin'));
-  $('mcpForm').addEventListener('submit',e=>{e.preventDefault();try{const u=new URL($('mcpUrl').value.trim());if(u.protocol!=='https:')throw new Error('请用 https 地址');const name=$('mcpName').value.trim();cfg.servers.push({id:uid(),name,slug:'m'+uid(),enabled:true,url:u.href,token:$('mcpToken').value.trim(),proxy:$('mcpUseProxy').checked});save();e.target.reset();render();status('已添加「'+name+'」。')}catch(err){status('没添加：'+err.message)}});
-  $('mcpProxyForm').addEventListener('submit',e=>{e.preventDefault();const v=$('mcpProxy').value.trim().replace(/\/+$/,'');if(v){try{if(new URL(v).protocol!=='https:')throw 0}catch{status('中转地址要以 https:// 开头。');return}}cfg.proxy=v;save();Object.keys(sessions).forEach(k=>delete sessions[k]);status(v?'中转地址已保存。':'已清空中转地址。')});
+  $('mcpForm').addEventListener('submit',e=>{e.preventDefault();if(!storageReadable){status('原始 MCP 配置无法读取，已暂停保存。');return}try{const u=new URL($('mcpUrl').value.trim());if(u.protocol!=='https:')throw new Error('请用 https 地址');const name=$('mcpName').value.trim();cfg.servers.push({id:uid(),name,slug:'m'+uid(),enabled:true,url:u.href,token:$('mcpToken').value.trim(),proxy:$('mcpUseProxy').checked});save();e.target.reset();render();status('已添加「'+name+'」。')}catch(err){status('没添加：'+err.message)}});
+  $('mcpProxyForm').addEventListener('submit',e=>{e.preventDefault();if(!storageReadable){status('原始 MCP 配置无法读取，已暂停保存。');return}const v=$('mcpProxy').value.trim().replace(/\/+$/,'');if(v){try{if(new URL(v).protocol!=='https:')throw 0}catch{status('中转地址要以 https:// 开头。');return}}cfg.proxy=v;save();Object.keys(sessions).forEach(k=>delete sessions[k]);status(v?'中转地址已保存。':'已清空中转地址。')});
   render();
   if(!storageReadable)status('原始 MCP 配置无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。');
 }
