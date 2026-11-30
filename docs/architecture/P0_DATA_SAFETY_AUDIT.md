@@ -86,3 +86,14 @@
 - Browser CI: `46396641909` (push) and `46396650875` (PR), both **47/47 passed**. Architecture CI: `46396641873` and `46396650074`, both **Success**. Job logs inspected.
 - No runtime code, persisted user data, KK-only filter, or `main` branch changed. PR #1 remains Draft.
 - Known limitation: a successful first-run migration still filters non-KK records. This test only protects against the immediate failed-write case; it does not solve the destructive migration path.
+
+
+## Follow-up write guard after failed first-run migration — 2026-11-30
+
+- Extended the communications backup round-trip fixture to include the contact-to-profile association fields `profileId` and `commId`; both are asserted after export and restore.
+- Added a regression test that injects a one-time failure on the first startup write to `little-phone-communications-v1`, then allows later writes. It explicitly calls the normal `window.commPersist()` path and asserts that the original legacy JSON remains byte-for-byte unchanged.
+- The test-only commit reproduced the defect: the browser suite reported 46 passed and 1 failed because the later save persisted the already-filtered in-memory contacts.
+- Updated `app.js` so a failed initial communications-key write sets a page-session persistence guard. Subsequent `commPersist()` calls return without writing and show one protection warning. The unrelated main-shell state write is handled separately so its failure does not incorrectly block communications persistence.
+- Final CI on commit `dd490f36bfd4b3cf9fabcd5cce5d8f2c3b773146`: Browser smoke run `46399396209` passed **47/47**; Architecture checks run `46399396235` succeeded. Both job logs were inspected.
+- No KK-only filter or legacy-name filter was removed. No migration semantics were changed. No real user data was read, migrated, deleted, or overwritten; all fault injection used synthetic browser fixtures.
+- Remaining boundary: a successful first-run migration still filters non-KK records. This guard only prevents a later same-session save from overwriting the original payload after the initial migration write itself failed. It does not make successful legacy migration non-destructive, and it does not restore filtered records into the current in-memory UI.
