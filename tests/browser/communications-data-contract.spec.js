@@ -349,3 +349,32 @@ test('first-run legacy migration preserves every imported contact, group, profil
   ]);
   expect(afterSave.contacts[2].messages).toEqual(legacy.contacts[2].messages);
 });
+
+test('imported malformed communications payload is preserved instead of replaced by startup defaults', async ({ page }) => {
+  const malformed = {
+    version: 8,
+    contacts: [
+      {
+        id: 'legacy-opaque-role',
+        name: '旧格式角色',
+        messages: 'legacy-message-container',
+        legacyPayload: { keep: ['raw', 'data'] }
+      }
+    ],
+    profile: { name: '旧格式用户', account: 'legacy-account' },
+    unknownRootField: { preserve: true }
+  };
+  const raw = JSON.stringify(malformed);
+  const payload = {
+    app: '雪落机',
+    version: 1,
+    includesKeys: true,
+    data: { [COMM_KEY]: raw }
+  };
+
+  await openBackupView(page);
+  await importBackup(page, JSON.stringify(payload), 'malformed-communications.json');
+
+  const stored = await page.evaluate(key => localStorage.getItem(key), COMM_KEY);
+  expect(stored).toBe(raw);
+});
