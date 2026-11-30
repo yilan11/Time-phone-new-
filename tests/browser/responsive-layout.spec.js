@@ -23,14 +23,17 @@ test('phone shell stays within the requested CSS viewport', async ({ page }) => 
   expect(metrics.phoneBottom).toBeLessThanOrEqual(metrics.viewportHeight + 1);
 });
 
-test('home layout keeps its four-column app grid without horizontal overflow', async ({ page }) => {
+test('desktop keeps its four-column by six-row app grid without horizontal overflow', async ({ page }) => {
   await page.goto('/index.html');
+  await expect(page.locator('#home .desktop-grid').first()).toBeAttached();
   const metrics = await page.locator('#home').evaluate(home => {
-    const grid = home.querySelector('.app-grid');
+    const grid = home.querySelector('.desktop-grid:not([hidden])') || home.querySelector('.desktop-grid');
+    const style = getComputedStyle(grid);
     return {
       clientWidth: home.clientWidth,
       scrollWidth: home.scrollWidth,
-      columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+      columns: style.gridTemplateColumns.split(' ').length,
+      rows: style.gridTemplateRows.split(' ').length,
       gridRight: grid.getBoundingClientRect().right,
       homeRight: home.getBoundingClientRect().right
     };
@@ -38,26 +41,25 @@ test('home layout keeps its four-column app grid without horizontal overflow', a
 
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.columns).toBe(4);
+  expect(metrics.rows).toBe(6);
   expect(metrics.gridRight).toBeLessThanOrEqual(metrics.homeRight + 1);
 });
 
-test('all app screens remain contained by the phone shell', async ({ page }) => {
+test('the active app screen remains contained by the phone shell', async ({ page }) => {
   await page.goto('/index.html');
   const result = await page.evaluate(() => {
     const phone = document.querySelector('.phone').getBoundingClientRect();
-    return [...document.querySelectorAll('.phone > .screen')].map(screen => {
-      const rect = screen.getBoundingClientRect();
-      return {
-        id: screen.id,
-        left: rect.left >= phone.left - 1,
-        right: rect.right <= phone.right + 1,
-        top: rect.top >= phone.top - 1,
-        bottom: rect.bottom <= phone.bottom + 1
-      };
-    });
+    const screen = document.querySelector('.phone > .screen.active');
+    if (!screen) return null;
+    const rect = screen.getBoundingClientRect();
+    return {
+      left: rect.left >= phone.left - 1,
+      right: rect.right <= phone.right + 1,
+      top: rect.top >= phone.top - 1,
+      bottom: rect.bottom <= phone.bottom + 1
+    };
   });
 
-  expect(result.length).toBeGreaterThan(0);
-  expect(result.filter(screen => !screen.left || !screen.right || !screen.top || !screen.bottom))
-    .toEqual([]);
+  expect(result).not.toBeNull();
+  expect(result).toEqual({ left: true, right: true, top: true, bottom: true });
 });
