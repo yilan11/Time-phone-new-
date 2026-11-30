@@ -375,6 +375,7 @@ test('imported malformed communications payload is preserved instead of replaced
   await openBackupView(page);
   await importBackup(page, JSON.stringify(payload), 'malformed-communications.json');
 
+  await expect(page.locator('#commDialogText')).toContainText('无法按当前结构读取');
   const stored = await page.evaluate(key => localStorage.getItem(key), COMM_KEY);
   expect(stored).toBe(raw);
 });
