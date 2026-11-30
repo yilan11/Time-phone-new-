@@ -1,0 +1,209 @@
+const { test, expect } = require('@playwright/test');
+const fs = require('node:fs');
+
+const COMM_KEY = 'little-phone-communications-v1';
+
+async function openBackupView(page) {
+  await page.goto('/index.html');
+  await page.locator('[data-go="settings"]').first().click();
+  await expect(page.locator('#settings.active')).toBeVisible();
+  await page.locator('#settings [data-view="data"]').click();
+  await expect(page.locator('#settings [data-v="data"]')).toBeVisible();
+}
+
+async function importBackup(page, backupText, name = 'communications-backup.json') {
+  page.on('dialog', dialog => dialog.accept());
+  const loaded = page.waitForEvent('load');
+  await page.locator('#setImport').setInputFiles({
+    name,
+    mimeType: 'application/json',
+    buffer: Buffer.from(backupText)
+  });
+  await loaded;
+}
+
+test('communications backup round-trips non-KK roles, groups, legacy messages and unknown fields', async ({ page }) => {
+  const fixture = {
+    version: 7,
+    kkOnlyMigrated: true,
+    contacts: [
+      {
+        id: 'kk',
+        name: 'kk小助手',
+        avatar: 'data:image/png;base64,a2s=',
+        persona: 'KK fixture',
+        messages: [{ text: 'KK 历史消息', mine: false, time: 1700000000000 }],
+        unread: false
+      },
+      {
+        id: 'imported-role-001',
+        name: '导入的非 KK 角色',
+        persona: '来自其他平台的角色设定',
+        avatar: 'data:image/png;base64,YXZhdGFy',
+        messages: [
+          {
+            text: '旧格式消息正文',
+            mine: false,
+            time: 1600000000000,
+            timestamp: 'legacy-time-1600000000',
+            role: 'assistant',
+            attachments: [{ type: 'image', data: 'legacy-image-payload' }],
+            unknownMessageField: { keep: ['message', 'metadata'] }
+          },
+          {
+            text: '玩家的旧消息',
+            mine: true,
+            time: 1600000001000,
+            name: '玩家旧称呼',
+            extra: 'preserve-me'
+          }
+        ],
+        unread: true,
+        sourcePlatform: 'external-chat',
+        unknownContactField: { nested: { keep: true } }
+      },
+      {
+        id: 'group-import-001',
+        name: '跨平台群聊',
+        group: true,
+        members: ['导入的非 KK 角色', '另一位外部角色'],
+        persona: '群聊角色设定',
+        messages: [
+          { text: '群聊旧记录', mine: false, time: 1500000000000, speaker: '导入的非 KK 角色', raw: { keep: true } }
+        ],
+        unread: false,
+        groupProvider: 'legacy-group-provider'
+      },
+      {
+        id: 'imported-role-002',
+        name: '另一位外部角色',
+        persona: '第二位外部角色',
+        messages: [{ text: '第二位角色的旧记录', mine: true, time: 1500000002000 }],
+        unread: false
+      }
+    ],
+    profile: {
+      name: '旧版用户资料',
+      account: 'legacy-account',
+      status: '保留原状态',
+      customProfileField: { theme: 'unknown-but-valid' }
+    },
+    unknownRootField: { source: 'legacy-export', revision: 3 }
+  };
+
+  await page.goto('/index.html');
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
+    key: COMM_KEY,
+    value: fixture
+  });
+  await page.reload();
+  await openBackupView(page);
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#setExport').click()
+  ]);
+  const backupText = fs.readFileSync(await download.path(), 'utf8');
+  const backup = JSON.parse(backupText);
+  expect(backup.data[COMM_KEY]).toBeTruthy();
+
+  const exported = JSON.parse(backup.data[COMM_KEY]);
+  expect(exported.contacts.map(contact => contact.id)).toEqual([
+    'kk', 'imported-role-001', 'group-import-001', 'imported-role-002'
+  ]);
+  expect(exported.contacts[1].messages[0].unknownMessageField).toEqual({ keep: ['message', 'metadata'] });
+  expect(exported.contacts[1].unknownContactField).toEqual({ nested: { keep: true } });
+  expect(exported.contacts[2]).toMatchObject({
+    group: true,
+    members: ['导入的非 KK 角色', '另一位外部角色'],
+    groupProvider: 'legacy-group-provider'
+  });
+  expect(exported.unknownRootField).toEqual(fixture.unknownRootField);
+  expect(exported.profile.customProfileField).toEqual(fixture.profile.customProfileField);
+
+  await page.evaluate(key => localStorage.removeItem(key), COMM_KEY);
+  await importBackup(page, backupText);
+  await page.reload();
+
+  const restored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), COMM_KEY);
+  expect(restored.contacts.map(contact => contact.id)).toEqual([
+    'kk', 'imported-role-001', 'group-import-001', 'imported-role-002'
+  ]);
+  expect(restored.contacts[1].messages).toEqual(fixture.contacts[1].messages);
+  expect(restored.contacts[1].unknownContactField).toEqual(fixture.contacts[1].unknownContactField);
+  expect(restored.contacts[2]).toMatchObject(fixture.contacts[2]);
+  expect(restored.profile.customProfileField).toEqual(fixture.profile.customProfileField);
+  expect(restored.unknownRootField).toEqual(fixture.unknownRootField);
+});
+
+test('failed communications restore compensates the earlier communications write', async ({ page }) => {
+  const previous = {
+    kkOnlyMigrated: true,
+    contacts: [
+      { id: 'kk', name: 'kk小助手', avatar: 'data:image/png;base64,a2s=', messages: [], unread: false },
+      {
+        id: 'previous-non-kk',
+        name: '原有非 KK 角色',
+        persona: '原有人设',
+        messages: [{ text: '原有聊天记录', mine: false, time: 123, oldField: 'keep' }],
+        unread: false,
+        preservedUnknown: { value: 1 }
+      }
+    ],
+    profile: { name: '原有用户', account: 'old-account', custom: 'keep' },
+    unknownRootField: 'previous-root'
+  };
+  const incoming = {
+    ...previous,
+    contacts: [
+      previous.contacts[0],
+      {
+        id: 'incoming-non-kk',
+        name: '导入的新角色',
+        persona: '新角色',
+        messages: [{ text: '不应落盘的新消息', mine: true, time: 456 }],
+        unread: false
+      }
+    ],
+    unknownRootField: 'incoming-root'
+  };
+
+  await page.goto('/index.html');
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
+    key: COMM_KEY,
+    value: previous
+  });
+  await page.reload();
+  await openBackupView(page);
+
+  await page.evaluate(failingKey => {
+    const original = Storage.prototype.setItem;
+    let failed = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === failingKey && !failed) {
+        failed = true;
+        throw new DOMException('simulated communications restore failure', 'QuotaExceededError');
+      }
+      return original.call(this, key, value);
+    };
+  }, 'snowfall-memory-v1');
+
+  const payload = {
+    app: '雪落机',
+    version: 1,
+    includesKeys: true,
+    data: {
+      [COMM_KEY]: JSON.stringify(incoming),
+      'snowfall-memory-v1': JSON.stringify({ roles: { imported: [{ id: 'new', text: 'new' }] } })
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'communications-partial-failure.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+
+  await expect(page.locator('#setDataStatus')).toContainText('导入失败');
+  const afterFailure = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), COMM_KEY);
+  expect(afterFailure).toEqual(previous);
+});
