@@ -207,7 +207,7 @@ The count is 26 scripts (the earlier "25" count was stale). All are classic defe
 | Namespace / key | Canonical runtime owner | Readers / integrations | Status |
 |---|---|---|---|
 | `little-phone-demo-v1` (plus legacy communication keys recorded in map) | `app.js` | shell UI; protected communications domain | Protected; schema audit deferred |
-| `little-phone-api-v1` | `app.js` (normal API config state/save/clear owner) | chat and story request paths; `settings.js` reads summary and performs generic backup restore | Canonical runtime owner is `app.js`; backup restore is a privileged cross-domain write path that bypasses the owner and reloads afterward |
+| `little-phone-api-v1` | `app.js` (normal API config state/save/clear owner; exposes `snowfallApiConfig.restoreRaw()` for backup apply/rollback) | chat and story request paths; `settings.js` delegates privileged restore through owner API | Canonical runtime owner is `app.js`; backup restore is a privileged cross-domain write path that bypasses the owner and reloads afterward |
 | `snowfall-desktop-layout-v4` | `desktop.js` | desktop renderer; widget factories | Single-owner migration complete; v3 migration retained |
 | `snowfall-inswidgets-v1` | `widgets-ins.js` | Ins widget factories | Module-local owner |
 | `little-phone-beauty-v1` | `theme.js` | `theme-parts.js` through `window.snowfallTheme` | Single-owner migration complete |
@@ -232,8 +232,8 @@ The count is 26 scripts (the earlier "25" count was stale). All are classic defe
 
 ### Ownership exceptions and high-risk seams
 
-- `settings.js` backup import iterates and writes multiple application-owned keys. This is intentionally cross-domain, but currently bypasses each domain's normal owner API. Before changing it, define a versioned backup contract and per-domain validation/rollback behavior.
-- `little-phone-api-v1` is read/written by both `app.js` and `settings.js`; this is a confirmed ownership seam, not yet a safe candidate for consolidation until API-key retention and import/export behavior are tested.
+- `settings.js` backup import coordinates multi-domain writes. The `little-phone-api-v1` key now uses `app.js` owner API for both apply and rollback; other application-owned keys still use generic cross-domain writes. Before broadening owner-mediated restore, define per-domain validation and rollback behavior.
+- `little-phone-api-v1` normal writes are owned by `app.js`; `settings.js` backup restore delegates through `snowfallApiConfig.restoreRaw()`. API-key retention and owner rollback are covered by browser contracts.
 - `profiles.js` has explicit communication linkage writes. The read-only bridge is for read consumers only; it must not be expanded into an unreviewed write API.
 - `desktop.js` reads `schedule.calendar.preferences.v1` from the calendar domain. Treat this as a narrow cross-document read contract.
 - Standalone widget HTML pages own their local storage; shared photo runtime owns behavior only and must not silently unify per-page keys.
