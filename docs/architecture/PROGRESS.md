@@ -247,3 +247,14 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - Inspected the last successful GitHub Actions job logs: architecture checks run `46296981114` passed; browser smoke run `46296981116` passed **41/41**. These are baseline checks only and do not prove full backup coverage.
 - No runtime code, persisted user data, communications behavior, backup format, or `main` branch was changed in this read-only audit batch.
 - Next bounded batch: add failing-first backup round-trip tests for standalone widget keys, Theater state/theme, IndexedDB Blob bytes, malformed/unsupported backup envelopes, and preservation of unknown serialized fields. Only after those tests define the safe contract should backup implementation change. KK-only removal remains out of scope until separate communications import/export/restore compatibility tests pass.
+
+
+## P0 checkpoint — 2026-11-30: backup coverage repair
+
+- Updated `settings.js` backup coverage for standalone widget key families (`pw*`, `pl*`, `dc*`, `ntText`, `nw*`, `wk*`) and theater studio/theme keys. Theater state/theme remain JSON-serialized in same-origin localStorage so Settings backup can capture them.
+- Added the calendar photo IndexedDB Blob to the version-1 backup envelope as a MIME-typed base64 data URL. Import restores the original Blob bytes; older version-1 backups without this optional field remain supported and do not overwrite an existing photo.
+- Import now rejects unsupported versions, malformed envelopes, invalid recognized key-value representations, and malformed/unsupported photo data before writing. It snapshots localStorage and the existing photo Blob, then uses bounded compensating rollback if a localStorage or IndexedDB write fails. This is not a cross-store atomic transaction.
+- Unknown fields inside stored domain JSON are retained opaquely. Existing API/MCP secret redaction and keyless secret preservation behavior remains intact.
+- Added 3 Playwright tests: widget/theater/IndexedDB photo round-trip (including exact Blob byte equality and unknown fields), malformed/unsupported backup rejection, and rollback after simulated IndexedDB write failure. Full browser suite: **44/44 passed** (run `46388582879`, job log inspected). Architecture checks: **Success** (run `46388582907`, job log inspected).
+- No communications code, KK-only migration, or persisted communications records were changed. No changes were made to `main`; PR #1 remains Draft.
+- Next P0 work remains the separate communications compatibility test matrix (imports/exports/restores, legacy records, unknown fields, groups, and non-KK roles) before any filter removal.
