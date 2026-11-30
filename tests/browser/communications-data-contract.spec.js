@@ -28,6 +28,9 @@ test('removing the default Ayao contact cleans only its seeded feed posts', asyn
     kkOnlyMigrated: true
   };
   await page.addInitScript(({ demoKey, snapshot, commKey, comm }) => {
+    // addInitScript also runs in same-origin iframes; seed storage only once
+    // from the top-level document so child frames cannot restore stale fixtures.
+    if (window.top !== window) return;
     localStorage.setItem(demoKey, JSON.stringify(snapshot));
     localStorage.setItem(commKey, JSON.stringify(comm));
   }, {
@@ -38,8 +41,6 @@ test('removing the default Ayao contact cleans only its seeded feed posts', asyn
   await expect(page.locator('#posts')).toContainText('需要保留的其他动态');
   await expect(page.locator('#posts')).not.toContainText('默认阿遥日常动态');
   await expect(page.locator('#posts')).not.toContainText('默认阿遥剧情动态');
-  const migrationDebug = await page.evaluate(() => window.__feedMigrationDebug || null);
-  console.log('feed migration debug:', migrationDebug);
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), 'little-phone-demo-v1');
   expect(stored.posts.map(post => post.id)).toEqual(['user-post-001']);
   expect(stored.notices.map(notice => notice.text)).toEqual(['其他提醒']);
