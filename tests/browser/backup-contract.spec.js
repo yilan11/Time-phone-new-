@@ -355,3 +355,39 @@ test('failed IndexedDB photo restore rolls back local data and preserves the pre
   expect(state.world).toBe('原有世界书');
   expect(state.photoBytes).toEqual([9, 8, 7]);
 });
+
+test('failed backup import restores API config through its owner, including live form state', async ({ page }) => {
+  await page.goto('/index.html');
+  const originalApi = { enabled: true, base: 'https://api.example.invalid/v1', model: 'before-import', key: 'local-secret', remember: true };
+  await page.evaluate(({ apiKey, value }) => localStorage.setItem(apiKey, JSON.stringify(value)), { apiKey: API_KEY, value: originalApi });
+  await page.reload();
+  await openBackupView(page);
+  await page.evaluate(worldKey => {
+    const original = Storage.prototype.setItem;
+    let failed = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === worldKey && !failed) {
+        failed = true;
+        throw new DOMException('simulated quota failure', 'QuotaExceededError');
+      }
+      return original.call(this, key, value);
+    };
+  }, WORLD_KEY);
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'after-import', key: 'import-secret', remember: true }),
+      [WORLD_KEY]: JSON.stringify({ books: [{ id: 'new', name: '不应保留' }] })
+    }
+  };
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#setImport').setInputFiles({
+    name: 'api-rollback.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('导入失败');
+  const restored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), API_KEY);
+  expect(restored).toEqual(originalApi);
+  await expect(page.locator('#apiModel')).toHaveValue('before-import');
+  await expect(page.locator('#apiKey')).toHaveValue('local-secret');
+  await expect(page.locator('#rememberKey')).toBeChecked();
+});
