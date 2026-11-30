@@ -4,7 +4,7 @@
  const byId=id=>document.getElementById(id);
  const home=byId('home'),theme=byId('beauty'),select=byId('themeAppSelect');
  if(!home||!theme||!select)return;
- const key='little-phone-beauty-v1',maxTheme=1600000;
+ const key='little-phone-beauty-v1',maxTheme=1600000;let storageReadable=true;
  const defaults={title:'把日子过成喜欢的样子',subtitle:'留一点空白，等故事发生。',bg:'wallpaper',solid:'#dfe8f4',icon:'#eeeeee',size:'16',wallpaper:'',css:''};
  const shapePresets={default:[],round:[['border-radius','50%']],square:[['border-radius','0']],diamond:[['clip-path','polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)']],hexagon:[['clip-path','polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)']]};
  const globalProps=new Set('--ice-text --ice-muted --ice-50 --ice-100 --ice-200 --ice-300 --ice-glass --ice-border --ice-dock --theme-accent'.split(' '));
@@ -54,10 +54,30 @@
   if(shape==='custom'&&!shapeCSS)delete result.shape;
   return result;
  }
+ function validThemeEnvelope(raw){
+  if(!isRecord(raw))return false;
+  if(raw.title!==undefined&&typeof raw.title!=='string'||raw.subtitle!==undefined&&typeof raw.subtitle!=='string')return false;
+  if(raw.bg!==undefined&&!(raw.bg==='wallpaper'||raw.bg==='custom'||color(raw.bg)))return false;
+  if(raw.solid!==undefined&&!color(raw.solid)||raw.icon!==undefined&&!color(raw.icon))return false;
+  if(raw.size!==undefined&&!['14','16','18'].includes(raw.size))return false;
+  if(raw.wallpaper!==undefined&&raw.wallpaper!==''&&!dataImage(raw.wallpaper,imageKinds.wall))return false;
+  if(raw.css!==undefined){if(typeof raw.css!=='string')return false;try{desktopRules(raw.css)}catch{return false}}
+  if(raw.apps!==undefined&&!isRecord(raw.apps))return false;
+  for(const [id,appearance] of Object.entries(raw.apps||{})){
+   if(!validAppId(id)||!isRecord(appearance))return false;
+   if(appearance.image!==undefined&&appearance.image!==''&&!dataImage(appearance.image,imageKinds.icon))return false;
+   if(appearance.css!==undefined){if(typeof appearance.css!=='string')return false;try{iconRules(appearance.css)}catch{return false}}
+   if(appearance.shape!==undefined&&!(typeof appearance.shape==='string'&&(own(shapePresets,appearance.shape)||appearance.shape==='custom')))return false;
+   if(appearance.shapeCSS!==undefined){if(typeof appearance.shapeCSS!=='string')return false;try{shapeRules(appearance.shapeCSS)}catch{return false}}
+   if(appearance.shape==='custom'&&!appearance.shapeCSS)return false;
+  }
+  return true;
+ }
  function readTheme(given){
   let raw=given;
-  if(raw===undefined)try{raw=JSON.parse(localStorage.getItem(key));}catch{}
-  if(!isRecord(raw))raw={};
+  if(raw===undefined){
+   try{const stored=localStorage.getItem(key);if(stored!==null){raw=JSON.parse(stored);if(!validThemeEnvelope(raw))throw new Error('invalid theme storage')}}catch{storageReadable=false;raw={};}
+  }
   const wallpaper=dataImage(raw.wallpaper,imageKinds.wall)?raw.wallpaper:'';
   const bg=color(raw.bg)||raw.bg==='custom'&&wallpaper?raw.bg:'wallpaper';
   const apps=Object.create(null);
@@ -70,6 +90,7 @@
  }
  let saved=readTheme();
  function save(next,status,message){
+  if(!storageReadable){status.textContent='原始主题数据无法读取，已暂停保存以保护旧设置。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。';return false;}
   const serialized=JSON.stringify(next);
   if(serialized.length>maxTheme){status.textContent='主题图片占用空间太多，请先移除一些不用的图片。本次未保存。';return false;}
   try{localStorage.setItem(key,serialized);}catch{status.textContent='保存失败：浏览器存储空间不足或不允许保存，原设置未更改。';return false;}
@@ -321,6 +342,13 @@
   back.setAttribute('aria-label',active===widgetPane.id?widgetEditor.dataset.backLabel||'返回桌面':'返回桌面');
  }));
  back.setAttribute('aria-label','返回桌面');
+ if(!storageReadable){
+  const warning=document.createElement('p');warning.className='hint theme-storage-warning';warning.setAttribute('role','alert');
+  warning.textContent='原始主题数据无法读取，已暂停所有主题保存以保护旧设置。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。';
+  theme.prepend(warning);
+  for(const form of [desktopForm,appForm,batchForm])for(const control of form.elements)control.disabled=true;
+  for(const status of [deskStatus,appStatus,batchStatus])status.textContent=warning.textContent;
+ }
  applyDesktop();fillDesktop();collectApps();fillApp();fillBatch();
  // 桌面「文字」小组件点击即可改字：直接写回主题设置。
  // 预览窗口里用：套用草稿但不保存
