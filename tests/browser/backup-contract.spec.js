@@ -187,13 +187,20 @@ test('restore reports exact keys when a rollback write also fails', async ({ pag
 test('backup round-trips standalone widgets, theater materials, and calendar photo Blob bytes', async ({ page }) => {
   await page.goto('/index.html');
   const originalBytes = [0, 1, 2, 127, 128, 200, 255];
-  await page.evaluate(async bytes => {
+  const weekKey = await page.evaluate(() => {
+    const now = new Date(), wd = (now.getDay() + 6) % 7;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
+    return 'wkDone-' + monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
+  });
+  await page.evaluate(async ({ bytes, weekKey }) => {
     localStorage.setItem('pwImg1', 'data:image/png;base64,fixture-widget-photo');
     localStorage.setItem('plTxt', '独立小组件文字');
     localStorage.setItem('dcImg2', 'data:image/webp;base64,fixture-collage');
     localStorage.setItem('ntText', '便签内容');
-    localStorage.setItem('nwContent', '周计划内容');
-    localStorage.setItem('wkDone-2026-11-30', 'true');
+    localStorage.setItem('nwText', '竖排周计划内容');
+    localStorage.setItem('nwColor', '#aabbcc');
+    localStorage.setItem('wkTitle', '本周打卡');
+    localStorage.setItem(weekKey, '0100000');
     localStorage.setItem('rain_theater_studio_v1', JSON.stringify({
       files: [{ id: 'material-1', name: '剧场素材', content: '完整素材内容', unknownField: { keep: true } }],
       history: [{ id: 'history-1', content: '生成记录' }]
@@ -212,7 +219,7 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  }, originalBytes);
+  }, { bytes: originalBytes, weekKey });
   await openBackupView(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -220,14 +227,15 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
   ]);
   const backupText = require('node:fs').readFileSync(await download.path(), 'utf8');
   const backup = JSON.parse(backupText);
-  for (const key of ['pwImg1', 'plTxt', 'dcImg2', 'ntText', 'nwContent', 'wkDone-2026-11-30', 'rain_theater_studio_v1', 'theater_theme']) {
+  for (const key of ['pwImg1', 'plTxt', 'dcImg2', 'ntText', 'nwText', 'nwColor', 'wkTitle', weekKey, 'rain_theater_studio_v1', 'theater_theme']) {
     expect(backup.data[key], key).toBeTruthy();
   }
+  expect(backup.data).not.toHaveProperty('nwContent');
   expect(backup.data.rain_theater_studio_v1).toContain('unknownField');
   expect(backup.calendarPhoto.dataUrl).toMatch(/^data:image\/webp;base64,/);
 
-  await page.evaluate(async () => {
-    for (const key of ['pwImg1', 'plTxt', 'dcImg2', 'ntText', 'nwContent', 'wkDone-2026-11-30', 'rain_theater_studio_v1', 'theater_theme']) localStorage.removeItem(key);
+  await page.evaluate(async weekKey => {
+    for (const key of ['pwImg1', 'plTxt', 'dcImg2', 'ntText', 'nwText', 'nwColor', 'wkTitle', weekKey, 'rain_theater_studio_v1', 'theater_theme']) localStorage.removeItem(key);
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
       request.onsuccess = () => resolve(request.result);
@@ -240,14 +248,14 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  });
+  }, weekKey);
   page.on('dialog', dialog => dialog.accept());
   const loaded = page.waitForEvent('load');
   await page.locator('#setImport').setInputFiles({
     name: 'full-backup.json', mimeType: 'application/json', buffer: Buffer.from(backupText)
   });
   await loaded;
-  const restored = await page.evaluate(async () => {
+  const restored = await page.evaluate(async weekKey => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
       request.onsuccess = () => resolve(request.result);
@@ -262,13 +270,21 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
     db.close();
     return {
       widget: localStorage.getItem('pwImg1'),
+      nwText: localStorage.getItem('nwText'),
+      nwColor: localStorage.getItem('nwColor'),
+      weeklyTitle: localStorage.getItem('wkTitle'),
+      weeklyDone: localStorage.getItem(weekKey),
       theater: JSON.parse(localStorage.getItem('rain_theater_studio_v1')),
       theme: JSON.parse(localStorage.getItem('theater_theme')),
       photoType: blob && blob.type,
       photoBytes: blob ? Array.from(new Uint8Array(await blob.arrayBuffer())) : null
     };
-  });
+  }, weekKey);
   expect(restored.widget).toBe('data:image/png;base64,fixture-widget-photo');
+  expect(restored.nwText).toBe('竖排周计划内容');
+  expect(restored.nwColor).toBe('#aabbcc');
+  expect(restored.weeklyTitle).toBe('本周打卡');
+  expect(restored.weeklyDone).toBe('0100000');
   expect(restored.theater.files[0].unknownField).toEqual({ keep: true });
   expect(restored.theme).toBe('dark');
   expect(restored.photoType).toBe('image/webp');
