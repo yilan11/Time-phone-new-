@@ -16,7 +16,7 @@ This inventory covers repository-owned browser persistence found in the main she
 
 A versionless schema is not automatically safe to migrate. Do not add a `version` field, rename keys, merge namespaces, or delete legacy data until compatibility fixtures and an explicit migration/rollback contract exist.
 
-The communications runtime and its persisted data are a protected boundary. The inventory records its current behavior for visibility only; it is not an authorization to modify it.
+The communications runtime and its persisted data remain a high-risk compatibility boundary. The destructive KK-only and legacy-name startup filters were removed in commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251`; current startup preserves imported contacts and adds a default KK helper only when absent. Any further communications migration or schema change still requires explicit compatibility tests and review.
 
 ## 2. Main shell storage domains
 
@@ -25,7 +25,7 @@ The communications runtime and its persisted data are a protected boundary. The 
 | Demo chat/feed | `little-phone-demo-v1` | `app.js` | Object: `messages[]`, `posts[]`, `notices[]`; boot checks all three are arrays, otherwise uses defaults | No schema version; invalid shape falls back in memory. Communications boot later synchronizes KK messages and writes this key | Included |
 | Main text API | `little-phone-api-v1` | `app.js`; `settings.js` reads summary and generic restore can write | Object: `enabled`, `base`, `model`, `key`, `remember`; stored key is blank when remember is false | No schema version; explicit remember-key behavior covered by browser contract. Restore is a cross-domain privileged write | Included; key redacted unless credentials are included |
 | Encounter/story | `little-phone-encounter-v1` | `app.js` | Object: `config` with `title/persona/world/opening`, `messages[]`, `demoStep` | No schema version; loader accepts only required string config fields and message array; otherwise default in memory | Included |
-| Communications | `little-phone-communications-v1` | `app.js` only; exposed through read-only `comm-read-contract.js` for consumers | Object: `contacts[]`, `profile`; contacts include identity, messages and optional fields | No schema version. Existing startup migration filters contacts to `kk` once and sets `kkOnlyMigrated`; later filters legacy 阿遥 contacts. This is destructive and protected; requires product decision before any change | Included |
+| Communications | `little-phone-communications-v1` | `app.js` only; exposed through read-only `comm-read-contract.js` for consumers | Object: `contacts[]`, `profile`; contacts include identity, messages and optional fields | No schema version. Startup retains the historical `kkOnlyMigrated` marker for compatibility but no longer filters contacts by ID, display name, or source. It adds a default KK helper only when absent; existing contacts, groups, messages, profile links, and unknown fields are retained by the covered migration contract. | Included |
 | Desktop layout | `snowfall-desktop-layout-v4`; legacy `snowfall-desktop-layout-v3` | `desktop.js` | V4 object: `version:4`, `pages`, `current`, `items`, `widgets`; strict structural/range checks | Explicit V3→V4 migration in `migrateV3`; retired widget records are cleaned during load; migration/cleanup persists V4 | Included |
 | New desktop widget settings | `snowfall-inswidgets-v1` | `widgets-ins.js` | Object with `todo[]` and `polaroid{img,cap}`; currently shallow-merges saved object over defaults | No schema version or deep validation | Included |
 | Theme / appearance | `little-phone-beauty-v1` | `theme.js` | Object: title/subtitle/background/color/size/wallpaper/global CSS/apps; bounded image data, CSS allowlists and app-ID validation | No schema version; load normalizes values in memory; explicit save writes normalized canonical shape | Included |
@@ -117,7 +117,7 @@ A consistent fail-closed policy would preserve the exact raw value, block writes
 | Desktop retired-widget cleanup | V4 retired `letter` widget records → removed | Desktop boot | Low-to-medium: deletes retired widget record | Existing browser contract asserts unrelated widget preservation |
 | Profiles commId backfill | Missing/invalid `commId` → generated ID in same array | Profiles boot | Medium: mutates records on startup | Needs dedicated repeatability/idempotency test |
 | Masks default/current normalization | Empty list → generated default; invalid current → first mask | Masks boot | Medium: writes on user path/ensure | Needs empty/corrupt fixture tests |
-| Communications KK-only migration | Existing contacts → only `id==='kk'`, set `kkOnlyMigrated`; subsequent legacy-name filtering | `app.js` boot | **High / destructive**: drops contacts not matching KK | Protected runtime. No change without explicit product decision; inventory only |
+| Communications legacy filter removal | Historical `kkOnlyMigrated` marker retained; no contact filtering; default KK helper added only if absent | `app.js` boot | Prior behavior was destructive; current startup preserves contacts | **Implemented** in `b1f37fb`; synthetic browser fixture covers unmarked legacy contacts, groups, profile links, messages, unknown fields, and subsequent save. Further schema/restore changes remain protected |
 | Calendar preference normalization | Preference object → version 1 defaults and filtered decorations | Calendar boot | Low-to-medium; normalized value is saved only on later edit | Needs variant parity and no-overwrite tests |
 | Theater interrupted-run recovery | `running[]` → failed history entries, clear running | Theater boot | Medium: rewrites transient jobs/history | Needs isolated fixture test |
 | Theater startup cleanup | Trim KK chat history to last 2; purge code-like legacy material; seed starter materials | Theater boot | **High / destructive** for matching legacy content | No cleanup rule changes until preservation tests and product review |
@@ -155,6 +155,6 @@ A consistent fail-closed policy would preserve the exact raw value, block writes
 - Do not rename keys or add a new schema version to a versionless domain during inventory work.
 - Do not merge calendar variants, widget key namespaces, or adapter stores.
 - Do not include currently excluded standalone/widget/IndexedDB data in backups until the user chooses the intended backup scope and compatibility policy.
-- Do not alter communications storage or the KK-only migration.
+- Do not alter communications storage schemas or restore semantics without compatibility tests. The KK-only and legacy-name startup filters have already been removed; preserve that behavior.
 - For every future migration: fixture old version → assert transformed in-memory state → assert target write → reload/idempotency → simulate write failure → assert source remains recoverable.
 - Prefer additive tests and read-only maps first. Destructive cleanup is a separate reviewed step.
