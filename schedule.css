@@ -63,13 +63,22 @@ textarea{min-height:72px;resize:vertical}
 @media(max-width:420px){.app{padding:8px 6px calc(20px + env(safe-area-inset-bottom))}.btn.small{padding:0 10px;font-size:13px}.weeknav{gap:4px}.timecell{font-size:10px}.course{padding:3px 3px}.course strong{font-size:10px}.course .detail{font-size:9px}.weekday{font-size:9px}.weekday .date{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-/* 背景图：初始为 snowfall-assets/schedule-bg.jpg，可换成自己的图片或不用 */
+/* 背景图：课程表里面（.gridwrap，初始为云和海鸥）/ 课程表外面（整页，初始无） */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--tt-bg,none) center/cover no-repeat;pointer-events:none}
 :root[data-theme="dark"] body::before{background:linear-gradient(rgba(20,26,33,.78),rgba(20,26,33,.78)),var(--tt-bg,none) center/cover no-repeat}
 :root.has-bg body{background:transparent}
-:root.has-bg{--card:rgba(255,255,255,.72);--panel:rgba(238,243,248,.72)}
-:root.has-bg[data-theme="dark"]{--card:rgba(33,43,53,.72);--panel:rgba(27,35,44,.78)}
 :root.has-bg .sheet{background:var(--bg)}
-:root.has-bg .gridwrap{backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
-.bgpreview{height:180px;border:1px solid var(--line);border-radius:14px;background:var(--bg) center/cover no-repeat;display:grid;place-items:center;overflow:hidden}
-.bgpreview-card{background:rgba(255,255,255,.72);color:#2f4559;border-radius:10px;padding:8px 14px;font-size:13px}
+:root.has-bg .btn:not(.primary){background:rgba(255,255,255,.8)}
+:root.has-bg[data-theme="dark"] .btn:not(.primary){background:rgba(33,43,53,.82)}
+:root.has-grid-bg .gridwrap{background:var(--card) var(--tt-grid-bg,none) center/cover no-repeat}
+:root.has-grid-bg[data-theme="dark"] .gridwrap{background:linear-gradient(rgba(20,26,33,.72),rgba(20,26,33,.72)),var(--tt-grid-bg,none) center/cover no-repeat,var(--card)}
+:root.has-grid-bg .coursecell{background:transparent}
+:root.has-grid-bg .weekday,:root.has-grid-bg .timecell{background:rgba(238,243,248,.62)}
+:root.has-grid-bg[data-theme="dark"] .weekday,:root.has-grid-bg[data-theme="dark"] .timecell{background:rgba(27,35,44,.6)}
+.seg{display:flex;gap:6px;margin-bottom:10px}.seg .btn{flex:1}
+.seg .btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.bgpreview{height:200px;border:1px solid var(--line);border-radius:14px;background:var(--bg) center/cover no-repeat;display:grid;place-items:center;overflow:hidden;padding:18px}
+.bgpreview-card{width:72%;height:100%;border-radius:10px;border:1px solid var(--line);background:var(--card) center/cover no-repeat;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;align-content:start}
+.bgpreview-card span{height:24px;border-radius:6px;background:rgba(229,229,229,.85)}
+.bgpreview-card span:nth-child(2),.bgpreview-card span:nth-child(6){visibility:hidden}
+[data-bgpart].on{outline:2px solid var(--accent);outline-offset:-2px}

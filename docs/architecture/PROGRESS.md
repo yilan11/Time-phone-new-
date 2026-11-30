@@ -61,3 +61,4 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Automated GitHub checks are green, but actual Android/mobile behavior has not yet been verified by the user.
 - Keep PR #4 Draft and do not merge until user completes mobile acceptance and explicitly approves the merge.
 - Deferred: theater dual-write behavior changes, photo widget runtime extraction, duplicate asset deletion, course timetable migration, and communications schema redesign.
+- 2026-12-02 课程表 App（feature/schedule-app-2026-12-02）：把旧分支 feature/schedule-app-2026-11-30 的 3 个提交移到当前 main（3b625bb）上。独立 iframe、独立键 `snowfall-app-timetable-v1`、旧 `timetable.v1` 只读导入；自定义背景 Blob 在 IndexedDB `snowfall-schedule-bg-v1`，**未纳入设置备份**（备份归治理工作，待治理方决定）。真机未测。
