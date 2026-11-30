@@ -8,6 +8,41 @@ test('fresh install seeds only the KK helper and does not invent a deleted demo 
   expect(contacts).toEqual([{ id: 'kk', name: 'kk小助手' }]);
 });
 
+test('removing the default Ayao contact cleans only its seeded feed posts', async ({ page }) => {
+  const snapshot = {
+    messages: [{ text: 'KK 对话', mine: false, time: 10 }],
+    posts: [
+      { id: 'daily', type: '日常', text: '默认阿遥日常动态', likes: 0, liked: false, comments: [] },
+      { id: 'story', type: '剧情事件', text: '默认阿遥剧情动态', likes: 0, liked: false, comments: [], choice: null },
+      { id: 'user-post-001', type: '日常', text: '需要保留的其他动态', likes: 2, liked: false, comments: ['保留评论'] }
+    ],
+    notices: [
+      { text: '阿遥发来一条消息', target: 'chat', read: false },
+      { text: '阿遥发布了一条日常动态', target: 'feed', read: false },
+      { text: '其他提醒', target: 'feed', read: false }
+    ]
+  };
+  const communications = {
+    contacts: [{ id: 'kk', name: 'kk小助手', persona: 'KK', messages: [], unread: false }],
+    profile: { name: '我', account: 'local-user', status: '' },
+    kkOnlyMigrated: true
+  };
+  await page.addInitScript(({ demoKey, demo, commKey, comm }) => {
+    localStorage.setItem(demoKey, JSON.stringify(demo));
+    localStorage.setItem(commKey, JSON.stringify(comm));
+  }, {
+    demoKey: 'little-phone-demo-v1', snapshot,
+    commKey: 'little-phone-communications-v1', comm: communications
+  });
+  await page.goto('/index.html');
+  await expect(page.locator('#posts')).toContainText('需要保留的其他动态');
+  await expect(page.locator('#posts')).not.toContainText('默认阿遥日常动态');
+  await expect(page.locator('#posts')).not.toContainText('默认阿遥剧情动态');
+  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), 'little-phone-demo-v1');
+  expect(stored.posts.map(post => post.id)).toEqual(['user-post-001']);
+  expect(stored.notices.map(notice => notice.text)).toEqual(['其他提醒']);
+});
+
 test('legacy demo snapshot migrates its existing Ayao conversation without filtering contacts', async ({ page }) => {
   const legacy = {
     messages: [{ text: '必须保留的旧版阿遥聊天', mine: true, time: 123 }],
