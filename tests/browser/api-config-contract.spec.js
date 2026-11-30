@@ -58,3 +58,14 @@ test('disabling the text API removes the persisted configuration and clears the 
   await expect(page.locator('#apiKey')).toHaveValue('');
   await expect(page.locator('#apiStatus')).toContainText('已关闭');
 });
+
+test('owner-mediated restore updates persisted and in-memory API configuration', async ({ page }) => {
+  await page.goto('/index.html');
+  const raw = JSON.stringify({ enabled: true, base: BASE, model: 'restored-model', key: SECRET, remember: true });
+  const result = await page.evaluate(value => window.snowfallApiConfig.restoreRaw(value), raw);
+  expect(result).toBe(true);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(raw);
+  await expect(page.locator('#apiModel')).toHaveValue('restored-model');
+  await expect(page.locator('#apiKey')).toHaveValue(SECRET);
+  await expect(page.locator('#rememberKey')).toBeChecked();
+});
