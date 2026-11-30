@@ -262,3 +262,90 @@ test('failed first-run communications migration write leaves the original legacy
   const storedAfterFailedMigration = await page.evaluate(key => localStorage.getItem(key), COMM_KEY);
   expect(storedAfterFailedMigration).toBe(JSON.stringify(legacy));
 });
+
+
+test('first-run legacy migration preserves every imported contact, group, profile link and unknown field', async ({ page }) => {
+  const legacy = {
+    version: 3,
+    contacts: [
+      {
+        id: 'kk',
+        name: 'kk小助手',
+        persona: 'KK 角色',
+        messages: [{ text: 'KK 旧消息', mine: false, time: 10 }],
+        unread: false
+      },
+      {
+        id: 'ayao',
+        name: '阿遥',
+        persona: '旧版默认角色，不应被迁移删除',
+        messages: [{ text: '阿遥历史消息', mine: true, time: 20 }],
+        unread: true,
+        legacyAlias: 'default-character'
+      },
+      {
+        id: 'external-role-01',
+        name: '外部导入角色',
+        persona: '来自其他聊天平台',
+        messages: [{ text: '外部角色历史消息', mine: false, time: 30, raw: { preserve: true } }],
+        unread: false,
+        profileId: 'profile-external-01',
+        commId: 'EXT001',
+        sourcePlatform: 'third-party',
+        unknownContactField: { keep: ['a', 'b'] }
+      },
+      {
+        id: 'legacy-group-01',
+        name: '旧版群聊',
+        group: true,
+        members: ['阿遥', '外部导入角色'],
+        persona: '群聊设定',
+        messages: [{ text: '群聊历史消息', mine: false, time: 40, speaker: '阿遥' }],
+        unread: true,
+        groupExtension: { provider: 'legacy-chat' }
+      }
+    ],
+    profile: {
+      name: '旧版用户资料',
+      account: 'legacy-account',
+      status: '保留状态',
+      profileExtension: { keep: true }
+    },
+    unknownRootField: { preserve: 'legacy-root' }
+  };
+
+  await page.goto('/index.html');
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
+    key: COMM_KEY,
+    value: legacy
+  });
+  await page.reload();
+
+  const migrated = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), COMM_KEY);
+  expect(migrated.contacts.map(contact => contact.id)).toEqual([
+    'kk', 'ayao', 'external-role-01', 'legacy-group-01'
+  ]);
+  expect(migrated.kkOnlyMigrated).toBe(true);
+  expect(migrated.contacts[1]).toMatchObject({
+    id: 'ayao',
+    name: '阿遥',
+    legacyAlias: 'default-character'
+  });
+  expect(migrated.contacts[2]).toMatchObject({
+    profileId: 'profile-external-01',
+    commId: 'EXT001',
+    sourcePlatform: 'third-party',
+    unknownContactField: { keep: ['a', 'b'] }
+  });
+  expect(migrated.contacts[2].messages).toEqual(legacy.contacts[2].messages);
+  expect(migrated.contacts[3]).toMatchObject(legacy.contacts[3]);
+  expect(migrated.profile).toEqual(legacy.profile);
+  expect(migrated.unknownRootField).toEqual(legacy.unknownRootField);
+
+  await page.evaluate(() => window.commPersist());
+  const afterSave = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), COMM_KEY);
+  expect(afterSave.contacts.map(contact => contact.id)).toEqual([
+    'kk', 'ayao', 'external-role-01', 'legacy-group-01'
+  ]);
+  expect(afterSave.contacts[2].messages).toEqual(legacy.contacts[2].messages);
+});
