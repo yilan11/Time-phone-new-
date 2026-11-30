@@ -150,6 +150,31 @@ test('first-run legacy migration preserves every imported contact, group, profil
   expect(afterSave.contacts[2].messages).toEqual(legacy.contacts[2].messages);
 });
 
+test('unreadable communications payload cannot overwrite the separate legacy app snapshot', async ({ page }) => {
+  const legacyAppKey = 'little-phone-demo-v1';
+  const legacyAppState = {
+    messages: [{ text: '必须保留的旧消息', mine: true, time: 777 }],
+    posts: [{ id: 'legacy-post', type: '日常', text: '旧动态', likes: 0, liked: false, comments: [] }],
+    notices: [{ text: '旧通知', target: 'chat', read: false }]
+  };
+  const legacyRaw = JSON.stringify(legacyAppState);
+  await page.addInitScript(({ appKey, appRaw, commKey }) => {
+    localStorage.setItem(appKey, appRaw);
+    localStorage.setItem(commKey, JSON.stringify({
+      version: 8,
+      contacts: [{ id: 'opaque', name: '旧格式角色', messages: 'unreadable' }],
+      profile: { name: '旧用户' }
+    }));
+  }, { appKey: legacyAppKey, appRaw: legacyRaw, commKey: COMM_KEY });
+
+  await page.goto('/index.html');
+  expect(await page.evaluate(key => localStorage.getItem(key), legacyAppKey)).toBe(legacyRaw);
+
+  // Exercise a normal navigation path that calls the shared app save() function.
+  await page.locator('[data-go="feed"]').first().click();
+  expect(await page.evaluate(key => localStorage.getItem(key), legacyAppKey)).toBe(legacyRaw);
+});
+
 test('imported malformed communications payload is preserved instead of replaced by startup defaults', async ({ page }) => {
   const malformed = {
     version: 8,
