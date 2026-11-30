@@ -66,3 +66,14 @@
 - No reset, normalization, key rename, schema rewrite, or deletion of persisted data.
 - No assumption that all `rain.storage` adapters share the same backing store.
 - No claim that current 41 browser tests establish complete backup/restore safety.
+
+
+## Communications backup contract checkpoint — 2026-11-30
+
+- Added browser coverage for Settings backup export/import of `little-phone-communications-v1`.
+- Verified with synthetic fixtures that the serialized payload retains non-KK contacts, group records and member lists, historical chat messages, legacy message fields/attachments, and unknown fields at root/contact/profile/message levels.
+- Verified compensating rollback when the communications key is written but a later domain write fails: the previous communications JSON is restored exactly.
+- The test fixture includes `kkOnlyMigrated: true` and uses non-legacy display names. This is intentional: it tests the backup boundary while leaving the existing startup filter untouched. It does not establish safety for an unmarked legacy payload that enters the still-destructive first-run migration.
+- Browser CI: `46392846971` and `46392858452`, both **46/46 passed**. Architecture CI: `46392846750` and `46392858373`, both **Success**. Job logs inspected.
+- No runtime code, communications records, migration marker, KK-only filter, or `main` branch changed. PR #1 remains Draft.
+- Open safety boundary: the existing `app.js` startup migration still filters contacts. Before any removal is considered, separate tests must cover unmarked historical payloads, legacy aliases, profile-linked records, arbitrary import sources, and recovery when the first migration write fails. This checkpoint does not authorize migration or filter removal.
