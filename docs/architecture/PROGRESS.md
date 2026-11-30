@@ -306,3 +306,13 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 The earlier checkpoints in this file are historical snapshots and intentionally retain their original wording. The current runtime state is commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251`: the KK-only startup filter and hard-coded `ayao` / 阿遥 / 阿瑶 deletion have been removed. `kkOnlyMigrated` remains only as a compatibility marker; contacts are not filtered by ID, display name, or source. A default KK helper is added only when absent. The unmarked legacy fixture verifies preservation of non-KK contacts, groups, profile associations, messages, unknown fields, and subsequent normal saves. Browser CI passed 48/48 and architecture CI passed. No real user data was accessed or modified.
 
 This correction supersedes earlier next-step notes that described filter removal as unauthorized or pending. The remaining communications P0 work is backup/restore schema validation, source-format compatibility, contact/profile referential integrity, and recovery behavior.
+
+
+## Storage ownership batch — main text API backup restore (2026-11-30)
+
+- Reconciled the little-phone-api-v1 write seam: app.js is now the sole owner of API configuration persistence and exposes the narrow snowfallApiConfig.restoreRaw() operation for privileged backup restore.
+- settings.js delegates both import application and compensating rollback for this key through the owner API. This keeps persisted data, apiConfig, and the visible API form synchronized after a failed multi-domain import.
+- Added browser contracts for owner-mediated raw restore and for rollback after a later domain write fails. Fixtures use synthetic credentials only; no network request is made.
+- Other backup domains still use generic cross-domain writes. Full per-domain schema validation, historical backup compatibility, and a product decision on corrupt-data recovery remain open.
+- Protected boundaries unchanged: communications behavior/data, desktop layout v4 and existing user layouts, backup format/version, and standalone page contracts.
+- Verification: the preceding 90e7420 commit passed Architecture checks and Browser smoke tests. The new code/test/doc commits are awaiting their own CI run; do not treat the prior pass as validation of this batch.
