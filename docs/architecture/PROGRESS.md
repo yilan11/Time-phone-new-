@@ -289,3 +289,13 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - Final validation on `dd490f36bfd4b3cf9fabcd5cce5d8f2c3b773146`: Browser smoke run `46399396209` passed **47/47**; Architecture check run `46399396235` passed. Job logs inspected.
 - No KK-only or legacy-name filtering was removed; no migration behavior was redesigned; no real user data was touched. PR #1 remains Draft and `main` remains unchanged.
 - Open P0 risk: a successful first-run migration still filters non-KK contacts. The new guard only protects the original persisted payload after a failed migration write, not the successful destructive path.
+
+
+## Checkpoint — 2026-11-30: stop destructive KK-only startup filtering
+
+- Added an unmarked legacy migration test covering the KK contact, the old `ayao` / 阿遥 contact, external-platform characters, groups, profile associations, old messages, and unknown fields.
+- The test-only commit reproduced the destructive behavior (only `kk` remained). Then removed the first-run KK-only filter and the subsequent hard-coded `ayao` / 阿遥 / 阿瑶 deletion. Startup now only marks the legacy migration as handled; it does not discard contacts. A default KK helper is still added if missing, without replacing imported contacts.
+- Verified that a later normal communications save still retains every fixture contact and its historical data.
+- Final commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251`: Browser CI **48/48**; Architecture CI passed; push and PR workflow logs inspected.
+- No real user data was touched. PR #1 remains Draft; `main` remains unchanged.
+- Follow-up: continue auditing backup import, schema compatibility, contact/profile referential integrity, and all persistence entry points before declaring P0 data safety complete.
