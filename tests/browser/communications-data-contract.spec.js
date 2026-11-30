@@ -60,6 +60,8 @@ test('communications backup round-trips non-KK roles, groups, legacy messages an
         ],
         unread: true,
         sourcePlatform: 'external-chat',
+        profileId: 'legacy-profile-001',
+        commId: 'LEGACY001',
         unknownContactField: { nested: { keep: true } }
       },
       {
@@ -255,6 +257,7 @@ test('failed first-run communications migration write leaves the original legacy
   }, { key: COMM_KEY, value: legacy });
 
   await page.goto('/index.html');
+  await page.evaluate(() => window.commPersist());
 
   const storedAfterFailedMigration = await page.evaluate(key => localStorage.getItem(key), COMM_KEY);
   expect(storedAfterFailedMigration).toBe(JSON.stringify(legacy));
