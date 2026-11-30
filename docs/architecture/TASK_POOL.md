@@ -38,6 +38,9 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
+## Completed governance hygiene
+- [x] Reconcile current communications migration facts across the storage inventory and P0 audit. Historical checkpoints remain intact but are explicitly marked as historical; current status points to the tested filter-removal commit and remaining backup/restore risks.
+
 ## Deferred — product/architecture decision
 - [ ] Whether root app should migrate to ES modules.
 - [ ] Whether standalone tools remain separate HTML artifacts or become shell modules.
