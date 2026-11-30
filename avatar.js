@@ -12,7 +12,7 @@ const KEY='snowfall-avatars-v1';
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 const isImg=s=>typeof s==='string'&&/^(data:image\/|https?:\/\/|blob:)/.test(s);
-let db={hist:{},frames:{},shapes:{},couples:[],pat:{suffix:''},status:{me:'在线'}};
+let db={hist:{},frames:{},shapes:{},couples:[],pat:{verb:'拍了拍',suffix:''},status:{me:'在线'}};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v==='object')db=Object.assign(db,v)}catch{}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('头像保存失败：存储空间不足（可以删掉一些历史头像）。');return false}}
 const FRAMES=[['none','不戴'],['snow','雪花'],['star','星星'],['heart','爱心'],['ring','细线圈'],['double','双线'],['glow','光晕']];
@@ -20,6 +20,10 @@ const STATUS=[['在线','#7fbf9a'],['忙碌','#e3a35c'],['听歌中','#8fa8e0'],
 const FILTERS=[['none','原图',''],['gray','黑白','grayscale(1)'],['warm','暖色','sepia(.25) saturate(1.2) hue-rotate(-8deg)'],['cool','冷色','saturate(.9) hue-rotate(12deg) brightness(1.03)'],['soft','柔焦','blur(.6px) brightness(1.05) contrast(.92)'],['retro','复古','sepia(.45) contrast(.9) brightness(1.05)']];
 const contacts=()=>{try{return comm.contacts}catch{return[]}};
 const contact=id=>contacts().find(c=>c.id===id);
+const PAT_VERBS=['拍了拍','捏了捏','戳了戳','摸了摸','揉了揉','抱了抱','亲了亲','蹭了蹭'];
+// 我拍 ta：角色单独设置优先，没填就用通用设置。ta 拍我：用角色自己的设置。
+function myPat(c){const v=(c&&c.myPatVerb||'').trim()||(db.pat.verb||'').trim()||'拍了拍';const sfx=c&&c.myPatSuffix!=null&&c.myPatSuffix!==''?c.myPatSuffix:(db.pat.suffix||'');return `（我${v}「${c?c.name:'ta'}」${sfx.trim()}）`}
+function rolePat(c){const v=(c.patVerb||'').trim()||'拍了拍';return `（${c.name}${v}我${(c.patSuffix||'').trim()}）`}
 
 /* ---------- 读写头像（互通） ---------- */
 function getAvatar(who){if(who==='me')return (comm.profile||{}).avatar||'';if(who.startsWith('mask:')){const m=window.snowMasks&&window.snowMasks.get(who.slice(5));return m?m.avatar||'':''}const c=contact(who);return c?c.avatar||'':''}
@@ -73,7 +77,7 @@ function pickFile(cb){const i=el('input');i.type='file';i.accept='image/*';i.onc
 function rolePool(c){const pool=[...(db.hist[c.id]||[])];try{if(c.profileId&&window.snowfallProfiles){const r=window.snowfallProfiles.refs(c.profileId);pool.push(...(r.refs||[]))}}catch{}return [...new Set(pool)].filter(isImg).slice(0,12)}
 window.snowChatHooks=window.snowChatHooks||[];
 window.snowChatHooks.push(id=>{const c=contact(id);if(!c||c.group||id==='kk')return '';let t='';
-  t+='\n\n【拍一拍】如果想像微信那样拍一拍对方，可以在回复最前面单独一行写【拍一拍】。很少用，有理由才用。';
+  t+=`\n\n【拍一拍】如果想像微信那样拍一拍对方（显示为「${rolePat(c).slice(1,-1)}」），可以在回复最前面单独一行写【拍一拍】。很少用，有理由才用。`;
   const a=c.auto||{};if(a.avatar||a.name||a.bio){const pool=rolePool(c);const can=[];if(a.name)can.push('【改网名：新网名】');if(a.bio)can.push('【改简介：新简介】');if(a.avatar&&pool.length>1)can.push(`【换头像：编号】（编号 1 到 ${pool.length}，是你现有的 ${pool.length} 张头像）`);
     if(can.length)t+=`\n\n【你的社交资料】网名：${c.nick||c.name}；简介：${c.bio||'（空）'}。你可以像真人一样，偶尔（很少，有理由时，比如心情变化、发生了什么事）修改自己的资料：在回复最后单独一行写 ${can.join('、')}。不改就不要写。`}
   if(c.pendingCouple){t+='\n\n【刚刚发生】对方把头像换成了和你配对的情侣头像，你也被换上了另一半。你注意到了，可以自然地提起或者调侃。';}
@@ -90,7 +94,7 @@ message=function(text,mine){
   t=t.replace(/【改简介[:：]\s*([^】]{1,80})】/g,(m,v)=>{if(c.auto&&c.auto.bio){c.bio=v.trim();notes.push(`「${c.name}」更新了简介：${c.bio}`)}return ''});
   t=t.replace(/【换头像[:：]\s*(\d{1,2})\s*】/g,(m,v)=>{if(c.auto&&c.auto.avatar){const pool=rolePool(c);const src=pool[+v-1];if(src&&src!==c.avatar){setAvatar(c.id,src,true);notes.push(`「${c.name}」换了新头像`)}}return ''});
   t=t.trim();
-  if(pat)sysMsg(`（${c.name}拍了拍我${(c.patSuffix||'').trim()}）`,false);
+  if(pat)sysMsg(rolePat(c),false);
   if(t)innerMessage(t,mine);
   notes.forEach(n=>sysMsg(`（${n}）`,false));
   commPersist();
@@ -99,7 +103,7 @@ message=function(text,mine){
 let lastTap=0,lastTarget=null;
 document.addEventListener('click',e=>{const f=e.target.closest('#chat .msg-row:not(.mine) .chat-face');if(!f)return;const now=Date.now();const key=f.dataset.who||'?';
   if(lastTarget===key&&now-lastTap<420){lastTap=0;lastTarget=null;const c=contact(activeContact);if(!c)return;
-    if(typeof chatBusy!=='undefined'&&chatBusy)return;window.__snowPat=`（我拍了拍「${c.name}」${(db.pat.suffix||'').trim()}）`;f.classList.add('av-shake');setTimeout(()=>f.classList.remove('av-shake'),500);
+    if(typeof chatBusy!=='undefined'&&chatBusy)return;window.__snowPat=myPat(c);f.classList.add('av-shake');setTimeout(()=>f.classList.remove('av-shake'),500);
     const inp=document.getElementById('chatInput'),req=inp&&inp.required;if(inp)inp.required=false;document.getElementById('chatForm').requestSubmit();if(inp)inp.required=req}else{lastTap=now;lastTarget=key}});
 
 /* ---------- App 界面 ---------- */
@@ -146,7 +150,10 @@ function renderWho(b,head,who){
     const bi=el('textarea','mem-input');bi.rows=2;bi.maxLength=80;bi.placeholder='简介 / 个性签名';bi.value=c.bio||'';bi.onchange=()=>{c.bio=bi.value.trim();commPersist()};ac.append(nk,bi);
     ac.append(el('div','mem-h wd-gap','让 ta 自己改（开了以后，ta 会偶尔自己改）'));const a=c.auto=c.auto||{};
     [['avatar','自己换头像','从 ta 的历史头像和档案里的角色图片中挑'],['name','自己换网名',''],['bio','自己换简介','']].forEach(([k,n,sub])=>{const row=el('div','cs-row');const tx=el('span','cs-text');tx.append(el('b','',n));if(sub)tx.append(el('small','',sub));const sw=el('input','cs-switch');sw.type='checkbox';sw.checked=!!a[k];sw.onchange=()=>{a[k]=sw.checked;commPersist()};row.append(tx,sw);ac.append(row)});
-    ac.append(el('div','mem-h wd-gap','ta 拍你时的后缀'));const ps=el('input','mem-input');ps.maxLength=20;ps.placeholder='比如：的脑袋';ps.value=c.patSuffix||'';ps.onchange=()=>{c.patSuffix=ps.value;commPersist()};ac.append(ps);
+    ac.append(el('div','mem-h wd-gap','拍一拍样式 · 我拍 ta（不填就用通用设置）'));
+    patEditor(ac,{verb:c.myPatVerb||'',suffix:c.myPatSuffix||''},'通用设置',(v,x)=>{c.myPatVerb=v;c.myPatSuffix=x;commPersist()},()=>myPat(c));
+    ac.append(el('div','mem-h wd-gap','拍一拍样式 · ta 拍我'));
+    patEditor(ac,{verb:c.patVerb||'',suffix:c.patSuffix||''},'拍了拍',(v,x)=>{c.patVerb=v;c.patSuffix=x;commPersist()},()=>rolePat(c));
     b.append(ac)}
 }
 function renderCouple(b){
@@ -160,10 +167,16 @@ function renderCouple(b){
   pair.append(slot('me','我的'),slot('role','ta 的'));const nm=el('input','mem-input');nm.maxLength=16;nm.placeholder='名字（可不填）';
   const ok=el('button','wb-btn','保存这对');ok.type='button';ok.onclick=()=>{if(!d.me||!d.role){alert('两边都要上传。');return}if(!sel.value){alert('先在通讯里添加角色。');return}db.couples.push({id:Date.now().toString(36),roleId:sel.value,me:d.me,role:d.role,name:nm.value.trim()});save();render()};
   nw.append(el('small','wb-tip','给哪个角色'),sel,pair,nm,ok);b.append(nw)}
-function renderPat(b){const c1=el('div','wd-card-flat');c1.append(el('div','mem-h','拍一拍'),el('p','wb-tip','在聊天里双击对方的头像，就会显示「我拍了拍 ta」，ta 会回应。ta 偶尔也会拍你。'));
-  c1.append(el('div','mem-h wd-gap','我的拍一拍后缀'));const i=el('input','mem-input');i.maxLength=20;i.placeholder='比如：的小脑瓜';i.value=db.pat.suffix||'';i.oninput=()=>{db.pat.suffix=i.value;save()};c1.append(i);
-  const pv=el('p','av-pat-demo','（我拍了拍「ta」'+(db.pat.suffix||'')+'）');i.addEventListener('input',()=>pv.textContent='（我拍了拍「ta」'+i.value+'）');c1.append(pv);
-  c1.append(el('p','wb-tip','每个角色拍你时的后缀，在头像库里点进那个角色设置。'));b.append(c1)}
+function patEditor(box,cur,verbHint,onSave,preview){
+  const chips=el('div','av-status');const verb=el('input','mem-input');verb.maxLength=8;verb.placeholder='动作，比如 '+(verbHint||'拍了拍');verb.value=cur.verb;
+  const sfx=el('input','mem-input');sfx.maxLength=20;sfx.placeholder='后缀，比如 的脸';sfx.value=cur.suffix;const pv=el('p','av-pat-demo');
+  const upd=()=>{onSave(verb.value.trim(),sfx.value);pv.textContent=preview().replace(/^（|）$/g,'');chips.querySelectorAll('.av-chip').forEach(x=>x.classList.toggle('on',x.textContent===verb.value.trim()))};
+  PAT_VERBS.forEach(v=>{const x=el('button','av-chip',v);x.type='button';x.onclick=()=>{verb.value=v;upd()};chips.append(x)});
+  verb.oninput=sfx.oninput=upd;box.append(chips,verb,sfx,pv);upd()}
+function renderPat(b){const c1=el('div','wd-card-flat');c1.append(el('div','mem-h','拍一拍'),el('p','wb-tip','在聊天里双击对方的头像，就会显示下面这句话，ta 会回应。ta 偶尔也会拍你。'));
+  c1.append(el('div','mem-h wd-gap','通用样式 · 我拍 ta'));
+  patEditor(c1,{verb:db.pat.verb==='拍了拍'?'':(db.pat.verb||''),suffix:db.pat.suffix||''},'拍了拍',(v,x)=>{db.pat.verb=v||'拍了拍';db.pat.suffix=x;save()},()=>myPat({name:'ta'}));
+  c1.append(el('p','wb-tip','想对某个角色单独设置（比如只对 kk 用「捏了捏」），在头像库里点进那个角色。ta 拍你的样式也在那里改。'));b.append(c1)}
 function renderAll(){try{renderComm&&renderComm()}catch{}try{if(document.querySelector('#chat.active'))renderMessages()}catch{}}
 window.snowAvatar={decorate,setAvatar,getAvatar,statusOf,cropper};
 if(/[?&]preview=/.test(location.search))return;
