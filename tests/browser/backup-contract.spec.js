@@ -192,8 +192,9 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
     localStorage.setItem('plTxt', '独立小组件文字');
     localStorage.setItem('dcImg2', 'data:image/webp;base64,fixture-collage');
     localStorage.setItem('ntText', '便签内容');
-    localStorage.setItem('nwContent', '周计划内容');
-    localStorage.setItem('wkDone-2026-11-30', 'true');
+    localStorage.setItem('nwText', '竖排周计划内容');
+    localStorage.setItem('nwColor', '#aabbcc');
+    localStorage.setItem('wkDone-2026-11-30', '0100000');
     localStorage.setItem('rain_theater_studio_v1', JSON.stringify({
       files: [{ id: 'material-1', name: '剧场素材', content: '完整素材内容', unknownField: { keep: true } }],
       history: [{ id: 'history-1', content: '生成记录' }]
@@ -220,7 +221,7 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
   ]);
   const backupText = require('node:fs').readFileSync(await download.path(), 'utf8');
   const backup = JSON.parse(backupText);
-  for (const key of ['pwImg1', 'plTxt', 'dcImg2', 'ntText', 'nwContent', 'wkDone-2026-11-30', 'rain_theater_studio_v1', 'theater_theme']) {
+  for (const key of ['pwImg1', 'plTxt', 'dcImg2', 'ntText', 'nwText', 'nwColor', 'wkDone-2026-11-30', 'rain_theater_studio_v1', 'theater_theme']) {
     expect(backup.data[key], key).toBeTruthy();
   }
   expect(backup.data.rain_theater_studio_v1).toContain('unknownField');
