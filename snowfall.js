@@ -1,12 +1,13 @@
 /* 雪落机启动层：独立作用域，不读写本地存储。 */
 (()=>{'use strict';
 const root=document.getElementById('snowfall-splash');if(!root)return;
+const previewMode=['preview=desk','preview=comm','preview=enc'].some(v=>location.search.includes(v));
 const $=id=>root.querySelector('#sf-'+id),stage=$('stage'),DURATION=6300;
 let animations=[],time=0,ready=false,raf=0,last=0,done=false,resize,observer;
 const siblings=[...root.parentElement.children].filter(n=>n!==root);
 const inertBefore=siblings.map(n=>n.inert);
 const timer=setTimeout(()=>finish('watchdog'),12000);
-function finish(reason){if(done)return;done=true;clearTimeout(timer);cancelAnimationFrame(raf);cancelAnimationFrame(resize);observer?.disconnect();animations.forEach(a=>a.cancel());root.hidden=true;siblings.forEach((n,i)=>n.inert=inertBefore[i]);document.dispatchEvent(new CustomEvent('snowfall:complete',{detail:{preview:false,duration:DURATION,reason}}));}
+function finish(reason){if(done)return;done=true;clearTimeout(timer);cancelAnimationFrame(raf);cancelAnimationFrame(resize);observer?.disconnect();animations.forEach(a=>a.cancel());if(previewMode){root.hidden=false;root.style.display='block';root.dataset.previewFailure=reason;const note=document.createElement('div');note.textContent='开屏预览诊断：'+reason;note.style.cssText='position:absolute;left:8px;right:8px;bottom:8px;z-index:9999;padding:10px 12px;border-radius:10px;background:#fff;color:#5b4b79;font:12px/1.5 sans-serif;text-align:center;box-shadow:0 2px 12px #55448822';stage.append(note);}else{root.hidden=true;siblings.forEach((n,i)=>n.inert=inertBefore[i]);}document.dispatchEvent(new CustomEvent('snowfall:complete',{detail:{preview:previewMode,duration:DURATION,reason}}));}
 let lastSkipClick=null;
 root.style.touchAction='manipulation';
 root.addEventListener('click',()=>{if(done)return;const now=performance.now();if(lastSkipClick!==null&&now-lastSkipClick<=450){lastSkipClick=null;finish('skip');}else{lastSkipClick=now;}});
@@ -55,7 +56,6 @@ function render(t){time=Math.max(0,Math.min(DURATION,Number.isFinite(t)?t:0));fo
 function tick(now){if(done)return;if(last)render(time+now-last);last=now;if(time>=DURATION){finish('complete');return}raf=requestAnimationFrame(tick);}
 observer=new ResizeObserver(()=>{if(!ready||done)return;cancelAnimationFrame(resize);resize=requestAnimationFrame(()=>{try{build()}catch(e){console.warn('开屏尺寸调整失败',e);finish('error')}})});observer.observe(stage);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!done)finish('background')});
-const previewMode=['preview=desk','preview=comm','preview=enc'].some(v=>location.search.includes(v));
 // 预览链接必须能看到完整开屏；仅正式使用时尊重系统的减少动态效果设置。
 if(!previewMode&&matchMedia('(prefers-reduced-motion: reduce)').matches){finish('reduced-motion');return}
 if(typeof stage.animate!=='function'){finish('unsupported');return}
