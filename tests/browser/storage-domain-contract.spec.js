@@ -318,3 +318,14 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('malformed CSS preset storage is preserved and preset writes are blocked', async ({ page }) => {
+  const malformed = '{broken-css-preset-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-css-presets-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect(page.locator('[data-css-storage-warning]')).toContainText('原始 CSS 预设数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-css-presets-v1'))).toBe(malformed);
+  await page.reload();
+  await expect(page.locator('[data-css-storage-warning]')).toContainText('原始 CSS 预设数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-css-presets-v1'))).toBe(malformed);
+});
