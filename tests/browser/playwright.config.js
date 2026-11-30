@@ -5,7 +5,6 @@ const repositoryRoot = path.resolve(__dirname, '../..');
 module.exports = defineConfig({
   testDir: '.',
   testMatch: '**/*.spec.js',
-  testIgnore: '**/responsive-layout.spec.js',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -19,6 +18,10 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure'
   },
   projects: [
+    {
+      name: 'functional-browser',
+      testMatch: /^(?!.*responsive-layout\.spec\.js$).*\.spec\.js$/
+    },
     {
       name: 'responsive-320x568',
       testMatch: '**/responsive-layout.spec.js',
