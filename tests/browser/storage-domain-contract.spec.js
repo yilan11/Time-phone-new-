@@ -318,3 +318,14 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('malformed music storage is preserved and music writes are blocked', async ({ page }) => {
+  const malformed = '{broken-music-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-music-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect(page.locator('#app-music .music-status')).toContainText('原始音乐数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-music-v1'))).toBe(malformed);
+  await page.reload();
+  await expect(page.locator('#app-music .music-status')).toContainText('原始音乐数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-music-v1'))).toBe(malformed);
+});
