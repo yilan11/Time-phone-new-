@@ -318,3 +318,16 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('malformed wallet storage is preserved and wallet writes are blocked', async ({ page }) => {
+  const malformed = '{"version":1,"balance":100,"hidden":false,"transactions":"bad","cards":[]}';
+  await page.addInitScript(value => localStorage.setItem('snowfall-wallet-v1', value), malformed);
+  await page.goto('/index.html');
+  await page.evaluate(() => window.walletOpen());
+  await expect(page.locator('#walletContent .wallet-notice')).toContainText('原始钱包数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'))).toBe(malformed);
+  await page.reload();
+  await page.evaluate(() => window.walletOpen());
+  await expect(page.locator('#walletContent .wallet-notice')).toContainText('原始钱包数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'))).toBe(malformed);
+});
