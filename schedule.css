@@ -4,7 +4,9 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans SC",sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .app{max-width:620px;margin:auto;padding:10px 10px calc(24px + env(safe-area-inset-bottom))}
-.tt-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.tt-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tt-tools{display:flex;gap:6px;flex:none}
 .sub{font-size:12px;color:var(--muted)}
 .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;padding:0 14px;border-radius:999px;font:inherit;font-size:14px;font-weight:400;cursor:pointer}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -14,7 +16,6 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-
 .btn.icon{width:44px;padding:0;display:grid;place-items:center}
 .btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
-.toolbar2{display:flex;justify-content:flex-end;margin-bottom:10px}
 .weeklabel{font-size:14px;font-weight:600}
 .weeknav{display:flex;gap:6px}
 .gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 4px 16px rgba(47,69,89,.05);-webkit-overflow-scrolling:touch}
@@ -61,3 +62,14 @@ textarea{min-height:72px;resize:vertical}
 .toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);padding:10px 16px;border-radius:999px;font-size:13px;display:none;z-index:30;max-width:90%;text-align:center}
 @media(max-width:420px){.app{padding:8px 6px calc(20px + env(safe-area-inset-bottom))}.btn.small{padding:0 10px;font-size:13px}.weeknav{gap:4px}.timecell{font-size:10px}.course{padding:3px 3px}.course strong{font-size:10px}.course .detail{font-size:9px}.weekday{font-size:9px}.weekday .date{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* 背景图：初始为 snowfall-assets/schedule-bg.jpg，可换成自己的图片或不用 */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--tt-bg,none) center/cover no-repeat;pointer-events:none}
+:root[data-theme="dark"] body::before{background:linear-gradient(rgba(20,26,33,.78),rgba(20,26,33,.78)),var(--tt-bg,none) center/cover no-repeat}
+:root.has-bg body{background:transparent}
+:root.has-bg{--card:rgba(255,255,255,.72);--panel:rgba(238,243,248,.72)}
+:root.has-bg[data-theme="dark"]{--card:rgba(33,43,53,.72);--panel:rgba(27,35,44,.78)}
+:root.has-bg .sheet{background:var(--bg)}
+:root.has-bg .gridwrap{backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.bgpreview{height:180px;border:1px solid var(--line);border-radius:14px;background:var(--bg) center/cover no-repeat;display:grid;place-items:center;overflow:hidden}
+.bgpreview-card{background:rgba(255,255,255,.72);color:#2f4559;border-radius:10px;padding:8px 14px;font-size:13px}

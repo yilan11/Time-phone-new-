@@ -139,9 +139,40 @@ $('saveSettings').onclick=()=>{
   const bs=settings,bc=courses;settings=draft;courses=courses.filter(c=>!dropped.includes(c)).map(c=>endOf(c)>=settings[c.day].length?Object.assign({},c,{periodEnd:settings[c.day].length-1}):c);
   if(!save()){settings=bs;courses=bc;return}draft=null;close('settingsOverlay');render();toast('课节设置已保存')};
 
+// ---------- 背景图（初始图 + 自选图片存 IndexedDB，不进 localStorage） ----------
+const BG_DEFAULT='snowfall-assets/schedule-bg.jpg',BG_DB='snowfall-schedule-bg-v1',BG_STORE='images',BG_ID='background';
+let bgUrl='',pending=null,pendingUrl='';
+function idb(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const r=indexedDB.open(BG_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(BG_STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbGet(){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction(BG_STORE).objectStore(BG_STORE).get(BG_ID);q.onsuccess=()=>{res(q.result||null);db.close()};q.onerror=()=>{rej(q.error);db.close()}})}
+async function idbPut(blob){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction(BG_STORE,'readwrite');t.objectStore(BG_STORE).put(blob,BG_ID);t.oncomplete=()=>{db.close();res()};t.onerror=t.onabort=()=>{db.close();rej(t.error)}})}
+function setBgVar(url){const r=document.documentElement;if(url){r.style.setProperty('--tt-bg',`url("${url}")`);r.classList.add('has-bg')}else{r.style.removeProperty('--tt-bg');r.classList.remove('has-bg')}}
+async function applyBg(){const mode=prefs.bg||'default';if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=''}
+  if(mode==='none'){setBgVar('');return}
+  if(mode==='custom'){try{const b=await idbGet();if(b instanceof Blob){bgUrl=URL.createObjectURL(b);setBgVar(bgUrl);return}}catch{}toast('没找到自选背景，先显示初始背景')}
+  setBgVar(BG_DEFAULT)}
+async function shrink(file){ // 压缩到长边 1600，减少占用
+  const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',.85))}finally{URL.revokeObjectURL(url)}}
+function showPreview(){const box=$('bgPreview');if(pendingUrl){URL.revokeObjectURL(pendingUrl);pendingUrl=''}
+  let u='';if(pending.mode==='default')u=BG_DEFAULT;else if(pending.mode==='custom'){if(pending.blob){pendingUrl=URL.createObjectURL(pending.blob);u=pendingUrl}else u=bgUrl||BG_DEFAULT}
+  box.style.backgroundImage=u?`url("${u}")`:'none'}
+$('bgBtn').onclick=()=>{pending={mode:prefs.bg||'default',blob:null};showPreview();open('bgOverlay')};
+function closeBg(){pending=null;if(pendingUrl){URL.revokeObjectURL(pendingUrl);pendingUrl=''}close('bgOverlay')}
+$('bgCancel').onclick=closeBg;$('bgOverlay').onclick=e=>{if(e.target===$('bgOverlay'))closeBg()};
+$('bgAlbum').onclick=()=>$('bgFile').click();$('bgCamera').onclick=()=>$('bgCam').click();
+const pick=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(!/^image\//.test(f.type)){toast('请选择图片');return}
+  try{pending={mode:'custom',blob:await shrink(f)};showPreview()}catch{toast('这张图片读不出来，换一张试试')}};
+$('bgFile').onchange=pick;$('bgCam').onchange=pick;
+$('bgDefault').onclick=()=>{pending={mode:'default',blob:null};showPreview()};
+$('bgNone').onclick=()=>{pending={mode:'none',blob:null};showPreview()};
+$('bgSave').onclick=async()=>{if(readOnly){toast('未保存：原数据受保护');return}
+  if(pending.mode==='custom'&&pending.blob){try{await idbPut(pending.blob)}catch{toast('保存失败：浏览器存不下这张图片');return}}
+  const before=prefs.bg;prefs.bg=pending.mode;if(!save()){prefs.bg=before;return}closeBg();await applyBg();toast('背景已更换')};
+
 // ---------- 损坏数据备份 ----------
 $('copyRaw').onclick=async()=>{try{await navigator.clipboard.writeText(rawBad||'');toast('原始数据已复制')}catch{const t=document.createElement('textarea');t.value=rawBad||'';document.body.append(t);t.select();try{document.execCommand('copy');toast('原始数据已复制')}catch{toast('复制失败')}t.remove()}};
 
-load();applyTheme();render();
+load();applyTheme();applyBg();render();
 window.__snowTimetable={get:()=>clone({courses,settings,prefs,readOnly})}; // 只读，供测试/调试查看
 })();
