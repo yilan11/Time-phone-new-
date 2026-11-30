@@ -327,13 +327,13 @@ test('malformed standalone widget storage is preserved and widget writes are blo
     const widget = window.snowInsWidgets.todo();
     document.body.append(widget.node);
   });
-  await expect(page.locator('[data-inswidgets-storage-warning]').first()).toContainText('原始小组件数据无法读取');
+  await expect(page.locator('[data-inswidgets-storage-warning]').first().first()).toContainText('原始小组件数据无法读取');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-inswidgets-v1'))).toBe(malformed);
   await page.reload();
   await page.evaluate(() => {
     const widget = window.snowInsWidgets.polaroid();
     document.body.append(widget.node);
   });
-  await expect(page.locator('[data-inswidgets-storage-warning]')).toContainText('原始小组件数据无法读取');
+  await expect(page.locator('[data-inswidgets-storage-warning]').first()).toContainText('原始小组件数据无法读取');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-inswidgets-v1'))).toBe(malformed);
 });
