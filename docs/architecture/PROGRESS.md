@@ -351,4 +351,4 @@ This correction supersedes earlier next-step notes that described filter removal
 - No further runtime refactor or broad migration is authorized by this closeout. Architecture governance is paused after this record. PR #1 remains Open/Draft and unmerged; formal `main` remains at `1d88947a235a2ab5ea2275f48cde792aefae3322`.
 - Timetable HTML adaptation is separate product work: use a new independent branch based on the V4 baseline, first inspect and verify `timetable.v1` data compatibility, and do not include it in PR #1.
 
-- 2026-12-01 通讯美化：内置整套预设「泛黄信纸」；新增通讯分区「通讯页背景」(page，加性字段)；分区 CSS 前缀加 4 个 :not(#id) 以压过 ins.css 的 3-ID 规则（此前顶栏/按键分区不生效）。theme-parts.js ?v=3。本地 Playwright 52/52，架构检查通过；真机未测。
+- 2026-12-01 通讯美化：内置整套预设改为「旧书钥匙」（用户提供的旧书钥匙照片作聊天背景 snowfall-assets/comm-retro-keys.jpg，低饱和烟褐配色，拱窗头像）；新增 theme-deco.css 与通讯分区可选字段 deco（白名单 medieval：鸢尾花发送键、钥匙资料键、气泡角花、时间分隔线）；新增通讯分区「通讯页背景」(page)；分区 CSS 前缀加 4 个 :not(#id) 压过 ins.css。旧数据无 deco 时行为不变。真机未测。

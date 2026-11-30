@@ -41,6 +41,8 @@ const GROUPS={
 const PROPS=new Set(['background','background-color','background-image','background-size','background-position','background-repeat','color','border','border-color','border-width','border-style','border-radius','box-shadow','text-shadow','font-size','font-weight','font-family','font-style','letter-spacing','line-height','opacity','padding','backdrop-filter','-webkit-backdrop-filter','text-align']);
 const FUNCS=new Set(['rgb','rgba','hsl','hsla','linear-gradient','radial-gradient','repeating-linear-gradient','repeating-radial-gradient','conic-gradient','blur','saturate','brightness','contrast']);
 const MAX=2000;
+/* 装饰图案（代码里写好的中世纪线条图标等，见 theme-deco.css），只能是清单里的名字 */
+const DECOS=new Set(['medieval']);
 function parse(src){
   src=String(src||'');if(src.length>MAX)throw Error(`最多 ${MAX} 个字符`);
   const css=src.replace(/\/\*[\s\S]*?\*\//g,'');
@@ -71,17 +73,20 @@ function cssFor(g,src){
 function apply(g,src){
   const id='snowParts-'+g;let st=$(id);if(!st){st=el('style');st.id=id;document.head.append(st)}
   st.textContent=cssFor(g,src||data[g]);
+  if(g==='comm'){const d=(src||data[g]).deco;if(DECOS.has(d))document.documentElement.dataset.commDeco=d;else delete document.documentElement.dataset.commDeco}
 }
 for(const g in GROUPS)apply(g);
 function saveGroup(g,next){try{localStorage.setItem(GROUPS[g].key,JSON.stringify(next))}catch{return '保存失败：存储空间不足（背景图太大可以换一张小一点的）'}data[g]=next;apply(g);return ''}
-function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel)o.bgImage=bgDraft[g]!==undefined?bgDraft[g]:(data[g].bgImage||'');return o}
+function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel)o.bgImage=bgDraft[g]!==undefined?bgDraft[g]:(data[g].bgImage||'');if(g==='comm'){const d=decoDraft[g]!==undefined?decoDraft[g]:data[g].deco;if(DECOS.has(d))o.deco=d}return o}
+const decoDraft={};
 const bgDraft={};
+async function assetToData(path){const r=await fetch(path);if(!r.ok)throw Error('HTTP '+r.status);const b=await r.blob();return await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).replace(/^data:image\/jpg;/,'data:image/jpeg;'));f.onerror=no;f.readAsDataURL(b)})}
 window.snowThemeParts={GROUPS,parse,apply,draft,cssFor,data:()=>data,save:saveGroup};
 window.snowDesktopParts={apply:src=>apply('desk',src),parse,PARTS:GROUPS.desk.parts,draft:()=>draft('desk')};
 if(isPreview)return;
 
 /* ---------- 内置整套预设（只读，选中后先预览，点保存才应用） ---------- */
-const BUILTIN={comm:[{name:'泛黄信纸（内置）',data:{"top": "background: #efe1c0; color: #3b2f22; box-shadow: 0 1px 0 #d6c096; font-family: serif; letter-spacing: 1px;", "bg": "background-color: #f3e5c6; background-image: radial-gradient(circle at 18% 8%, rgba(255,251,238,.75), rgba(255,251,238,0) 55%), radial-gradient(circle at 88% 92%, rgba(186,140,80,.28), rgba(186,140,80,0) 50%), repeating-linear-gradient(180deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 31px, rgba(150,118,76,.16) 31px, rgba(150,118,76,.16) 32px);", "mine": "background: #e7d3a6; color: #3b2f22; border: 1px solid #c8ad7c; border-radius: 3px; box-shadow: 2px 2px 0 rgba(120,88,48,.18); font-family: Courier New, serif; letter-spacing: .5px; line-height: 1.7;", "theirs": "background: #fbf3df; color: #3b2f22; border: 1px dashed #bfa274; border-radius: 3px; box-shadow: 2px 2px 0 rgba(120,88,48,.12); font-family: Courier New, serif; letter-spacing: .5px; line-height: 1.7;", "time": "color: #977f58; font-size: 10px; font-style: italic; font-family: Courier New, serif; letter-spacing: 1px;", "name": "color: #3b2f22; font-family: serif; letter-spacing: 2px;", "face": "border: 3px solid #fbf3df; border-radius: 2px; box-shadow: 0 0 0 1px #b99c6c, 2px 3px 6px rgba(90,60,30,.22);", "input": "background: #efe1c0; box-shadow: 0 -1px 0 #d6c096; border-radius: 0;", "buttons": "background: #3b2f22; color: #f3e5c6; border-radius: 999px;", "list": "background: rgba(251,243,223,.8); border-radius: 0; box-shadow: inset 0 -1px 0 rgba(160,128,86,.3); font-family: serif;", "tabs": "background: #efe1c0; color: #6b5639; box-shadow: 0 -1px 0 #d6c096;", "packet": "background: linear-gradient(135deg, #b25640, #8b3a2b); color: #fbefd6; border: 1px dashed #efd6a4; border-radius: 4px;", "page": "background-color: #f3e5c6; background-image: radial-gradient(circle at 15% 0%, rgba(255,251,238,.8), rgba(255,251,238,0) 60%), radial-gradient(circle at 90% 100%, rgba(186,140,80,.25), rgba(186,140,80,0) 55%);"}}]};
+const BUILTIN={comm:[{name:'旧书钥匙（内置）',bgAsset:'snowfall-assets/comm-retro-keys.jpg',data:{"top": "background: rgba(38,32,28,.78); color: #ece5da; backdrop-filter: blur(10px); box-shadow: 0 1px 0 rgba(200,184,160,.22); font-family: serif; letter-spacing: 1px;", "page": "background-color: #2b2521; background-image: radial-gradient(circle at 20% 0%, rgba(120,100,82,.35), rgba(120,100,82,0) 60%), radial-gradient(circle at 90% 100%, rgba(90,70,58,.4), rgba(90,70,58,0) 55%);", "bg": "background-color: #2b2521;", "mine": "background: rgba(222,212,198,.93); color: #2f2924; border: 1px solid rgba(255,255,255,.45); border-radius: 16px 16px 4px 16px; box-shadow: 0 6px 16px rgba(20,14,10,.28); font-family: serif; line-height: 1.75;", "theirs": "background: rgba(246,242,236,.92); color: #2f2924; border: 1px solid rgba(255,255,255,.55); border-radius: 16px 16px 16px 4px; box-shadow: 0 6px 16px rgba(20,14,10,.24); font-family: serif; line-height: 1.75;", "time": "color: #dcd2c5; font-size: 10px; font-style: italic; letter-spacing: 1px; text-shadow: 0 1px 3px rgba(0,0,0,.6);", "name": "color: #ece5da; font-family: serif; letter-spacing: 2px;", "face": "border: 1px solid rgba(214,200,180,.75); border-radius: 50% 50% 8px 8px; box-shadow: 0 0 0 3px rgba(38,32,28,.65), 0 4px 10px rgba(0,0,0,.3);", "input": "background: rgba(38,32,28,.82); backdrop-filter: blur(10px); box-shadow: 0 -1px 0 rgba(200,184,160,.22); border-radius: 0;", "buttons": "background: #3a322b; color: #ece5da; border: 1px solid #a8957d; border-radius: 999px; box-shadow: inset 0 0 0 2px #3a322b, inset 0 0 0 3px rgba(200,180,150,.45), 0 3px 8px rgba(0,0,0,.25);", "list": "background: rgba(246,242,236,.06); color: #cfc5b8; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(214,200,180,.16);", "tabs": "background: rgba(38,32,28,.92); color: #cfc5b8; box-shadow: 0 -1px 0 rgba(200,184,160,.2);", "packet": "background: linear-gradient(135deg, #7d5a4f, #5b3f37); color: #efe6da; border: 1px solid #b59a82; border-radius: 10px;", "deco": "medieval"}}]};
 
 /* ---------- 整套预设（可切换） ---------- */
 const SETS='snowfall-theme-sets-v1';
@@ -89,7 +94,7 @@ const loadSets=()=>load(SETS);const storeSets=v=>{try{localStorage.setItem(SETS,
 const stamp=()=>{const d=new Date();return `${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 
 /* ---------- 每一页的界面 ---------- */
-function fill(g,src){GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);if(t)t.value=src[p.id]||''});if(g==='desk'&&typeof src.global==='string'&&$('beautyGlobalCSS'))$('beautyGlobalCSS').value=src.global;if(GROUPS[g].bgSel){bgDraft[g]=okImage(src.bgImage)?src.bgImage:'';showBg(g)}
+function fill(g,src){GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);if(t)t.value=src[p.id]||''});if(g==='desk'&&typeof src.global==='string'&&$('beautyGlobalCSS'))$('beautyGlobalCSS').value=src.global;if(GROUPS[g].bgSel){bgDraft[g]=okImage(src.bgImage)?src.bgImage:'';showBg(g)}if(g==='comm')decoDraft[g]=DECOS.has(src.deco)?src.deco:'';
   const pane=$(GROUPS[g].pane);if(pane)pane.dispatchEvent(new Event('input',{bubbles:true}))}
 function showBg(g){const im=$(`bgimg-${g}`);if(!im)return;const v=bgDraft[g]!==undefined?bgDraft[g]:data[g].bgImage;if(okImage(v)){im.src=v;im.hidden=false}else{im.removeAttribute('src');im.hidden=true}}
 async function shrink(file,max=1080){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}finally{URL.revokeObjectURL(url)}}
@@ -105,7 +110,9 @@ function build(g){
   io.append(el('span','tp-label','导入 / 导出（全部美化）'),ex,im,exMenu);
   const st=el('p','theme-note tp-status');st.setAttribute('role','status');
   function refreshSets(pick){const list=loadSets()[g]||[];sel.replaceChildren(el('option','',list.length?'切换到…':'还没有整套预设'));sel.options[0].value='';(BUILTIN[g]||[]).forEach((s,i)=>{const o=el('option','',s.name);o.value='b'+i;sel.append(o)});if(!list.length&&(BUILTIN[g]||[]).length)sel.options[0].textContent='切换到…';list.forEach((s,i)=>{const o=el('option','',s.name);o.value=i;sel.append(o)});sel.value=pick!==undefined?String(pick):''}
-  sel.onchange=()=>{const list=loadSets()[g]||[];const s=sel.value[0]==='b'?(BUILTIN[g]||[])[+sel.value.slice(1)]:list[+sel.value];if(!s)return;fill(g,s.data);st.textContent=`已切换到「${s.name}」，预览里看看，满意就点保存。`};
+  sel.onchange=()=>{const list=loadSets()[g]||[];const s=sel.value[0]==='b'?(BUILTIN[g]||[])[+sel.value.slice(1)]:list[+sel.value];if(!s)return;
+    if(s.bgAsset){st.textContent='正在载入背景图…';assetToData(s.bgAsset).then(img=>{fill(g,{...s.data,bgImage:img});st.textContent=`已切换到「${s.name}」，预览里看看，满意就点保存。`}).catch(()=>{fill(g,s.data);st.textContent='背景图没载入成功，其他部分已切换。'});return}
+    fill(g,s.data);st.textContent=`已切换到「${s.name}」，预览里看看，满意就点保存。`};
   sv.onclick=()=>{const all=loadSets();const list=all[g]||[];const def=`${G.name}预设 ${list.length+1} · ${stamp()}`;const name=prompt('预设名字（不改就用默认名字）',def);if(name===null)return;
     const d=draft(g);if(g==='desk'&&$('beautyGlobalCSS'))d.global=$('beautyGlobalCSS').value;list.push({name:(name.trim()||def).slice(0,30),data:d,at:Date.now()});all[g]=list.slice(-30);if(storeSets(all)){refreshSets(all[g].length-1);st.textContent='已存为整套预设。'}};
   rn.onclick=()=>{if(sel.value[0]==='b'){st.textContent='内置预设不能改名或删除，可以先保存再「存为整套预设」变成自己的。';return}const all=loadSets();const s=(all[g]||[])[+sel.value];if(!s){st.textContent='先在下拉框选一个预设';return}const v=prompt('新名字',s.name);if(v&&v.trim()){s.name=v.trim().slice(0,30);storeSets(all);refreshSets(+sel.value)}};
@@ -127,9 +134,10 @@ function build(g){
   const st2=el('p','theme-note tp-status');st2.setAttribute('role','status');box.append(st2);
   function doSave(quiet){const next={},bad=[];G.parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);const v=t.value.trim();try{parse(v);t.removeAttribute('aria-invalid');if(v)next[p.id]=v}catch(e){bad.push(p.name+'：'+e.message);t.setAttribute('aria-invalid','true')}});
     if(G.bgSel){const b=bgDraft[g]!==undefined?bgDraft[g]:data[g].bgImage;if(okImage(b))next.bgImage=b}
+    if(g==='comm'){const d=decoDraft[g]!==undefined?decoDraft[g]:data[g].deco;if(DECOS.has(d))next.deco=d}
     if(bad.length){st2.textContent='没保存，'+bad.join('；');return false}const err=saveGroup(g,next);if(err){st2.textContent=err;return false}if(!quiet)st2.textContent='已保存并应用。';return true}
   save.onclick=()=>doSave(false);
-  clr.onclick=()=>{if(!confirm(`清空${G.name}的分区 CSS？`))return;G.parts.forEach(p=>$(`part-${g}-${p.id}`).value='');if(G.bgSel)bgDraft[g]='';showBg(g);doSave(false)};
+  clr.onclick=()=>{if(!confirm(`清空${G.name}的分区 CSS？`))return;G.parts.forEach(p=>$(`part-${g}-${p.id}`).value='');if(G.bgSel)bgDraft[g]='';if(g==='comm')decoDraft[g]='';showBg(g);doSave(false)};
   if(g==='desk'){const form=total.closest('form');if(form)form.addEventListener('submit',()=>doSave(true))}
   split.onclick=()=>aiSplit(g,total,st);
   // 放的位置：桌面放在「全局主题 CSS」后面，其他放在模板后面
@@ -240,6 +248,7 @@ async function importFile(f){
   const bad=[];
   for(const g in GROUPS){const src=b[g]||{};const next={};for(const p of GROUPS[g].parts){const v=String(src[p.id]||'').trim();if(!v)continue;try{parse(v);next[p.id]=v}catch{bad.push(GROUPS[g].name+'·'+p.name)}}
     if(GROUPS[g].bgSel&&okImage(src.bgImage))next.bgImage=src.bgImage;
+    if(g==='comm'&&DECOS.has(src.deco))next.deco=src.deco;
     if(Object.keys(next).length||b[g]){saveGroup(g,next);fill(g,next)}}
   if(b.desk&&typeof b.desk.global==='string'&&b.desk.global.trim()){
     const owner=window.snowfallTheme;
