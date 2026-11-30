@@ -318,3 +318,15 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+test('malformed theme storage is preserved and theme save controls are disabled', async ({ page }) => {
+  const malformed = '{broken-theme-data';
+  await page.addInitScript(value => localStorage.setItem('little-phone-beauty-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect(page.locator('.theme-storage-warning')).toContainText('原始主题数据无法读取');
+  await expect(page.locator('#beautyForm [type="submit"]')).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('little-phone-beauty-v1'))).toBe(malformed);
+  await page.reload();
+  await expect(page.locator('.theme-storage-warning')).toContainText('原始主题数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('little-phone-beauty-v1'))).toBe(malformed);
+});
