@@ -70,12 +70,12 @@ The communications runtime and its persisted data remain a high-risk compatibili
 
 | Widget | Key(s) | Owner | Representation | Version / notes | Settings backup |
 |---|---|---|---|---|---|
-| Photo widget | `pwImg1`, `pwImg2`, `pwName1`, `pwName2` | `pw.html` markup + `photo-widget-runtime.js` | Raw text values and image data URLs | Shared mechanics only; page owns distinct keys | Included |
-| Polaroid widget | `plImg1`, `plImg2`, `plTxt` | `pl.html` + shared photo runtime | Raw text values and image data URLs | Shared mechanics only; page owns distinct keys | Included |
-| Photo collage widget | `dcImg1`, `dcImg2` | `dc.html` + shared photo runtime | Image data URLs | Shared mechanics only; page owns distinct keys | **Not included** |
-| Note widget | `ntText` | `nt.html` | Raw text | No version | **Not included** |
-| Vertical text panel | `nwText`, `nwColor` | `nw.html` | Raw text and CSS hex color | No version | **Not included** |
-| Weekly check-in | `wkTitle`, dynamic `wkDone-YYYY-M-D` | `wk.html` | Raw title text; seven-character `0/1` completion string keyed by Monday date | Dynamic per-week namespace; old week keys are not automatically pruned | **Not included** |
+| Photo widget | `pwImg1`, `pwImg2`, `pwName1`, `pwName2` | `widgets/pw.html` inline script | Raw text values and image data URLs | Page-local inline persistence/event logic; no shared runtime file exists | Included by the current `OURS` allow-pattern |
+| Polaroid widget | `plImg1`, `plImg2`, `plTxt` | `widgets/pl.html` inline script | Raw text values and image data URLs | Page-local inline persistence/event logic; no shared runtime file exists | Included by the current `OURS` allow-pattern |
+| Photo collage widget | `dcImg1`, `dcImg2` | `widgets/dc.html` inline script | Image data URLs | Page-local inline persistence/event logic; no shared runtime file exists | Included by the current `OURS` allow-pattern |
+| Note widget | `ntText` | `widgets/nt.html` inline script | Raw text | Page-local inline persistence | Included by the current `OURS` allow-pattern (`ntText`) |
+| Vertical text panel | `nwText`, `nwColor` | `widgets/nw.html` inline script | Raw text and CSS hex color | Page-local inline persistence | Included by the current `OURS` allow-pattern (`nw`) |
+| Weekly check-in | `wkTitle`, dynamic `wkDone-YYYY-M-D` | `widgets/wk.html` inline script | Raw title text; seven-character `0/1` completion string keyed by Monday date | Dynamic per-week namespace; old week keys are not automatically pruned | Included by the current `OURS` allow-pattern (`wk`) |
 | Link card | none found | `lc.html` | No direct localStorage access | No persistence contract currently identified | N/A |
 
 ## 5. Storage adapters and ownership seams
@@ -84,7 +84,7 @@ The communications runtime and its persisted data remain a high-risk compatibili
 2. **Tarot adapter:** `tarot.html` prefers `RAIN.storage`, then localStorage. Its adapter is tolerant and swallows write failures; tests must distinguish adapter success from fallback.
 3. **Theater adapter:** `theater.html` creates its own `window.rain.storage` backed by that page's localStorage. It is not automatically the same persistence domain as the parent shell.
 4. **Backup importer:** `settings.js` coordinates privileged multi-domain restore and compensating rollback. The `little-phone-api-v1` domain delegates both apply and rollback to `app.js` through `snowfallApiConfig.restoreRaw()` so persisted and in-memory API state stay aligned. Import snapshots matching localStorage keys and the calendar photo Blob before writes, then performs compensating rollback on failure. Because localStorage and IndexedDB do not share an atomic transaction, rollback can itself fail; the importer reports exact affected keys. Per-domain schema validation remains incomplete.
-5. **Backup coverage gap:** the current exporter scans localStorage keys matching `/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes)/i`. This omits  Whether these domains should join user backup is a product decision; do not silently expand or change the backup format.
+5. **Backup allow-pattern:** the current exporter uses `/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes|pw|pl|dc|ntText$|nw|wk|rain_theater_studio_v1$|theater_theme$)/i` and excludes `snowfall-errorlog-v1`. This includes the listed standalone widget keys and theater mirrors. The allow-pattern is a compatibility contract; do not silently expand or change it.
 6. **Large binary data:** themes, profiles, masks, wardrobe, music and widgets may contain data URLs inside localStorage JSON. Calendar photo is a Blob in IndexedDB. Storage quota and backup size limits need explicit domain-specific handling.
 
 
