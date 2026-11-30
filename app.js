@@ -2,9 +2,12 @@
 const KEY='little-phone-demo-v1';
 const initial=()=>({messages:[{mine:false,text:'今天路过一家旧书店，看到一本夹着车票的书。忽然很想跟你讲。',time:Date.now()}],posts:[{id:'daily',type:'日常',text:'傍晚路过旧书店，门口的风铃响了好久。买了杯热的，坐着看了一会儿人来人往。',likes:0,liked:false,comments:[]},{id:'story',type:'剧情事件',text:'在一本旧书里发现了一张没有目的地的车票，背面写着：「明天六点，来车站。」\n我有点好奇。你觉得我该去看看吗？',likes:0,liked:false,comments:[],choice:null}],notices:[{text:'阿遥发来一条消息',target:'chat',read:false},{text:'阿遥发布了一条日常动态',target:'feed',read:false},{text:'有一件与旧书店有关的事等你回应',target:'feed',read:false}]});
 let state;
+// If communications storage is unreadable, freeze writes to the shared legacy app snapshot too.
+// Startup fallback messages must never be persisted over the pre-existing snapshot.
+let commStorageUnreadable=false;
 try {const saved=JSON.parse(localStorage.getItem(KEY));state=saved&&Array.isArray(saved.messages)&&Array.isArray(saved.posts)&&Array.isArray(saved.notices)?saved:initial()}catch{state=initial()}
 const $=id=>document.getElementById(id);
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){console.warn('本地保存失败：',e);alert('浏览器没有成功保存数据；关闭页面后可能丢失。')}}
+function save(){if(commStorageUnreadable)return;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){console.warn('本地保存失败：',e);alert('浏览器没有成功保存数据；关闭页面后可能丢失。')}}
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node}
 function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));if(id==='chat'){state.notices.filter(n=>n.target==='chat').forEach(n=>n.read=true);renderNotices();save();$('messages').scrollTop=$('messages').scrollHeight}if(id==='encounter'){$('storyScroll').scrollTop=$('storyScroll').scrollHeight}if(id==='feed'){state.notices.filter(n=>n.target==='feed').forEach(n=>n.read=true);renderNotices();save()}}
 document.querySelectorAll('[data-go]').forEach(b=>{b.addEventListener('click',()=>go(b.dataset.go));if(b.getAttribute('role')==='button')b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(b.dataset.go)}})});
@@ -136,7 +139,6 @@ fillStoryConfig();renderStory();
 // 通讯：独立角色、会话、个人资料；不提供真实通讯或支付。
 const COMM_KEY='little-phone-communications-v1';
 let comm={contacts:[{id:'ayao',name:'阿遥',persona:'温和自然，喜欢旧书店的年轻店主。',messages:state.messages,unread:!state.notices.filter(n=>n.target==='chat').every(n=>n.read)}],profile:{name:'我',account:'local-user',status:''}};
-let commStorageUnreadable=false;
 try{
  const raw=localStorage.getItem(COMM_KEY);
  if(raw!==null){
@@ -154,7 +156,7 @@ let commTab='messages',activeContact='kk';
 state.messages=comm.contacts.find(c=>c.id==='kk').messages;
 let commPersistenceBlocked=commStorageUnreadable,commPersistenceWarningShown=false;
 if(!commPersistenceBlocked){try{localStorage.setItem(COMM_KEY,JSON.stringify(comm))}catch{commPersistenceBlocked=true}}
-try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}
+if(!commStorageUnreadable){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
 
 function commPersist(){if(commPersistenceBlocked){if(!commPersistenceWarningShown){commPersistenceWarningShown=true;commInfo('通讯数据保护中',commStorageUnreadable?'检测到已有通讯数据无法按当前结构读取。为避免覆盖原始记录，本次页面已暂停通讯保存；请先导出或备份原始数据，再检查兼容格式。':'启动迁移写入失败。为避免覆盖原始记录，本次页面已暂停通讯保存；请先备份原始数据，再重新加载。')}return false}const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));return true}catch{commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。');return false}}
 window.commPersist=commPersist;
