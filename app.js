@@ -163,11 +163,6 @@ if(!comm.contacts.some(c=>c.id==='ayao')){
   try{
    const migratedSnapshot=JSON.stringify(state);
    if(localStorage.getItem(KEY)!==migratedSnapshot)localStorage.setItem(KEY,migratedSnapshot);
-   window.__feedMigrationDebug={
-    hasSavedDemoSnapshot,
-    communicationsUnreadable:commStorageUnreadable,
-    persistedPostIds:JSON.parse(localStorage.getItem(KEY)||'null')?.posts?.map(post=>post.id)||null
-   };
   }catch(e){console.warn('朋友圈演示数据迁移保存失败：',e)}
  }
  renderPosts();renderNotices();
