@@ -324,3 +324,10 @@ This correction supersedes earlier next-step notes that described filter removal
 - Extended `scripts/check-architecture.mjs` to require the `little-phone-api-v1` key to appear in exactly one runtime JavaScript file (`app.js`) and require the narrow owner restore API. This turns the just-completed ownership boundary into an enforceable CI rule.
 - Updated the task pool: this specific owner seam is closed; broader backup restore for other domains remains open until per-domain schema validation and rollback contracts are defined.
 - The latest static-check and browser workflows must validate the new commits. The previous browser run had not yet completed when this note was written; no unverified pass is claimed.
+
+
+## Static owner-check calibration (2026-11-30)
+
+- The first CI attempt correctly exposed that the new owner check was too broad: `settings.js` must reference the API key to delegate privileged restore, so counting every key-name reference incorrectly treated a legitimate consumer as a second owner.
+- Narrowed the rule to prohibit literal-key `localStorage.setItem/removeItem` calls in runtime JavaScript while requiring the canonical key declaration and explicit `restoreRaw` owner API in `app.js`. This matches the actual contract: references may exist in consumers; direct persistence writes must not bypass the owner.
+- The intermediate static-check failures were checker defects, not runtime behavior regressions. The corrected checker is committed as `44999656cde0d5a9d079552d27b067120900a72e`; its CI result is pending.
