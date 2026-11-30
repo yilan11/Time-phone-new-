@@ -331,3 +331,12 @@ This correction supersedes earlier next-step notes that described filter removal
 - The first CI attempt correctly exposed that the new owner check was too broad: `settings.js` must reference the API key to delegate privileged restore, so counting every key-name reference incorrectly treated a legitimate consumer as a second owner.
 - Narrowed the rule to prohibit literal-key `localStorage.setItem/removeItem` calls in runtime JavaScript while requiring the canonical key declaration and explicit `restoreRaw` owner API in `app.js`. This matches the actual contract: references may exist in consumers; direct persistence writes must not bypass the owner.
 - The intermediate static-check failures were checker defects, not runtime behavior regressions. The corrected checker is committed as `44999656cde0d5a9d079552d27b067120900a72e`; its CI result is pending.
+
+## Data-safety checkpoint — communications restore and profile links (2026-11-30)
+
+- Latest prior communications malformed-import guard commit `95162d4b8ecb4ca3b104adab5768e8a4a7799245` passed Architecture checks and Browser smoke. The new regression test verifies an imported communications value with an unsupported contact shape remains byte-for-byte unchanged in localStorage rather than being replaced by startup defaults; the page now surfaces a clear protected-data warning.
+- Added a further profile/communications linkage fixture in `profiles-masks-contract.spec.js`: a profile with missing `commId` receives a valid generated ID, the backfill remains stable across reloads, and an already-linked communications contact retains its `profileId`, legacy `commId`, messages and unknown extension fields.
+- Latest commit: `8ed7cecc80b92e8836665677c9a03776c46c7b3d`. Architecture check run `46412174253` passed. Browser smoke runs `46412174400` and `46412184921` were still in progress at the time of this checkpoint; do not treat the new profile-link test as validated until one completes successfully.
+- This is additive test coverage; no profile or communications schema, key, or migration was changed. Non-KK contacts and groups remain supported. No real user data was accessed.
+- Remaining P0 boundary: backup import still performs generic cross-domain writes for all domains except the main text API; strict per-domain validation and a consistent malformed-data recovery policy remain open. The broader recovery-policy decision is still product-level and must not be silently implemented.
+- Protection: formal `main` remains unchanged; PR #1 remains Draft and unmerged.
