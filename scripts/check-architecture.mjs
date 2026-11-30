@@ -110,10 +110,10 @@ const directApiConfigWrites = runtimeJs
   .map(path => relative(root, path).replaceAll('\\\\', '/'));
 const ownerSource = readFileSync(join(root, 'app.js'), 'utf8');
 if (directApiConfigWrites.length) {
-  errors.push(`little-phone-api-v1 must not be written by literal-key storage calls outside its owner API; found: \${directApiConfigWrites.join(', ')}`);
+  errors.push(`little-phone-api-v1 must not be written by literal-key storage calls outside its owner API; found: ${directApiConfigWrites.join(', ')}`);
 }
-if (!ownerSource.includes(`const API_CONFIG_KEY='\${apiConfigKey}'`) ||
-    !/snowfallApiConfig\s*=\s*Object\.freeze\(\{\s*restoreRaw\s*:\s*restoreApiConfigRaw\s*\}\)/.test(ownerSource)) {
+if (!ownerSource.includes(`const API_CONFIG_KEY='${apiConfigKey}'`) ||
+    !ownerSource.includes('window.snowfallApiConfig=Object.freeze({restoreRaw:restoreApiConfigRaw})')) {
   errors.push('app.js must own little-phone-api-v1 and expose the owner-mediated restoreRaw API');
 } else if (!directApiConfigWrites.length) {
   report('main text API configuration uses app.js owner API; literal-key direct writes are prohibited');
