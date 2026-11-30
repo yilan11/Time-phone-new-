@@ -13,14 +13,14 @@
 3. **Adapter boundary is not one global store.** Calendar and Tarot optionally use `window.rain.storage` before localStorage fallback; Theater defines a page-local `window.rain.storage` backed by its own page localStorage. The adapter's backing store and origin/host relationship must be verified per entrypoint before claiming it is included by the Settings exporter.
 4. **Import is an opaque multi-key restore, not a schema-aware restore.** It checks app identity and a data object, filters keys through the prefix regex and string values, snapshots destinations, writes sequentially, and compensates in reverse order on failure. It does not validate every domain schema or explicitly reject unsupported backup versions. Unknown serialized fields survive only because values are copied opaquely; this is not a deliberate compatibility validator.
 5. **Rollback is best-effort, not transactional.** Existing tests prove successful rollback after a partial write and explicit reporting if rollback itself fails. When rollback fails, the UI reports affected keys, but the device can remain in a mixed state and needs a recovery procedure.
-6. **Communications remains protected.** `app.js` owns `little-phone-communications-v1`; current startup migration filters contacts to KK and later legacy names. This is destructive and must not be touched until the requested import/export/restore, unknown-field, group, non-KK and legacy compatibility tests exist.
+6. **Communications remains a high-risk compatibility boundary, but the destructive startup filters are no longer active.** Commit `b1f37fb` removed KK-only filtering and hard-coded legacy-name deletion after a failing-first fixture demonstrated the loss. The passing synthetic browser contract verifies preservation of non-KK contacts, groups, profile associations, historical messages, unknown fields, and subsequent normal save. Backup/restore and broader source-format compatibility remain open.
 
 ## Verified ownership and storage surfaces
 
 | Surface | Current owner / implementation | Backup status |
 |---|---|---|
 | Main shell domains | Domain scripts and `app.js`; mostly direct localStorage keys | Included only when key matches Settings prefix regex |
-| Communications | `app.js`; read-only consumers use `comm-read-contract.js` | Key included; migration remains destructive/protected |
+| Communications | `app.js`; read-only consumers use `comm-read-contract.js` | Key included; startup preserves contacts under the tested legacy fixture; backup restore remains a privileged cross-domain write path |
 | Calendar events/preferences/reminder | `calendar.html` and `calendar-snow.html`; optional `window.rain.storage` plus localStorage fallback | localStorage copy included; adapter-only value not proven covered |
 | Calendar photo | `calendar.html`; IndexedDB database `snowfall-calendar-photo-v1`, store `images`, key `background` | Not included |
 | Tarot | `tarot.html`; optional `RAIN.storage` then localStorage | localStorage values included; adapter-only value not proven covered |
@@ -108,3 +108,8 @@
 - Final commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251`: Browser push run `46404740677` **48/48 passed**; Browser PR run `46404731120` succeeded; Architecture push run `46404740724` and PR run `46404731092` both succeeded. Browser and architecture job logs were inspected.
 - This is a runtime behavior change, but it only stops destructive contact filtering. It does not delete records or reset storage. All validation uses synthetic browser fixtures; no real user communications data was accessed or modified.
 - Remaining risks for later batches: verify arbitrary backup imports and restore paths across older schemas, duplicate/invalid IDs, profile record referential integrity, and every communications write entry point. The migration marker is retained for backward compatibility and no longer grants permission to filter.
+
+
+## Current status correction — 2026-11-30
+
+The historical checkpoints below retain their original wording as dated evidence; they are not the current runtime status. Commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251` removed the KK-only and legacy-name filters. Current `app.js` retains the old `kkOnlyMigrated` marker for compatibility, does not discard contacts, and adds the default KK helper only if absent. Browser CI passed 48/48 on the unmarked legacy preservation fixture, and the architecture check passed. No real user data was accessed or changed. Remaining communications work concerns full backup/restore validation, all import sources, referential integrity, and failure recovery—not removal of the already-removed filter.
