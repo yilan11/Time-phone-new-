@@ -16,6 +16,22 @@ let apiConfig={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',re
 try{const c=JSON.parse(localStorage.getItem(API_CONFIG_KEY));if(c)apiConfig={...apiConfig,...c}}catch{}
 let chatBusy=false;
 function apiStatus(text){$('apiStatus').textContent=text;$('chatStatus').textContent=chatBusy?'正在回复…':apiConfig.enabled?'AI 接口已启用':'演示模式 · 尚未启用接口'}
+function restoreApiConfigRaw(raw){
+ let next={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',remember:false};
+ if(raw!==null){
+  if(typeof raw!=='string')return false;
+  try{const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return false;next={...next,...parsed}}catch{return false}
+ }
+ try{if(raw===null)localStorage.removeItem(API_CONFIG_KEY);else localStorage.setItem(API_CONFIG_KEY,raw)}catch{return false}
+ apiConfig=next;
+ $('apiBase').value=apiConfig.base||'';
+ $('apiModel').value=apiConfig.model||'';
+ $('apiKey').value=apiConfig.key||'';
+ $('rememberKey').checked=Boolean(apiConfig.remember);
+ apiStatus(apiConfig.enabled?'接口已启用；导入后尚未验证连接。':'尚未启用接口。');
+ return true;
+}
+window.snowfallApiConfig=Object.freeze({restoreRaw:restoreApiConfigRaw});
 $('apiBase').value=apiConfig.base;$('apiModel').value=apiConfig.model;$('apiKey').value=apiConfig.key;$('rememberKey').checked=apiConfig.remember;
 apiStatus(apiConfig.enabled?'接口已启用；发送消息时才会请求，尚未验证连接。':'尚未启用接口。');
 $('apiForm').addEventListener('submit',e=>{e.preventDefault();if(chatBusy||storyBusy){apiStatus('请等待当前回复结束后再更改接口。');return}try{
