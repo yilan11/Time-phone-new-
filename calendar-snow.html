@@ -245,20 +245,21 @@ let editId=null,modalDates=[],multiMode=false,multiDates=[],decorationTarget=nul
 const blocked=new Set(),modalIds=['modalWrap','captionWrap','dateWrap','decorationWrap'];
 const length=s=>Array.from(s).length;
 function toast(msg){const t=$('toast');clearTimeout(toastTimer);t.textContent=msg;t.style.display='block';toastTimer=setTimeout(()=>t.style.display='none',3400);try{window.rain?.toast?.(msg)}catch{}}
-function decode(v){return typeof v==='string'?JSON.parse(v):v}
+function decode(v){if(typeof v!=='string')return v;try{return JSON.parse(v)}catch{return v}}
 function validEvents(v){return Array.isArray(v)&&v.every(e=>e&&typeof e.id==='string'&&parseDate(e.date)&&typeof e.title==='string'&&(e.note==null||typeof e.note==='string'))}
-function validPrefs(v){return v&&typeof v==='object'&&!Array.isArray(v)&&(!v.decorations||(typeof v.decorations==='object'&&!Array.isArray(v.decorations)))}
+function validPrefs(v){return !!v&&typeof v==='object'&&!Array.isArray(v)&&v.version===1&&typeof v.caption==='string'&&(v.manualDate===null||parseDate(v.manualDate))&&!!v.decorations&&typeof v.decorations==='object'&&!Array.isArray(v.decorations)&&Object.entries(v.decorations).every(([k,d])=>parseDate(k)&&d&&typeof d==='object'&&!Array.isArray(d)&&(d.emoji===undefined||typeof d.emoji==='string')&&(d.color===undefined||d.color===null||typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color))&&(d.bold===undefined||typeof d.bold==='boolean')&&(d.dot===undefined||typeof d.dot==='boolean')&&(d.note===undefined||typeof d.note==='string'))}
 async function readData(key,valid,fallback){
  let damaged=false,unreadable=false;
  try{if(window.rain?.storage?.get){const raw=await window.rain.storage.get(key);if(raw!=null){const v=decode(raw);if(valid(v))return v;damaged=true}}}catch{unreadable=true}
- try{const raw=localStorage.getItem(key);if(raw!=null){try{const v=decode(raw);if(valid(v))return v;damaged=true}catch{damaged=true}}}catch{unreadable=true}
+ if(damaged){blocked.add(key);toast('检测到日历存储格式异常，已保留原数据，未覆盖。请先备份后修复。');return fallback}
+ try{const raw=localStorage.getItem(key);if(raw!=null){const v=decode(raw);if(valid(v))return v;damaged=true}}catch{unreadable=true}
  if(damaged){blocked.add(key);toast('检测到日历存储格式异常，已保留原数据，未覆盖。请先备份后修复。')}
  else if(unreadable)toast('部分存储暂不可读，将尝试可用的本地存储。');
  return fallback;
 }
 async function writeData(key,value){
  if(blocked.has(key)){toast('原数据格式异常，已阻止覆盖；请先备份并修复该日历数据。');return false}
- try{if(window.rain?.storage?.set){const result=await window.rain.storage.set(key,value);if(result!==false)return true}}catch{}
+ try{if(window.rain?.storage?.set){const result=await window.rain.storage.set(key,value);if(result===false)return false;return true}}catch{}
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{toast('保存失败：本地存储不可用或已满。本次修改未保存，请释放空间后重试。');return false}
 }
 function normalizePrefs(v){
@@ -387,9 +388,9 @@ $('themeBtn').onclick=()=>{document.documentElement.dataset.theme=document.docum
 $('dismissRemind').onclick=()=>{$('remindWrap').classList.remove('show')};
 async function checkDailyReminders(){
  const realToday=dateKey(new Date()),due=events.filter(e=>e.date===realToday);if(!due.length)return;
- let last='';try{last=(await window.rain?.storage?.get?.(REMIND_KEY))||''}catch{}if(!last){try{last=localStorage.getItem(REMIND_KEY)||''}catch{}}
+ const last=await readData(REMIND_KEY,v=>typeof v==='string'&&!!parseDate(v),'');
  if(last===realToday)return;
- try{await window.rain?.storage?.set?.(REMIND_KEY,realToday)}catch{}try{localStorage.setItem(REMIND_KEY,realToday)}catch{}
+ if(!await writeData(REMIND_KEY,realToday))return;
  const p=node('p','',due.map(e=>`• ${e.title}${e.note?'：'+e.note:''}`).join('\n'));p.style.whiteSpace='pre-wrap';$('remindText').replaceChildren(p);$('remindWrap').classList.add('show');
 }
 function refreshRealDate(){
