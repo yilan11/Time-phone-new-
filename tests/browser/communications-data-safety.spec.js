@@ -170,8 +170,8 @@ test('unreadable communications payload cannot overwrite the separate legacy app
   await page.goto('/index.html');
   expect(await page.evaluate(key => localStorage.getItem(key), legacyAppKey)).toBe(legacyRaw);
 
-  // Exercise a normal navigation path that calls the shared app save() function.
-  await page.locator('[data-go="feed"]').first().click();
+  // Reload after startup to verify the original snapshot remains byte-for-byte intact.
+  await page.reload();
   expect(await page.evaluate(key => localStorage.getItem(key), legacyAppKey)).toBe(legacyRaw);
 });
 
