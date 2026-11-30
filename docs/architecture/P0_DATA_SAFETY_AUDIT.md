@@ -97,3 +97,14 @@
 - Final CI on commit `dd490f36bfd4b3cf9fabcd5cce5d8f2c3b773146`: Browser smoke run `46399396209` passed **47/47**; Architecture checks run `46399396235` succeeded. Both job logs were inspected.
 - No KK-only filter or legacy-name filter was removed. No migration semantics were changed. No real user data was read, migrated, deleted, or overwritten; all fault injection used synthetic browser fixtures.
 - Remaining boundary: a successful first-run migration still filters non-KK records. This guard only prevents a later same-session save from overwriting the original payload after the initial migration write itself failed. It does not make successful legacy migration non-destructive, and it does not restore filtered records into the current in-memory UI.
+
+
+## Preserve all contacts during legacy startup migration — 2026-11-30
+
+- Added a failing-first regression fixture for an unmarked legacy communications payload containing the KK contact, the historical `ayao` / 阿遥 default contact, an external-platform character, a profile-linked contact (`profileId` / `commId`), a group chat, historical messages, and unknown fields at root/contact/message/profile levels.
+- The test-only commit `1a2b52060fe5a665fbcb3594586b32bad05e40f5` failed exactly at the expected assertion: startup retained only `kk` and dropped `ayao`, the external character, and the group. The browser log was inspected.
+- Updated `app.js`: the legacy startup migration now sets the historical `kkOnlyMigrated` compatibility marker without filtering contacts by ID or display name. Removed both the first-run KK-only filtering and the subsequent hard-coded removal of `ayao` / 阿遥 / 阿瑶. Existing behavior that inserts a default KK helper when one is absent remains unchanged; it does not replace or remove imported contacts.
+- The new regression test verifies all contact IDs, group membership and metadata, profile associations, old messages, unknown fields, and a subsequent normal `commPersist()` save.
+- Final commit `b1f37fb26c10bfaee00f1fa693d57bbe2a5f2251`: Browser push run `46404740677` **48/48 passed**; Browser PR run `46404731120` succeeded; Architecture push run `46404740724` and PR run `46404731092` both succeeded. Browser and architecture job logs were inspected.
+- This is a runtime behavior change, but it only stops destructive contact filtering. It does not delete records or reset storage. All validation uses synthetic browser fixtures; no real user communications data was accessed or modified.
+- Remaining risks for later batches: verify arbitrary backup imports and restore paths across older schemas, duplicate/invalid IDs, profile record referential integrity, and every communications write entry point. The migration marker is retained for backward compatibility and no longer grants permission to filter.
