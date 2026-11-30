@@ -12,6 +12,7 @@
 - [Agent 开发指南](docs/architecture/AGENT_GUIDE.md)：Agent 接手前的工作顺序、边界与验证要求。
 - [依赖清单](docs/architecture/DEPENDENCY_INVENTORY.md)：主壳、独立 HTML、样式与高影响选择器关系。
 - [存储结构清单](docs/architecture/STORAGE_SCHEMA_INVENTORY.md)：持久化键、数据域、迁移风险与测试缺口。
+- [响应式适配规范](docs/architecture/RESPONSIVE_DESIGN.md)：CSS 视口基准、布局不变量、测试尺寸矩阵与真实设备验证边界。
 
 ## 本地静态检查
 
