@@ -238,7 +238,7 @@ function build(){
  $('setImport').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j||j.app!=='雪落机'||!j.data||typeof j.data!=='object')throw new Error('这不是雪落机的备份文件。');
   const keys=Object.keys(j.data).filter(k=>OURS.test(k)&&typeof j.data[k]==='string');if(!keys.length)throw new Error('备份里没有内容。');
   if(!confirm('导入会用备份覆盖这台手机上的 '+keys.length+' 项内容（导出时间 '+(j.exportedAt||'未知').slice(0,10)+'）。确定吗？'))return;
-  keys.forEach(k=>{let v=j.data[k];if(!j.includesKeys&&SECRET.test(k)){const cur=localStorage.getItem(k);if(cur){try{const o=JSON.parse(v),c=JSON.parse(cur);if(k==='little-phone-api-v1'&&c.key){o.key=c.key;o.remember=c.remember}v=JSON.stringify(o)}catch{}}}localStorage.setItem(k,v)});
+  keys.forEach(k=>{let v=j.data[k];if(!j.includesKeys&&SECRET.test(k)){const cur=localStorage.getItem(k);if(cur){try{const o=JSON.parse(v),c=JSON.parse(cur);if(k==='little-phone-api-v1'&&c.key){o.key=c.key;o.remember=c.remember}v=JSON.stringify(o)}catch{}}}if(k==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRaw!=='function'||!owner.restoreRaw(v))throw new Error('主文字 API 配置恢复失败')}else localStorage.setItem(k,v)});
   alert('导入完成，马上刷新。');location.reload()}catch(err){$('setDataStatus').textContent='导入失败：'+(err instanceof SyntaxError?'文件已损坏或不是 JSON。':err.message);addLog('导入',err.message)}});
 
  /* ---------- 报错日志 ---------- */
