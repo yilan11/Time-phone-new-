@@ -135,19 +135,19 @@ A consistent fail-closed policy would preserve the exact raw value, block writes
 | Theme | `theme-storage.spec.js` | Full theme envelope roundtrip and malformed data non-overwrite |
 | Calendar | `calendar-variants.spec.js`, `storage-domain-contract.spec.js` | Both variants, valid/damaged data preservation, IndexedDB Blob retention, and the adapter + localStorage reminder dual-write contract |
 | Notes | `notes-storage.spec.js` | Already covers v1 valid save/reload and malformed preservation |
-| Photo widgets | `widget-template-contract.spec.js` | Add nt/nw/wk and exact per-widget key contracts |
-| Profiles | None dedicated | commId backfill idempotency and malformed top-level preservation |
-| Masks | None dedicated | current/list normalization and malformed fixture non-overwrite |
-| Memory | None dedicated | role defaults and preservation of existing role records |
-| Worldbook | None dedicated | book/entry envelope preservation and import shape |
-| Wardrobe | None dedicated | category default normalization and item preservation |
-| Wallet | None dedicated | v1 valid roundtrip and unsupported version no-overwrite |
-| Gomoku | None dedicated | valid/invalid move replay and no eager rewrite of malformed tail |
-| CSS presets | None dedicated | preset group shape and safe roundtrip |
-| Music | None dedicated | queue filtering/cap/index normalization without eager destructive write |
-| MCP | None dedicated | server list/default proxy and secret redaction |
-| Tarot | None dedicated | all five keys, adapter fallback and malformed JSON |
-| Theater | None dedicated | running-job recovery, starter seed idempotency, preservation of user files |
+| Photo widgets | `storage-domain-contract.spec.js` covers `ntText`, `nwText`, `nwColor`, `wkTitle` and dynamic `wkDone-*`; `backup-contract.spec.js` covers backup round-trip fixtures (PR #8 corrects the `nw*` fixture) | Add actual pw/pl/dc edit/reload coverage and retain exact-key backup round-trip coverage |
+| Profiles | `profiles-masks-contract.spec.js`; `storage-domain-contract.spec.js` covers commId backfill idempotency and malformed top-level preservation | Add broader profile schema and media-reference round-trip fixtures |
+| Masks | `profiles-masks-contract.spec.js` covers profile detail use of the mask-owned reference editor; `storage-domain-contract.spec.js` covers valid mask envelope survival on boot | Add corrupt/unsupported mask preservation and current/list normalization tests |
+| Memory | `comm-read-contract.spec.js` covers read-only contact snapshots; `storage-domain-contract.spec.js` covers valid memory envelope survival on boot | Add malformed-storage preservation, role defaults and role-record round-trip tests |
+| Worldbook | `storage-domain-contract.spec.js` covers valid book/entry envelope survival on boot | Add malformed-storage preservation and import/export schema tests |
+| Wardrobe | `comm-read-contract.spec.js` covers read-only profile snapshots; `storage-domain-contract.spec.js` covers valid wardrobe envelope survival on boot | Add malformed-storage preservation, category normalization and item round-trip tests |
+| Wallet | `storage-domain-contract.spec.js` covers unsupported version no-eager-overwrite and valid envelope survival | Add explicit user-operation guard test so unsupported data cannot be overwritten after boot |
+| Gomoku | `storage-domain-contract.spec.js` covers valid move envelope survival on boot | Add invalid move replay and malformed-tail preservation tests |
+| CSS presets | `storage-domain-contract.spec.js` covers valid preset envelope survival on boot | Add malformed-storage preservation and preset edit/export tests |
+| Music | `storage-domain-contract.spec.js` covers valid queue envelope survival on boot | Add malformed-storage preservation and queue normalization tests |
+| MCP | `storage-domain-contract.spec.js` covers valid server-list/proxy envelope survival on boot; `backup-contract.spec.js` covers secret redaction | Add malformed-storage preservation and endpoint/token round-trip tests |
+| Tarot | `storage-domain-contract.spec.js` covers all five keys surviving boot | Add adapter-fallback and malformed-JSON preservation tests |
+| Theater | `storage-domain-contract.spec.js` covers interrupted-run recovery and user-file preservation; `backup-contract.spec.js` covers studio/theme round-trip fixtures | Add malformed-studio preservation and seed idempotency tests |
 | Communications | Existing read-boundary contract only | Keep protected; any migration tests require explicit product decision |
 
 ## 8. Execution constraints
@@ -158,3 +158,10 @@ A consistent fail-closed policy would preserve the exact raw value, block writes
 - Do not alter communications storage schemas or restore semantics without compatibility tests. The KK-only and legacy-name startup filters have already been removed; preserve that behavior.
 - For every future migration: fixture old version → assert transformed in-memory state → assert target write → reload/idempotency → simulate write failure → assert source remains recoverable.
 - Prefer additive tests and read-only maps first. Destructive cleanup is a separate reviewed step.
+
+
+### P0 audit correction (2026-12-01, test coverage inventory)
+
+The repository test tree contains `storage-domain-contract.spec.js`, `profiles-masks-contract.spec.js`, and `comm-read-contract.spec.js`; earlier rows in the matrix understated existing coverage and incorrectly named a nonexistent `widget-template-contract.spec.js`. The corrected matrix above distinguishes valid-envelope boot preservation from malformed-data preservation and from actual backup round-trip coverage. A valid fixture surviving boot does not prove malformed data cannot be overwritten after a later user action.
+
+The existing widget persistence contract exercises `ntText`, `nwText`, `nwColor`, `wkTitle`, and a computed weekly `wkDone-*` key. The current backup test fixture's `nwContent` was not a real component key; PR #8 updates the backup fixture to use the actual keys and asserts they survive export/import. Until PR #8 is merged, treat that additional backup assertion as pending.
