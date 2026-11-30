@@ -270,3 +270,12 @@ A targeted search of all `little-phone-api-v1` access sites refined the earlier 
 - Final GitHub Actions: browser smoke runs `46392846971` (push) and `46392858452` (PR) both passed **46/46**; architecture checks `46392846750` (push) and `46392858373` (PR) both succeeded. All corresponding job logs were inspected.
 - No communications runtime, KK-only filter, persisted user record, or `main` branch was changed. PR #1 remains Draft and unmerged.
 - Remaining P0 gate: separately characterize and protect unmarked legacy imports/startup migration, profile-linked records, and all source formats before any decision to remove the KK-only filter. No filter removal is authorized by this checkpoint.
+
+
+## P0 checkpoint — 2026-11-30: first-run legacy write-failure protection
+
+- Added a Playwright fault-injection contract for an unmarked legacy communications payload. The test makes the startup migration's first write to `little-phone-communications-v1` throw a simulated `QuotaExceededError`, then verifies the original serialized legacy payload remains byte-for-byte unchanged in localStorage.
+- The fixture includes a legacy KK record, a non-KK external role and historical messages, plus profile and unknown root/contact/message fields. This is a persistence-recovery assertion only; it does not claim the current startup migration preserves non-KK records in memory or after a later successful save.
+- No runtime migration logic or KK-only filtering was changed.
+- Browser smoke: **47/47 passed** on push run `46396641909` and PR run `46396650875`. Architecture checks: Success on push run `46396641873` and PR run `46396650074`. Job logs inspected.
+- Next required test gate remains preservation of unmarked non-KK records through startup migration. The current migration still filters these records; no removal is authorized until a reviewed preservation strategy and passing regression tests exist.
