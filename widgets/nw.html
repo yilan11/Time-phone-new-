@@ -99,13 +99,13 @@
     var KT = 'nwText', KC = 'nwColor';
     var blockedKeys = Object.create(null);
     function warnStorage() {
-      if (root.querySelector('[data-widget-storage-warning]')) return;
+      if (box.querySelector('[data-widget-storage-warning]')) return;
       var warning = document.createElement('p');
       warning.dataset.widgetStorageWarning = '';
       warning.setAttribute('role', 'alert');
       warning.textContent = '小组件原始数据无法读取或格式不受支持，已暂停相关保存以保护旧数据。请先备份，再修复或明确重置。';
       warning.style.cssText = 'padding:8px;color:#9a4b3b;font-size:12px;';
-      root.insertBefore(warning, root.firstChild);
+      box.insertBefore(warning, box.firstChild);
     }
     function save(k, v) {
       if (blockedKeys[k]) { warnStorage(); return false; }
