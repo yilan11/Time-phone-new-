@@ -113,6 +113,7 @@ test('communications backup round-trips non-KK roles, groups, legacy messages an
   ]);
   expect(exported.contacts[1].messages[0].unknownMessageField).toEqual({ keep: ['message', 'metadata'] });
   expect(exported.contacts[1].unknownContactField).toEqual({ nested: { keep: true } });
+  expect(exported.contacts[1]).toMatchObject({ profileId: 'legacy-profile-001', commId: 'LEGACY001' });
   expect(exported.contacts[2]).toMatchObject({
     group: true,
     members: ['导入的非 KK 角色', '另一位外部角色'],
@@ -131,6 +132,7 @@ test('communications backup round-trips non-KK roles, groups, legacy messages an
   ]);
   expect(restored.contacts[1].messages).toEqual(fixture.contacts[1].messages);
   expect(restored.contacts[1].unknownContactField).toEqual(fixture.contacts[1].unknownContactField);
+  expect(restored.contacts[1]).toMatchObject({ profileId: 'legacy-profile-001', commId: 'LEGACY001' });
   expect(restored.contacts[2]).toMatchObject(fixture.contacts[2]);
   expect(restored.profile.customProfileField).toEqual(fixture.profile.customProfileField);
   expect(restored.unknownRootField).toEqual(fixture.unknownRootField);
@@ -226,7 +228,9 @@ test('failed first-run communications migration write leaves the original legacy
         persona: '外部角色设定',
         messages: [{ text: '不可丢失的旧消息', mine: true, time: 222 }],
         unread: true,
-        source: 'external-platform'
+        source: 'external-platform',
+        profileId: 'legacy-profile-001',
+        commId: 'LEGACY001'
       }
     ],
     profile: {
@@ -240,8 +244,10 @@ test('failed first-run communications migration write leaves the original legacy
   await page.addInitScript(({ key, value }) => {
     localStorage.setItem(key, JSON.stringify(value));
     const originalSetItem = Storage.prototype.setItem;
+    let failedFirstWrite = false;
     Storage.prototype.setItem = function (name, nextValue) {
-      if (name === key) {
+      if (name === key && !failedFirstWrite) {
+        failedFirstWrite = true;
         throw new DOMException('simulated first-run migration quota failure', 'QuotaExceededError');
       }
       return originalSetItem.call(this, name, nextValue);
