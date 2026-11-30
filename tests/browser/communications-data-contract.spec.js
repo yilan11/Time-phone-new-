@@ -1,3 +1,4 @@
+const { test, expect } = require('@playwright/test');
 test('fresh install seeds only the KK helper and does not invent a deleted demo contact', async ({ page }) => {
   await page.goto('/index.html');
   const contacts = await page.evaluate(() => window.comm.contacts.map(contact => ({
@@ -27,7 +28,6 @@ test('legacy demo snapshot migrates its existing Ayao conversation without filte
   expect(migrated[0].messages).toEqual(legacy.messages);
 });
 
-const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 
 const COMM_KEY = 'little-phone-communications-v1';
