@@ -269,7 +269,7 @@ This table is an observed high-impact interface list, not a complete enumeration
 
 ## 12. Audit confidence and next closure gates
 
-**Verified in this pass:** Git tree (120 entries, not truncated); main-shell script/style/iframe references; key runtime storage reads/writes in the shell modules; current ownership of desktop layout and theme state; read-only communications consumers; independent HTML roots; current CI checks attached to the branch HEAD.
+**Verified in this pass:** Git tree (136 total entries including directories; 123 blob files, not truncated); main-shell script/style/iframe references; key runtime storage reads/writes in the shell modules; current ownership of desktop layout and theme state; read-only communications consumers; independent HTML roots; current CI checks attached to the branch HEAD.
 
 **Partially verified:** storage namespaces from architecture docs plus targeted source reads; global APIs from direct assignments; dynamic selector examples; CSS ownership; iframe-to-module relationships.
 
@@ -291,7 +291,7 @@ A targeted second pass over the standalone documents and widget HTML found addit
 - `calendar.html` additionally uses IndexedDB database `snowfall-calendar-photo-v1`, object store `images`, record key `background`. It stores the processed photo Blob separately from schedule JSON. Do not classify this database as a localStorage key or move it into JSON backup without a quota and migration plan.
 - `theater.html` owns `rain_theater_studio_v1`, `snowfall-theater-char-v1` and `theater_theme`. It exposes a page-local `window.rain.storage` adapter backed by that document's localStorage, plus host-facing role/AI/context callbacks.
 - `tarot.html` uses a `RAIN` adapter when present and falls back to localStorage. Its known keys are `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1` and `tarot_interp_v1`.
-- `widgets/photo-widget-runtime.js` owns common persistence mechanics only; each of `pw.html`, `pl.html` and `dc.html` provides its own `data-k` keys. The keys are listed in the ownership matrix and must not be collapsed across pages.
+- `widgets/pw.html`, `widgets/pl.html` and `widgets/dc.html` each retain their own inline persistence/event script and page-specific keys. No `widgets/photo-widget-runtime.js` file exists in the audited `main` tree. Do not describe these pages as using a shared runtime or merge their keys.
 - `widgets/nt.html` stores `ntText`; `widgets/wk.html` stores `wkTitle` and a dynamically generated `wkDone-YYYY-M-D` week key; `widgets/nw.html` stores `nwText` and `nwColor`. `widgets/lc.html` has no direct localStorage access in its current HTML.
 
 This pass did not inspect every data transformation or validate every standalone schema. It establishes where storage exists and which page/module owns the write path, not a normalized schema definition.
@@ -342,3 +342,11 @@ This pass extends the preliminary audit; it is still a targeted static inspectio
 - Cross-frame API boundaries remain materially different from main-shell globals: `theater.html` constructs a page-local `window.rain` adapter and conditionally reaches into `parent`; calendar and tarot pages consume `rain` optionally and retain fallback paths. Do not treat `rain` as a guaranteed shell-provided service.
 - A first-pass scan of the 25 main-shell JavaScript files found storage access predominantly routed through key constants or computed keys rather than literal arguments at the callsite (e.g. `KEY`, `CFG_KEY[kind]`, `LEGACY_KEY`, `API_CONFIG_KEY`, `COMM_KEY`, `STORY_KEY`). Literal-only extraction therefore undercounts actual storage contracts. Existing widget and calendar/theater/tarot key inventories above remain authoritative only for the specifically verified keys; a full key-constant resolution pass is still required.
 - The scan did not yet close selector/template dependencies, computed global property access, all storage constant definitions, or every generated asset URL. Keep the audit status partial and preserve current selectors, storage keys, script order, iframe routes, and page-local fallbacks.
+
+
+### P0 audit correction (2026-12-01, backup allow-pattern and widget contracts)
+
+- The current Settings backup allow-pattern is `/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes|pw|pl|dc|ntText$|nw|wk|rain_theater_studio_v1$|theater_theme$)/i`; `snowfall-errorlog-v1` is explicitly skipped. This includes the widget key namespaces documented in the storage inventory, including `dcImg*`, `ntText`, `nwText`/`nwColor`, and dynamic `wkDone-*` keys.
+- A current browser backup test seeds `nwContent`, while the actual `widgets/nw.html` component reads/writes `nwText` and `nwColor`. That fixture does not prove the real vertical-text widget's persistence contract. Treat this as a test-coverage gap; add a test using the exact runtime keys and verify edit/reload/export/import behavior before claiming full widget round-trip coverage.
+- The photo widgets `pw.html`, `pl.html`, and `dc.html` each still contain an inline persistence/event script. The repository tree has no `widgets/photo-widget-runtime.js`; any inventory claim of a shared photo runtime is stale and corrected above.
+- The widget backup allow-pattern includes the currently identified page-local widget keys. Preserve the exact key spellings and per-page ownership; do not introduce a key migration as part of this audit.
