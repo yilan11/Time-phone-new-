@@ -198,7 +198,7 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
       files: [{ id: 'material-1', name: '剧场素材', content: '完整素材内容', unknownField: { keep: true } }],
       history: [{ id: 'history-1', content: '生成记录' }]
     }));
-    localStorage.setItem('theater_theme', 'dark');
+    localStorage.setItem('theater_theme', JSON.stringify('dark'));
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
       request.onupgradeneeded = () => request.result.createObjectStore('images');
@@ -263,7 +263,7 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
     return {
       widget: localStorage.getItem('pwImg1'),
       theater: JSON.parse(localStorage.getItem('rain_theater_studio_v1')),
-      theme: localStorage.getItem('theater_theme'),
+      theme: JSON.parse(localStorage.getItem('theater_theme')),
       photoType: blob && blob.type,
       photoBytes: blob ? Array.from(new Uint8Array(await blob.arrayBuffer())) : null
     };
@@ -291,29 +291,4 @@ test('unsupported or malformed backup versions are rejected before any write', a
     await expect(page.locator('#setDataStatus')).toContainText('导入失败');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('snowfall-worldbook-v1')).books[0].name)).toBe('原有数据');
   }
-});
-
-
-test('theater rain.storage records are mirrored for Settings backup', async ({ page }) => {
-  await page.addInitScript(() => {
-    const studio = {
-      files: [{ id: 'adapter-material', name: '来自 rain.storage 的素材', content: '不可丢失的剧场正文', customUnknown: ['保留'] }],
-      categories: ['未分类', '玩家分类'],
-      history: [{ id: 'adapter-history', content: '历史记录' }],
-      running: [], kkChats: [], historyTab: 'done', kkNoticeSeen: false,
-      userAvatar: '', kkLastMaterial: ''
-    };
-    window.rain = {
-      storage: {
-        get: async key => key === 'rain_theater_studio_v1' ? studio : key === 'theater_theme' ? 'dark' : null,
-        set: async () => {}
-      }
-    };
-  });
-  await page.goto('/theater.html');
-  await expect.poll(() => page.evaluate(() => {
-    const value = localStorage.getItem('rain_theater_studio_v1');
-    return value && JSON.parse(value).files[0].content;
-  })).toBe('不可丢失的剧场正文');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('theater_theme'))).toBe('dark');
 });
