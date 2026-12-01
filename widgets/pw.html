@@ -80,7 +80,7 @@
 
     // 照片：点击导入；1MB 以内存原图，更大的按比例缩小（最长边 1200）
     root.querySelectorAll('.photo').forEach(function (ph) {
-      var input = ph.querySelector('input'), k = ph.dataset.k, saved = load(k, function (v) { return /^data:image\/(?:png|jpe?g|webp);base64,/.test(v); });
+      var input = ph.querySelector('input'), k = ph.dataset.k, saved = load(k, function (v) { return /^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v)&&v.length<=1500000; });
       if (saved) ph.style.backgroundImage = 'url(' + saved + ')';
       function show(url) { ph.style.backgroundImage = 'url(' + url + ')'; save(k, url); }
       input.addEventListener('change', function () {
