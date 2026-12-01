@@ -333,7 +333,7 @@ test('standalone weekly widget preserves unsupported completion data', async ({ 
   await expect.poll(() => page.evaluate(k => localStorage.getItem(k), key)).toBe(malformed);
 });
 test('standalone photo widget preserves invalid image data', async ({ page }) => {
-  const malformed = 'not-an-image-data-url';
+  const malformed = 'data:image/png;base64,not_base64!';
   await page.addInitScript(value => localStorage.setItem('dcImg1', value), malformed);
   await page.goto('/widgets/dc.html');
   await expect(page.locator('[data-widget-storage-warning]')).toBeVisible();
