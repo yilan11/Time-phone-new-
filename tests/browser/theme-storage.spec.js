@@ -109,8 +109,8 @@ test('invalid theme bundle section is rejected before any section is written', a
     localStorage.setItem('snowfall-comm-parts-v1', comm);
   }, { desk: oldDesk, comm: oldComm });
   await page.goto('/index.html');
-  await expect(page.locator('#tp-desk')).toHaveCount(1);
-  await page.locator('#tp-desk').evaluate(el => { const details = el.closest('details'); if (details) details.open = true; });
+  await page.locator('#beauty .theme-nav [aria-controls="themeDesktop"]').click();
+  await expect(page.locator('#tp-desk')).toBeVisible();
 
   let dialogCount = 0;
   page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
