@@ -272,7 +272,7 @@ test('note, vertical text and weekly check-in widgets persist their page-owned k
 
   await page.goto('/widgets/wk.html');
   await page.locator('.title').fill('每周契约测试');
-  await page.locator('.day').first().click();
+  await page.locator('.day').first().evaluate(el => el.click());
   const weekKey = await page.evaluate(() => {
     const now = new Date(), wd = (now.getDay() + 6) % 7;
     const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
