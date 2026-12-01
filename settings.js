@@ -4,6 +4,28 @@
 (function(){
 /* ---------- 报错日志：尽早开始记录 ---------- */
 const LOG_KEY='snowfall-errorlog-v1';
+const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+function validStored(k,v){
+ if(k===LOG_KEY)return Array.isArray(v)&&v.every(x=>isRecord(x)&&Number.isFinite(x.t)&&typeof x.kind==='string'&&typeof x.text==='string');
+ if(Object.values(CFG_KEY).includes(k))return isRecord(v)&&typeof v.base==='string'&&typeof v.key==='string'&&typeof v.model==='string'&&(v.provider===undefined||typeof v.provider==='string')&&(v.voice===undefined||typeof v.voice==='string');
+ if(k===PRESET_KEY)return isRecord(v)&&Object.entries(v).every(([kind,list])=>['text','sub','image','voice'].includes(kind)&&Array.isArray(list)&&list.length<=20&&list.every(x=>isRecord(x)&&typeof x.name==='string'&&typeof x.base==='string'&&typeof x.model==='string'&&(x.key===undefined||typeof x.key==='string')));
+ if(k===PROVIDER_KEY)return typeof v==='string';
+ if(k===TIME_KEY)return isRecord(v)&&(v.aware===undefined||typeof v.aware==='boolean')&&(v.custom===undefined||typeof v.custom==='string')&&(v.flow===undefined||typeof v.flow==='boolean')&&(v.setAt===undefined||Number.isFinite(v.setAt));
+ if(k===STATUS_KEY)return isRecord(v)&&(v.show===undefined||typeof v.show==='boolean');
+ return true;
+}
+const storageIssues=new Set();
+function storageReadable(k){
+ try{const raw=localStorage.getItem(k);if(raw===null)return true;return validStored(k,JSON.parse(raw))}catch{return false}
+}
+function markStorageIssue(k){
+ storageIssues.add(k);
+ const node=document.getElementById('settingsStorageWarning');
+ if(node){node.hidden=false;node.textContent='原始设置无法读取或结构不受支持，已暂停相关自动保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置。'}
+}
+function resetStorage(k){
+ try{localStorage.removeItem(k);storageIssues.delete(k);const node=document.getElementById('settingsStorageWarning');if(node&&!storageIssues.size){node.hidden=true;node.textContent=''}return true}catch{return false}
+}
 function readLog(){try{return JSON.parse(localStorage.getItem(LOG_KEY))||[]}catch{return[]}}
 function addLog(kind,text){try{const list=readLog();list.push({t:Date.now(),kind,text:String(text).slice(0,800)});localStorage.setItem(LOG_KEY,JSON.stringify(list.slice(-200)))}catch{}}
 window.snowLog=addLog;
@@ -25,8 +47,8 @@ const CFG_KEY={sub:'snowfall-sub-api-v1',image:'snowfall-image-api-v1',voice:'sn
 const PRESET_KEY='snowfall-api-presets-v1',PROVIDER_KEY='snowfall-text-provider-v1';
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
-const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch{return d}};
-const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('保存失败：浏览器存储空间不足。');return false}};
+const jget=(k,d)=>{try{const raw=localStorage.getItem(k);if(raw===null)return d;const v=JSON.parse(raw);if(!validStored(k,v)){markStorageIssue(k);return d}return v}catch{markStorageIssue(k);return d}};
+const jset=(k,v)=>{if(!storageReadable(k)){markStorageIssue(k);alert('原始设置无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置。');return false}try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('保存失败：浏览器存储空间不足。');return false}};
 
 /* ---------- 时间敏感 / 状态栏 / 副文字 API（全局可用） ---------- */
 const TIME_KEY='snowfall-time-v1',STATUS_KEY='snowfall-statusbar-v1';
