@@ -165,6 +165,8 @@ label.q{display:block;font-size:12px;color:var(--sub);margin-bottom:6px;letter-s
 #customInterp{display:none;width:100%;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 #customInterp.show{display:flex}
 #customInterp input{flex:1;min-width:120px;padding:9px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:13px}
+.tarot-storage-warning{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;background:rgba(255,255,255,.97);color:#555;text-align:center;font-size:14px;line-height:1.7}
+.tarot-storage-warning button{border:1px solid #bbb;border-radius:14px;background:#fff;color:#555;padding:10px 16px;font:inherit}
 </style>
 </head>
 <body>
@@ -305,12 +307,84 @@ let customSpreads=[];
 function getSpread(k){ if(SPREADS[k]) return SPREADS[k]; const c=customSpreads.find(x=>x.id===k); return c||SPREADS.single; }
 let pickMode=false, fanDeck=[], pickedIdx=[];
 
-/* ---------- 存储：优先 rain.storage，失败回退 localStorage ---------- */
+/* ---------- 存储：所有塔罗数据先统一预检；异常时 fail-closed ---------- */
+const TAROT_KEYS=['tarot_history_v1','tarot_daily_v1','tarot_flip_v1','tarot_spreads_v1','tarot_interp_v1'];
+const tarotDefaults={
+ tarot_history_v1:[],tarot_daily_v1:{date:'',key:'',rev:false},tarot_flip_v1:'auto',
+ tarot_spreads_v1:[],tarot_interp_v1:{mode:'standard',name:'',persona:'',charVer:'serious',charStyle:''}
+};
+let tarotStorageReadable=true,tarotStorageIssue='',tarotStoragePromise=null;
+const tarotCache=new Map();
+function validTarotValue(k,v){
+ if(v===null)return true;
+ if(k==='tarot_history_v1')return Array.isArray(v)&&v.length<=30&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Number.isFinite(x.ts)&&typeof x.spread==='string'&&typeof x.q==='string'&&Array.isArray(x.cards)&&x.cards.length<=12&&x.cards.every(c=>c&&typeof c==='object'&&typeof c.key==='string'&&typeof c.pos==='string'&&typeof c.rev==='boolean'));
+ if(k==='tarot_daily_v1')return !!v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.date==='string'&&typeof v.key==='string'&&typeof v.rev==='boolean';
+ if(k==='tarot_flip_v1')return v==='manual'||v==='auto';
+ if(k==='tarot_spreads_v1')return Array.isArray(v)&&v.length<=50&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.positions)&&x.positions.length>=1&&x.positions.length<=12&&x.positions.every(p=>typeof p==='string'&&p.length>0));
+ if(k==='tarot_interp_v1')return !!v&&typeof v==='object'&&!Array.isArray(v)&&
+  (v.mode===undefined||['standard','custom','char'].includes(v.mode))&&
+  (v.name===undefined||typeof v.name==='string')&&(v.persona===undefined||typeof v.persona==='string')&&
+  (v.charVer===undefined||['serious','fun'].includes(v.charVer))&&(v.charStyle===undefined||typeof v.charStyle==='string');
+ return false;
+}
+function showTarotStorageWarning(){
+ let panel=$('tarotStorageWarning');if(panel)return;
+ panel=document.createElement('div');panel.id='tarotStorageWarning';panel.className='tarot-storage-warning';
+ const text=document.createElement('div');
+ text.textContent='塔罗数据无法解析或结构不受支持，已暂停抽牌记录、每日指引、牌阵和解读人设置的所有写入。请先导出备份；确认不需要恢复原数据后，再明确重置。';
+ const reset=document.createElement('button');reset.type='button';reset.textContent='明确重置塔罗数据';
+ reset.onclick=async()=>{
+  if(!confirm('这会清除本机保存的塔罗历史、每日指引、自定义牌阵和解读人设置，且不可撤销。建议先导出备份。确定重置吗？'))return;
+  try{
+   if(RAIN&&RAIN.storage&&RAIN.storage.set){
+    for(const k of TAROT_KEYS){const result=await RAIN.storage.set(k,tarotDefaults[k]);if(result===false)throw new Error('宿主存储拒绝重置 '+k)}
+   }
+   for(const k of TAROT_KEYS)localStorage.removeItem(k);
+   TAROT_KEYS.forEach(k=>tarotCache.set(k,tarotDefaults[k]));
+   tarotStorageReadable=true;tarotStorageIssue='';tarotStoragePromise=Promise.resolve(true);
+   panel.remove();curSpread='single';lastDraw=null;customSpreads=[];flipMode='auto';
+   renderSpreadButtons();renderHistory();$('status').textContent='塔罗数据已明确重置。';
+  }catch(e){text.textContent='重置失败：'+e.message+'。原始数据仍未确认清除。'}
+ };
+ panel.append(text,reset);document.body.append(panel);
+}
+async function ensureTarotStorage(){
+ if(!tarotStoragePromise)tarotStoragePromise=(async()=>{
+  for(const k of TAROT_KEYS){
+   let value=null,found=false;
+   if(RAIN&&RAIN.storage&&RAIN.storage.get){
+    try{const hostValue=await RAIN.storage.get(k);if(hostValue!==null&&hostValue!==undefined){value=hostValue;found=true}}
+    catch(e){tarotStorageReadable=false;tarotStorageIssue='宿主存储读取失败：'+k;break}
+   }
+   if(!found){
+    try{
+     const raw=localStorage.getItem(k);
+     if(raw!==null&&raw!==''){
+      if(k==='tarot_flip_v1'&&(raw==='manual'||raw==='auto'))value=raw;
+      else value=JSON.parse(raw);
+     }
+    }catch(e){tarotStorageReadable=false;tarotStorageIssue='本地存储读取失败或 JSON 损坏：'+k;break}
+   }
+   if(!validTarotValue(k,value)){tarotStorageReadable=false;tarotStorageIssue='数据结构无法识别：'+k;break}
+   tarotCache.set(k,value);
+  }
+  if(!tarotStorageReadable)showTarotStorageWarning();
+  return tarotStorageReadable;
+ })();
+ return tarotStoragePromise;
+}
 const store={
-  async get(k){ try{ if(RAIN&&RAIN.storage&&RAIN.storage.get){const v=await RAIN.storage.get(k); if(v!==null&&v!==undefined) return v;} }catch(e){}
-    try{ const v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } },
-  async set(k,v){ try{ if(RAIN&&RAIN.storage&&RAIN.storage.set){ await RAIN.storage.set(k,v); return; } }catch(e){}
-    try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+ async get(k){await ensureTarotStorage();if(!tarotStorageReadable)return null;return tarotCache.has(k)?tarotCache.get(k):null},
+ async set(k,v){
+  await ensureTarotStorage();
+  if(!tarotStorageReadable){showTarotStorageWarning();return false}
+  if(!validTarotValue(k,v)){tarotStorageReadable=false;tarotStorageIssue='写入数据校验失败：'+k;showTarotStorageWarning();return false}
+  try{
+   if(RAIN&&RAIN.storage&&RAIN.storage.set){const result=await RAIN.storage.set(k,v);if(result===false)throw new Error('宿主存储拒绝写入')}
+   else localStorage.setItem(k,JSON.stringify(v));
+   tarotCache.set(k,v);return true;
+  }catch(e){tarotStorageReadable=false;tarotStorageIssue='存储写入失败：'+k;showTarotStorageWarning();return false}
+ }
 };
 function toast(msg){ try{ if(RAIN&&RAIN.toast){ RAIN.toast(msg); return; } }catch(e){} $("status").textContent=msg; }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
