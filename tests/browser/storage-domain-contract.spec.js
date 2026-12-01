@@ -344,7 +344,8 @@ test('malformed settings-owned records are preserved and automatic writes are bl
 
   await page.locator('#settings header .back').click();
   await page.locator('[data-view="statusbar"]').click();
-  await page.locator('#setStatusShow').uncheck();
+  await expect(page.locator('#setStatusShow')).toBeDisabled();
+  await page.locator('#setStatusShow').evaluate(element => { element.checked = false; element.dispatchEvent(new Event('change', { bubbles: true })); });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-statusbar-v1'))).toBe(broken.status);
 
   await page.locator('#settings header .back').click();
