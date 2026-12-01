@@ -337,16 +337,16 @@ async function readData(key,valid,fallback){
 }
 async function writeData(key,value){
  if(blocked.has(key)){toast('原始日历数据仍处于保护状态，已阻止覆盖。');showCalendarStorageWarning();return false}
- try{if(window.rain?.storage?.set){const result=await window.rain.storage.set(key,value);if(result!==false)return true}}catch{}
+ if(window.rain?.storage?.set){try{const result=await window.rain.storage.set(key,value);if(result===false){toast('日历适配存储拒绝写入，本次修改未保存。');return false}}catch{toast('日历适配存储暂不可用，本次修改未保存。');return false}}
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{toast('保存失败：本地存储不可用或已满。本次修改未保存，请释放空间后重试。');return false}
 }
 function normalizePrefs(v){
- const result=defaults();
+ const result={...defaults(),...v,decorations:{}};
  if(typeof v.caption==='string'&&v.caption.trim())result.caption=Array.from(v.caption).slice(0,120).join('');
  if(parseDate(v.manualDate))result.manualDate=v.manualDate;
  for(const [k,d] of Object.entries(v.decorations||{})){
   if(!parseDate(k)||!d||typeof d!=='object')continue;
-  result.decorations[k]={emoji:typeof d.emoji==='string'?Array.from(d.emoji).slice(0,16).join(''):'',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:null,bold:d.bold===true,dot:d.dot===true,note:typeof d.note==='string'?Array.from(d.note).slice(0,1000).join(''):''};
+  result.decorations[k]={...d,emoji:typeof d.emoji==='string'?Array.from(d.emoji).slice(0,16).join(''):'',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:null,bold:d.bold===true,dot:d.dot===true,note:typeof d.note==='string'?Array.from(d.note).slice(0,1000).join(''):''};
  }
  return result;
 }
