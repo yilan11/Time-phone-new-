@@ -15,7 +15,7 @@ function validWalletTransaction(t){
 function validWalletCard(c){
  if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.id!=='string'||
   !['debit','credit','member'].includes(c.type)||typeof c.name!=='string'||
-  !/^\\d{4}$/.test(c.last4||''))return false;
+  !/^[0-9]{4}$/.test(c.last4||''))return false;
  if(c.type==='credit')return Number.isSafeInteger(c.limit)&&c.limit>=0&&Number.isSafeInteger(c.used)&&c.used>=0&&c.used<=c.limit&&Number.isInteger(c.due)&&c.due>=1&&c.due<=28;
  if(c.type==='member')return typeof c.level==='string'&&Number.isSafeInteger(c.points)&&c.points>=0&&typeof c.benefits==='string';
  return true;
