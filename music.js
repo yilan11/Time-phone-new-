@@ -26,8 +26,8 @@ window.snowfallMusic=(()=>{
    const parsed=JSON.parse(raw);
    if(!validStored(parsed)){storageReadable=false;storageIssue='音乐数据结构无法识别';}
    else{
-    st.api=parsed.api||'';st.cookie=parsed.cookie||'';st.user=parsed.user||null;
-    st.queue=parsed.queue||[];st.index=Number.isInteger(parsed.index)?parsed.index:(st.queue.length?0:-1);
+    st={...st,...parsed,api:parsed.api||'',cookie:parsed.cookie||'',user:parsed.user||null,
+     queue:parsed.queue||[],index:Number.isInteger(parsed.index)?parsed.index:((parsed.queue||[]).length?0:-1)};
    }
   }
  }catch{storageReadable=false;storageIssue='音乐数据无法解析';}
