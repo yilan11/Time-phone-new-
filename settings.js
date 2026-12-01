@@ -281,7 +281,7 @@ function build(){
   }
   return true;
  }
- function validBackupDate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00'))}
+ function validBackupDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const [y,m,d]=v.split('-').map(Number),date=new Date(Date.UTC(y,m-1,d));return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d}
  function validBackupLayout(v){
   if(!backupRecord(v)||![3,4].includes(v.version)||!Number.isInteger(v.pages)||v.pages<1||v.pages>1000||!backupRecord(v.items))return false;
   if(v.current!==undefined&&(!Number.isInteger(v.current)||v.current<0||v.current>=v.pages))return false;
