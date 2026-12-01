@@ -3,6 +3,9 @@ const { test, expect } = require('@playwright/test');
 const API_KEY = 'little-phone-api-v1';
 const WORLD_KEY = 'snowfall-worldbook-v1';
 const MCP_KEY = 'snowfall-mcp-v1';
+const CALENDAR_KEY = 'schedule.calendar.v1';
+const CALENDAR_PREFS_KEY = 'schedule.calendar.preferences.v1';
+const CALENDAR_REMINDER_KEY = 'schedule.reminded.date';
 
 async function openBackupView(page) {
   await page.goto('/index.html');
@@ -18,6 +21,9 @@ test('backup export excludes secrets by default while retaining ordinary domain 
     localStorage.setItem(apiKey, JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'fixture-model', key: 'fixture-secret', remember: true }));
     localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'fixture', name: '保留的世界书' }] }));
     localStorage.setItem(mcpKey, JSON.stringify({ servers: [{ id: 'fixture', name: 'Fixture', token: 'fixture-token', url: 'https://example.invalid/mcp?token=fixture-url-secret' }] }));
+    localStorage.setItem('schedule.calendar.v1', JSON.stringify([{ id: 'event-1', date: '2026-12-01', title: '备份日程', note: '' }]));
+    localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify({ caption: '日历', manualDate: null, decorations: {} }));
+    localStorage.setItem('schedule.reminded.date', '2026-12-01');
   }, { apiKey: API_KEY, worldKey: WORLD_KEY, mcpKey: MCP_KEY });
   await page.reload();
 
@@ -34,6 +40,9 @@ test('backup export excludes secrets by default while retaining ordinary domain 
   const mcp = JSON.parse(backup.data[MCP_KEY]);
   expect(mcp.servers[0].token).toBe('');
   expect(mcp.servers[0].url).not.toContain('fixture-url-secret');
+  expect(JSON.parse(backup.data[CALENDAR_KEY])[0].title).toBe('备份日程');
+  expect(JSON.parse(backup.data[CALENDAR_PREFS_KEY]).caption).toBe('日历');
+  expect(backup.data[CALENDAR_REMINDER_KEY]).toBe('2026-12-01');
 });
 
 test('import without keys preserves matching secrets already stored on this device', async ({ page }) => {
@@ -52,6 +61,9 @@ test('import without keys preserves matching secrets already stored on this devi
     data: {
       [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'imported-model', key: '', remember: false }),
       [WORLD_KEY]: JSON.stringify({ books: [{ id: 'imported', name: '导入的世界书' }] }),
+      [CALENDAR_KEY]: JSON.stringify([{ id: 'event-1', date: '2026-12-01', title: '导入日程', note: '' }]),
+      [CALENDAR_PREFS_KEY]: JSON.stringify({ caption: '导入日历', manualDate: null, decorations: {} }),
+      [CALENDAR_REMINDER_KEY]: '2026-12-01',
       unrelated: JSON.stringify({ shouldNotImport: true })
     }
   };
@@ -67,6 +79,9 @@ test('import without keys preserves matching secrets already stored on this devi
   const restored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), API_KEY);
   expect(restored).toMatchObject({ model: 'imported-model', key: 'local-device-secret', remember: true });
   expect(await page.evaluate(key => localStorage.getItem(key), WORLD_KEY)).toContain('导入的世界书');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key))[0].title, CALENDAR_KEY)).toBe('导入日程');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).caption, CALENDAR_PREFS_KEY)).toBe('导入日历');
+  expect(await page.evaluate(key => localStorage.getItem(key), CALENDAR_REMINDER_KEY)).toBe('2026-12-01');
   expect(await page.evaluate(() => localStorage.getItem('unrelated'))).toBeNull();
 });
 
