@@ -52,7 +52,43 @@ function parse(src){
     out.push([prop,val])}
   return out;
 }
-const load=k=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:{}}catch{return{}}};
+const SETS='snowfall-theme-sets-v1';
+const storageReadable=new Map();
+const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+function validGroupData(g,v){
+  if(!isRecord(v))return false;
+  for(const [key,value] of Object.entries(v)){
+    if(key==='bgImage'){
+      if(!GROUPS[g].bgSel||typeof value!=='string'||value.length>=1500000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value))return false;
+      continue;
+    }
+    if(g==='desk'&&key==='global'){if(typeof value!=='string'||value.length>8000)return false;continue}
+    if(!GROUPS[g].parts.some(p=>p.id===key)||typeof value!=='string'||value.length>MAX)return false;
+    try{parse(value)}catch{return false}
+  }
+  return true;
+}
+function validSets(v){
+  if(!isRecord(v))return false;
+  for(const [g,list] of Object.entries(v)){
+    if(!GROUPS[g]||!Array.isArray(list)||list.length>30)return false;
+    for(const item of list){
+      if(!isRecord(item)||typeof item.name!=='string'||item.name.length>30||!validGroupData(g,item.data))return false;
+      if(item.at!==undefined&&(!Number.isFinite(item.at)||item.at<0))return false;
+    }
+  }
+  return true;
+}
+const load=k=>{
+  try{
+    const raw=localStorage.getItem(k);if(raw===null){storageReadable.set(k,true);return {}}
+    const v=JSON.parse(raw);
+    const g=Object.keys(GROUPS).find(name=>GROUPS[name].key===k);
+    const valid=k===SETS?validSets(v):g?validGroupData(g,v):false;
+    if(!valid){storageReadable.set(k,false);return {}}
+    storageReadable.set(k,true);return v;
+  }catch{storageReadable.set(k,false);return {}}
+};
 const data={};for(const g in GROUPS)data[g]=load(GROUPS[g].key);
 const W='html:root:root:root body ',TEXT=/^(color|font-|letter-spacing|line-height|text-)/;
 const okImage=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)&&s.length<1500000;
@@ -71,7 +107,7 @@ function apply(g,src){
   st.textContent=cssFor(g,src||data[g]);
 }
 for(const g in GROUPS)apply(g);
-function saveGroup(g,next){try{localStorage.setItem(GROUPS[g].key,JSON.stringify(next))}catch{return '保存失败：存储空间不足（背景图太大可以换一张小一点的）'}data[g]=next;apply(g);return ''}
+function saveGroup(g,next){if(storageReadable.get(GROUPS[g].key)===false)return '原始分区 CSS 数据无法读取，已暂停保存以保护旧设置。请先导出备份，再修复或明确重置。';if(!validGroupData(g,next))return '分区 CSS 数据结构不受支持，本次未保存。';try{localStorage.setItem(GROUPS[g].key,JSON.stringify(next))}catch{return '保存失败：存储空间不足（背景图太大可以换一张小一点的）'}data[g]=next;apply(g);return ''}
 function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel)o.bgImage=bgDraft[g]!==undefined?bgDraft[g]:(data[g].bgImage||'');return o}
 const bgDraft={};
 window.snowThemeParts={GROUPS,parse,apply,draft,cssFor,data:()=>data,save:saveGroup};
@@ -79,8 +115,7 @@ window.snowDesktopParts={apply:src=>apply('desk',src),parse,PARTS:GROUPS.desk.pa
 if(isPreview)return;
 
 /* ---------- 整套预设（可切换） ---------- */
-const SETS='snowfall-theme-sets-v1';
-const loadSets=()=>load(SETS);const storeSets=v=>{try{localStorage.setItem(SETS,JSON.stringify(v));return true}catch{alert('预设保存失败：存储空间不足');return false}};
+const loadSets=()=>load(SETS);const storeSets=v=>{if(storageReadable.get(SETS)===false){alert('整套预设原始数据无法读取，已暂停保存以保护旧设置。请先导出备份，再修复或明确重置。');return false}if(!validSets(v)){alert('整套预设数据结构不受支持，本次未保存。');return false}try{localStorage.setItem(SETS,JSON.stringify(v));return true}catch{alert('预设保存失败：存储空间不足');return false}};
 const stamp=()=>{const d=new Date();return `${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 
 /* ---------- 每一页的界面 ---------- */
@@ -131,6 +166,16 @@ function build(g){
   if(g==='desk'){const d=total.closest('details');(d||total.closest('label')).after(box)}
   else{const tpl=pane.querySelector('.theme-template');(tpl||pane.firstElementChild).after(box)}
   refreshSets();showBg(g);
+  if(storageReadable.get(GROUPS[g].key)===false){
+    const warning='原始分区 CSS 数据无法读取，已暂停该分区的编辑与保存以保护旧设置。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置。';
+    st.textContent=warning;st2.textContent=warning;
+    box.querySelectorAll('button,input,textarea,select').forEach(control=>control.disabled=true);
+  }
+  if(storageReadable.get(SETS)===false){
+    const warning='整套预设原始数据无法读取，已暂停预设的新增、改名、删除与切换。请先导出备份，再修复或明确重置。';
+    st.textContent=warning;
+    sets.querySelectorAll('button,select').forEach(control=>control.disabled=true);
+  }
 }
 async function aiSplit(g,total,st){
   const src=total.value.trim();if(!src){st.textContent='总 CSS 框是空的。先把 CSS 粘进去。';return}
@@ -235,7 +280,7 @@ async function importFile(f){
   const bad=[];
   for(const g in GROUPS){const src=b[g]||{};const next={};for(const p of GROUPS[g].parts){const v=String(src[p.id]||'').trim();if(!v)continue;try{parse(v);next[p.id]=v}catch{bad.push(GROUPS[g].name+'·'+p.name)}}
     if(GROUPS[g].bgSel&&okImage(src.bgImage))next.bgImage=src.bgImage;
-    if(Object.keys(next).length||b[g]){saveGroup(g,next);fill(g,next)}}
+    if(Object.keys(next).length||b[g]){const error=saveGroup(g,next);if(error)bad.push(GROUPS[g].name+'（'+error+'）');else fill(g,next)}}
   if(b.desk&&typeof b.desk.global==='string'&&b.desk.global.trim()){
     const owner=window.snowfallTheme;
     if(!owner||typeof owner.setGlobalCSS!=='function')bad.push('桌面配色（主题存储接口未加载）');
