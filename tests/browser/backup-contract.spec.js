@@ -446,3 +446,40 @@ test('failed backup import restores API config through its owner, including live
   await expect(page.locator('#apiKey')).toHaveValue('local-secret');
   await expect(page.locator('#rememberKey')).toBeChecked();
 });
+
+
+test('backup export refuses an unreadable calendar photo Blob instead of creating an incomplete backup', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('images');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put('not-a-Blob', 'background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await openBackupView(page);
+  let downloaded = false;
+  page.on('download', () => { downloaded = true; });
+  await page.locator('#setExport').click();
+  await expect(page.locator('#setDataStatus')).toContainText('日历背景图片数据无法识别');
+  expect(downloaded).toBe(false);
+  const raw = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('images', 'readonly');
+      const get = tx.objectStore('images').get('background');
+      get.onsuccess = () => { resolve(get.result); db.close(); };
+      get.onerror = () => reject(get.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  expect(raw).toBe('not-a-Blob');
+});
