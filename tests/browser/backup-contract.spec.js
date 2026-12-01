@@ -135,6 +135,32 @@ test('domain-invalid JSON backup is rejected before writing any valid earlier it
   expect(state.world.books[0].name).toBe('原有世界书');
 });
 
+test('malformed calendar backup records are rejected before any other key is written', async ({ page }) => {
+  await page.goto('/index.html');
+  const oldEvent = [{ id: 'old-event', date: '2026-12-01', title: '原有日程' }];
+  await page.evaluate(({ calendarKey, oldEvent }) => localStorage.setItem(calendarKey, JSON.stringify(oldEvent)), {
+    calendarKey: CALENDAR_KEY, oldEvent
+  });
+  await page.reload();
+  await openBackupView(page);
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'new-model', key: 'new-secret', remember: true }),
+      [CALENDAR_KEY]: JSON.stringify([{ id: 'bad-event', date: 'not-a-date', title: 7 }])
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-calendar-record.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key))[0].title, CALENDAR_KEY)).toBe('原有日程');
+  expect(await page.evaluate(key => localStorage.getItem(key), API_KEY)).toBeNull();
+});
+
 test('invalid standalone widget records are rejected during backup preflight', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => localStorage.setItem('pwImg1', 'data:image/png;base64,not-valid!'));
