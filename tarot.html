@@ -342,7 +342,7 @@ function showTarotStorageWarning(){
    for(const k of TAROT_KEYS)localStorage.removeItem(k);
    TAROT_KEYS.forEach(k=>tarotCache.set(k,tarotDefaults[k]));
    tarotStorageReadable=true;tarotStorageIssue='';tarotStoragePromise=Promise.resolve(true);
-   panel.remove();curSpread='single';lastDraw=null;customSpreads=[];flipMode='auto';
+   panel.remove();curSpread='single';lastDraw=null;customSpreads=[];setFlipMode('auto',false);
    renderSpreadButtons();renderHistory();$('status').textContent='塔罗数据已明确重置。';
   }catch(e){text.textContent='重置失败：'+e.message+'。原始数据仍未确认清除。'}
  };
@@ -610,7 +610,7 @@ function renderArc(){
 $("ver1").onclick=()=>{ pickVer=1; $("ver1").classList.add("active"); $("ver2").classList.remove("active"); renderPickArea(); };
 $("ver2").onclick=()=>{ pickVer=2; $("ver2").classList.add("active"); $("ver1").classList.remove("active"); renderPickArea(); };
 $("fanRedo").onclick=()=>{ pickedCards=[]; fanDone=false; $("arcArea").classList.remove("mini"); $("fanRedo").style.display="none"; renderPickArea(); renderSlots(); };
-function setFlipMode(m){ flipMode=m; $("flipAuto").classList.toggle("active",m==="auto"); $("flipManual").classList.toggle("active",m==="manual"); store.set("tarot_flip_v1",m); }
+function setFlipMode(m,persist=true){ flipMode=m; $("flipAuto").classList.toggle("active",m==="auto"); $("flipManual").classList.toggle("active",m==="manual"); if(persist)store.set("tarot_flip_v1",m); }
 $("flipAuto").onclick=()=>setFlipMode("auto");
 $("flipManual").onclick=()=>setFlipMode("manual");
 function setPickMode(on){
@@ -729,7 +729,7 @@ function renderCustomList(){
   });
 }
 $("drawBtn").onclick=draw;
-(async()=>{ const fm=await store.get("tarot_flip_v1"); if(fm==="manual") setFlipMode("manual"); })();
+(async()=>{ const fm=await store.get("tarot_flip_v1"); if(fm==="manual") setFlipMode("manual",false); })();
 $("aiBtn").onclick=aiReading;
 $("clearHist").onclick=async()=>{ await store.set("tarot_history_v1",[]); renderHistory(); toast("记录已清空"); };
 (async()=>{
