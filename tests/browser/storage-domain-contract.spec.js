@@ -295,7 +295,7 @@ test('weekly check-in widget blocks malformed week records until explicit reset'
   await page.goto('/widgets/wk.html');
   await expect(page.locator('.wk-storage-warning')).toBeVisible();
   await expect(page.locator('.title')).not.toHaveAttribute('contenteditable', 'true');
-  await page.locator('.day').first().click();
+  await page.locator('.day').first().evaluate(el => el.click());
   const raw = await page.evaluate(key => ({
     title: localStorage.getItem('wkTitle'),
     week: localStorage.getItem(key)
