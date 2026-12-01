@@ -97,10 +97,31 @@
     var txt = box.querySelector('.txt');
     var pick = box.querySelector('input[type=color]');
     var KT = 'nwText', KC = 'nwColor';
-    function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    var blockedKeys = Object.create(null);
+    function warnStorage() {
+      if (box.querySelector('[data-widget-storage-warning]')) return;
+      var warning = document.createElement('p');
+      warning.dataset.widgetStorageWarning = '';
+      warning.setAttribute('role', 'alert');
+      warning.textContent = '小组件原始数据无法读取或格式不受支持，已暂停相关保存以保护旧数据。请先备份，再修复或明确重置。';
+      warning.style.cssText = 'padding:8px;color:#9a4b3b;font-size:12px;';
+      box.insertBefore(warning, box.firstChild);
+    }
+    function save(k, v) {
+      if (blockedKeys[k]) { warnStorage(); return false; }
+      try { localStorage.setItem(k, v); return true; }
+      catch (e) { warnStorage(); return false; }
+    }
+    function load(k, validate) {
+      try {
+        var value = localStorage.getItem(k);
+        if (value !== null && validate && !validate(value)) { blockedKeys[k] = true; warnStorage(); return null; }
+        return value;
+      } catch (e) { blockedKeys[k] = true; warnStorage(); return null; }
+    }
     try {
-      var t = localStorage.getItem(KT);
-      var c = localStorage.getItem(KC);
+      var t = load(KT);
+      var c = load(KC, function (v) { return /^#[0-9a-f]{6}$/i.test(v); });
       txt.textContent = (t !== null) ? t : '写点什么吧';
       if (c) { box.style.setProperty('--panel', c); pick.value = c; }
     } catch (e) { txt.textContent = '写点什么吧'; }
