@@ -680,3 +680,33 @@ test('vertical text widget blocks writes when one owned key cannot be read', asy
     .toEqual([null, null]);
 });
 
+
+  await page.locator('.day').first().evaluate(el => el.click());
+test('weekly check-in widget blocks malformed week records until explicit reset', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = new Date(), wd = (now.getDay() + 6) % 7;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
+    const key = 'wkDone-' + monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
+    localStorage.setItem('wkTitle', 'keep-week-title');
+    localStorage.setItem(key, 'broken-week-record');
+    window.__weekStorageKey = key;
+  });
+  await page.goto('/widgets/wk.html');
+  await expect(page.locator('.wk-storage-warning')).toBeVisible();
+  await expect(page.locator('.title')).not.toHaveAttribute('contenteditable', 'true');
+  await page.locator('.day').first().evaluate(el => el.click());
+  const raw = await page.evaluate(key => ({
+    title: localStorage.getItem('wkTitle'),
+    week: localStorage.getItem(key)
+  }), await page.evaluate(() => window.__weekStorageKey));
+  expect(raw).toEqual({ title: 'keep-week-title', week: 'broken-week-record' });
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.wk-storage-warning button').click();
+  const reset = await page.evaluate(key => ({
+    title: localStorage.getItem('wkTitle'),
+    week: localStorage.getItem(key)
+  }), await page.evaluate(() => window.__weekStorageKey));
+  expect(reset).toEqual({ title: null, week: null });
+});
+
