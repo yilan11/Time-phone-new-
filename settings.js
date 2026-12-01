@@ -306,11 +306,11 @@ function build(){
   if(v.apps!==undefined&&(!backupRecord(v.apps)||!Object.values(v.apps).every(a=>backupRecord(a)&&
     (a.image===undefined||a.image===''||backupImage(a.image))&&(a.css===undefined||typeof a.css==='string')&&
     (a.shape===undefined||['default','round','square','diamond','hexagon','custom'].includes(a.shape))&&
-    (a.shapeCSS===undefined||typeof a.shapeCSS==='string')&&(a.shape!=='custom'||typeof a.shapeCSS==='string'))))return false;
+    (a.shapeCSS===undefined||(typeof a.shapeCSS==='string'&&a.shape==='custom'))&&(a.shape!=='custom'||typeof a.shapeCSS==='string'))))return false;
   return true;
  }
  function validBackupCalendarPrefs(v){
-  return backupRecord(v)&&(v.caption===undefined||(typeof v.caption==='string'&&v.caption.length<=120))&&
+  return backupRecord(v)&&(v.version===undefined||v.version===1)&&(v.caption===undefined||(typeof v.caption==='string'&&v.caption.length<=120))&&
    (v.manualDate===undefined||v.manualDate===null||v.manualDate===''||validBackupDate(v.manualDate))&&
    (v.decorations===undefined||(backupRecord(v.decorations)&&Object.entries(v.decorations).every(([date,d])=>validBackupDate(date)&&backupRecord(d)&&
     (d.emoji===undefined||typeof d.emoji==='string')&&(d.color===undefined||d.color===null||/^#[0-9a-f]{6}$/i.test(d.color))&&
@@ -331,11 +331,11 @@ function build(){
   if(k==='snowfall-inswidgets-v1')return backupRecord(v)&&(v.todo===undefined||(Array.isArray(v.todo)&&v.todo.length<=8&&v.todo.every(x=>backupRecord(x)&&typeof x.t==='string'&&x.t.length<=24&&typeof x.d==='boolean')))&&(v.polaroid===undefined||(backupRecord(v.polaroid)&&(v.polaroid.img===undefined||v.polaroid.img===''||backupImage(v.polaroid.img))&&(v.polaroid.cap===undefined||(typeof v.polaroid.cap==='string'&&v.polaroid.cap.length<=16))));
   if(k==='snowfall-css-presets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=50&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&x.name.length<=30&&typeof x.css==='string'&&(x.at===undefined||Number.isFinite(x.at))));
   if(k==='snowfall-theme-sets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=30&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&backupRecord(x.data)));
-  if(['snowfall-desktop-parts-v1','snowfall-comm-parts-v1','snowfall-encounter-parts-v1'].includes(k))return backupRecord(v)&&Object.entries(v).every(([key,value])=>key==='bgImage'?backupImage(value):typeof value==='string');
+  if(['snowfall-desktop-parts-v1','snowfall-comm-parts-v1','snowfall-encounter-parts-v1'].includes(k))return backupRecord(v)&&Object.entries(v).every(([key,value])=>key==='bgImage'?k==='snowfall-comm-parts-v1'&&backupImage(value):typeof value==='string');
   if(k==='schedule.calendar.v1')return Array.isArray(v)&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&validBackupDate(x.date)&&typeof x.title==='string'&&(x.note===undefined||x.note===null||typeof x.note==='string'));
   if(k==='schedule.calendar.preferences.v1')return validBackupCalendarPrefs(v);
   if(k==='tarot_history_v1')return Array.isArray(v)&&v.length<=30&&v.every(x=>backupRecord(x)&&Number.isFinite(x.ts)&&typeof x.spread==='string'&&typeof x.q==='string'&&Array.isArray(x.cards)&&x.cards.every(c=>backupRecord(c)&&typeof c.key==='string'&&typeof c.pos==='string'&&typeof c.rev==='boolean'));
-  if(k==='tarot_daily_v1')return backupRecord(v)&&typeof v.date==='string'&&typeof v.key==='string'&&typeof v.rev==='boolean';
+  if(k==='tarot_daily_v1')return backupRecord(v)&&validBackupDate(v.date)&&typeof v.key==='string'&&typeof v.rev==='boolean';
   if(k==='tarot_flip_v1')return v==='manual'||v==='auto';
   if(k==='tarot_spreads_v1')return Array.isArray(v)&&v.length<=50&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.positions)&&x.positions.length>=1&&x.positions.length<=12&&x.positions.every(p=>typeof p==='string'&&p.length>0));
   if(k==='tarot_interp_v1')return backupRecord(v)&&(v.mode===undefined||['standard','custom','char'].includes(v.mode))&&(v.name===undefined||typeof v.name==='string')&&(v.persona===undefined||typeof v.persona==='string')&&(v.charVer===undefined||['serious','fun'].includes(v.charVer))&&(v.charStyle===undefined||typeof v.charStyle==='string');
