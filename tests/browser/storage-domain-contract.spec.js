@@ -625,3 +625,28 @@ test('malformed profile storage blocks every profile write until explicit reset'
   await expect(page.locator('#profileCreate')).toBeEnabled();
 });
 
+
+test('note widget blocks writes when its storage read fails', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.getItem;
+    localStorage.setItem('ntText', 'keep-original-note');
+    window.__readOriginalNote = () => original.call(localStorage, 'ntText');
+    Storage.prototype.getItem = function (key) {
+      if (key === 'ntText') throw new Error('simulated storage read failure');
+      return original.call(this, key);
+    };
+  });
+  await page.goto('/widgets/nt.html');
+  await expect(page.locator('.nt-storage-warning')).toBeVisible();
+  await expect(page.locator('.say')).not.toHaveAttribute('contenteditable', 'true');
+  await page.locator('.say').evaluate(el => {
+    el.textContent = 'must-not-overwrite';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(await page.evaluate(() => window.__readOriginalNote())).toBe('keep-original-note');
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.nt-storage-warning button').click();
+  expect(await page.evaluate(() => window.__readOriginalNote())).toBeNull();
+});
+
