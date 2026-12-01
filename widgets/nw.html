@@ -132,7 +132,7 @@
     } catch (e) { storageReadable = false; showWarning(); }
 
     txt.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); document.execCommand('insertText', false, '\\n'); }
+      if (e.key === 'Enter') { e.preventDefault(); document.execCommand('insertText', false, '\n'); }
     });
     txt.addEventListener('paste', function (e) {
       e.preventDefault();
@@ -141,7 +141,7 @@
     });
     txt.addEventListener('input', function () {
       if (txt.innerHTML === '<br>') txt.innerHTML = '';
-      save(KT, txt.innerText.replace(/\\n$/, ''));
+      save(KT, txt.innerText.replace(/\n$/, ''));
     });
     pick.addEventListener('input', function () {
       if (!storageReadable) return;
