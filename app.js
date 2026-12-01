@@ -20,18 +20,30 @@ function clock(){const now=window.snowTime?window.snowTime.now():new Date();cons
 function renderMessages(){const box=$('messages');box.replaceChildren();state.messages.forEach(m=>{const b=el('div','bubble'+(m.mine?' mine':''),m.text);b.append(el('small','',new Date(m.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));box.append(b)});box.scrollTop=box.scrollHeight}
 function message(text,mine){state.messages.push({text,mine,time:Date.now()});save();if(window.commPersist)window.commPersist();renderMessages()}
 const API_CONFIG_KEY='little-phone-api-v1';
-let apiConfig={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',remember:false};
-try{const c=JSON.parse(localStorage.getItem(API_CONFIG_KEY));if(c)apiConfig={...apiConfig,...c}}catch{}
+const DEFAULT_API_CONFIG={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',remember:false};
+let apiConfig={...DEFAULT_API_CONFIG},apiStorageReadable=true;
+function validApiConfig(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ if(value.enabled!==undefined&&typeof value.enabled!=='boolean')return false;
+ if(value.base!==undefined&&typeof value.base!=='string')return false;
+ if(value.model!==undefined&&typeof value.model!=='string')return false;
+ if(value.key!==undefined&&typeof value.key!=='string')return false;
+ if(value.remember!==undefined&&typeof value.remember!=='boolean')return false;
+ if(value.enabled===true&&(!value.base||!value.model))return false;
+ return true;
+}
+try{const raw=localStorage.getItem(API_CONFIG_KEY);if(raw!==null){const c=JSON.parse(raw);if(!validApiConfig(c))throw new Error('invalid API configuration');apiConfig={...apiConfig,...c}}}catch{apiStorageReadable=false}
 let chatBusy=false;
 function apiStatus(text){$('apiStatus').textContent=text;$('chatStatus').textContent=chatBusy?'正在回复…':apiConfig.enabled?'AI 接口已启用':'演示模式 · 尚未启用接口'}
 function restoreApiConfigRaw(raw){
  let next={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',remember:false};
  if(raw!==null){
   if(typeof raw!=='string')return false;
-  try{const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return false;next={...next,...parsed}}catch{return false}
+  try{const parsed=JSON.parse(raw);if(!validApiConfig(parsed))return false;next={...next,...parsed}}catch{return false}
  }
  try{if(raw===null)localStorage.removeItem(API_CONFIG_KEY);else localStorage.setItem(API_CONFIG_KEY,raw)}catch{return false}
- apiConfig=next;
+ apiStorageReadable=true;apiConfig=next;
+ $('apiForm').querySelector('button[type="submit"]').disabled=false;
  $('apiBase').value=apiConfig.base||'';
  $('apiModel').value=apiConfig.model||'';
  $('apiKey').value=apiConfig.key||'';
@@ -42,12 +54,13 @@ function restoreApiConfigRaw(raw){
 window.snowfallApiConfig=Object.freeze({restoreRaw:restoreApiConfigRaw});
 $('apiBase').value=apiConfig.base;$('apiModel').value=apiConfig.model;$('apiKey').value=apiConfig.key;$('rememberKey').checked=apiConfig.remember;
 apiStatus(apiConfig.enabled?'接口已启用；发送消息时才会请求，尚未验证连接。':'尚未启用接口。');
-$('apiForm').addEventListener('submit',e=>{e.preventDefault();if(chatBusy||storyBusy){apiStatus('请等待当前回复结束后再更改接口。');return}try{
+if(!apiStorageReadable){$('apiForm').querySelector('button[type="submit"]').disabled=true;apiStatus('原始文字 API 配置无法读取，已暂停保存以保护旧设置。请先导出备份，再通过明确重置或有效备份恢复。')}
+$('apiForm').addEventListener('submit',e=>{e.preventDefault();if(!apiStorageReadable){apiStatus('原始文字 API 配置无法读取，已暂停保存以保护旧设置。请先导出备份，再明确重置或恢复。');return}if(chatBusy||storyBusy){apiStatus('请等待当前回复结束后再更改接口。');return}try{
 const base=$('apiBase').value.trim().replace(/\/+$/,'');const url=new URL(base);if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))throw new Error('请使用 HTTPS 地址（本机地址可使用 HTTP）。');if(url.username||url.password||url.search||url.hash)throw new Error('地址不能包含账号、密码、查询参数或锚点。');
 const model=$('apiModel').value.trim(),key=$('apiKey').value.trim(),remember=$('rememberKey').checked;if(!model||!key)throw new Error('请填写模型名称和 API Key。');
-const next={enabled:true,base,model,key,remember};localStorage.setItem(API_CONFIG_KEY,JSON.stringify({...next,key:remember?key:''}));apiConfig=next;apiStatus('已启用。'+(remember?'密钥已明文保存在本机。':'密钥仅在本次页面有效，刷新后需要重新填写。')+' 尚未验证连接。');
+const next={enabled:true,base,model,key,remember};localStorage.setItem(API_CONFIG_KEY,JSON.stringify({...next,key:remember?key:''}));apiStorageReadable=true;$('apiForm').querySelector('button[type="submit"]').disabled=false;apiConfig=next;apiStatus('已启用。'+(remember?'密钥已明文保存在本机。':'密钥仅在本次页面有效，刷新后需要重新填写。')+' 尚未验证连接。');
 }catch(err){apiStatus('未保存：'+err.message)}});
-$('disableApi').addEventListener('click',()=>{if(chatBusy||storyBusy){apiStatus('请等待当前回复结束后再关闭接口。');return}try{localStorage.removeItem(API_CONFIG_KEY);apiConfig.enabled=false;apiConfig.key='';apiConfig.remember=false;$('apiKey').value='';$('rememberKey').checked=false;apiStatus('已关闭接口并忘记密钥，恢复演示模式。')}catch{apiStatus('无法清除本机配置，请检查浏览器存储权限。')}});
+$('disableApi').addEventListener('click',()=>{if(chatBusy||storyBusy){apiStatus('请等待当前回复结束后再关闭接口。');return}try{localStorage.removeItem(API_CONFIG_KEY);apiStorageReadable=true;apiConfig={...DEFAULT_API_CONFIG};$('apiForm').querySelector('button[type="submit"]').disabled=false;$('apiBase').value=apiConfig.base;$('apiModel').value='';$('apiKey').value='';$('rememberKey').checked=false;apiStatus('已关闭接口并忘记密钥，恢复演示模式。')}catch{apiStatus('无法清除本机配置，请检查浏览器存储权限。')}});
 $('chatForm').addEventListener('submit',async e=>{
 e.preventDefault();if(chatBusy)return;const input=$('chatInput');const text=input.value.trim();if(!text)return;
 if(apiConfig.enabled&&!apiConfig.key){apiStatus('请重新填写密钥并保存后再聊天。');go('settings');return}
