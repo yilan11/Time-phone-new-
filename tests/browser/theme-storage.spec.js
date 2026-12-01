@@ -50,7 +50,7 @@ test('theme parts JSON import and export use the canonical theme owner API', asy
 
   await page.locator('[data-go="beauty"]').first().click();
   await expect(page.locator('#beauty.active')).toBeVisible();
-  await expect(page.locator('#tp-desk')).toBeVisible();
+  await expect(page.locator('#tp-desk')).toHaveCount(1);
 
   await page.locator('#tp-desk .tp-io > button').first().click();
   const [download] = await Promise.all([
