@@ -297,8 +297,8 @@ function build(){
   if(k==='snowfall-css-presets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=50&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&x.name.length<=30&&typeof x.css==='string'&&(x.at===undefined||Number.isFinite(x.at))));
   if(k==='snowfall-theme-sets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=30&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&backupRecord(x.data)));
   if(['snowfall-desktop-parts-v1','snowfall-comm-parts-v1','snowfall-encounter-parts-v1'].includes(k))return backupRecord(v)&&Object.entries(v).every(([key,value])=>key==='bgImage'?backupImage(value):typeof value==='string');
-  if(k==='schedule.calendar.v1')return Array.isArray(v)&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&typeof x.title==='string');
-  if(k==='schedule.calendar.preferences.v1')return backupRecord(v)&&(v.caption===undefined||typeof v.caption==='string')&&(v.manualDate===undefined||v.manualDate===null||v.manualDate===''||/^\\d{4}-\\d{2}-\\d{2}$/.test(v.manualDate))&&(v.decorations===undefined||backupRecord(v.decorations));
+  if(k==='schedule.calendar.v1')return Array.isArray(v)&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&/^\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&typeof x.title==='string');
+  if(k==='schedule.calendar.preferences.v1')return backupRecord(v)&&(v.caption===undefined||typeof v.caption==='string')&&(v.manualDate===undefined||v.manualDate===null||v.manualDate===''||/^\d{4}-\\d{2}-\\d{2}$/.test(v.manualDate))&&(v.decorations===undefined||backupRecord(v.decorations));
   if(k==='tarot_history_v1')return Array.isArray(v)&&v.length<=30&&v.every(x=>backupRecord(x)&&Number.isFinite(x.ts)&&typeof x.spread==='string'&&typeof x.q==='string'&&Array.isArray(x.cards)&&x.cards.every(c=>backupRecord(c)&&typeof c.key==='string'&&typeof c.pos==='string'&&typeof c.rev==='boolean'));
   if(k==='tarot_daily_v1')return backupRecord(v)&&typeof v.date==='string'&&typeof v.key==='string'&&typeof v.rev==='boolean';
   if(k==='tarot_flip_v1')return v==='manual'||v==='auto';
