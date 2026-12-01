@@ -320,6 +320,22 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
 });
 
 
+test('malformed worldbook storage is preserved and writes are blocked', async ({ page }) => {
+  const malformed = '{broken-worldbook-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-worldbook-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowWorld))).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-go="app-worldbook"]')?.click());
+  await expect(page.locator('#wbBody')).toContainText('原始世界书数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-worldbook-v1'))).toBe(malformed);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowWorld))).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-go="app-worldbook"]')?.click());
+  await expect(page.locator('#wbBody')).toContainText('原始世界书数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-worldbook-v1'))).toBe(malformed);
+});
+
+
 test('malformed mask storage is preserved instead of being replaced by the startup default', async ({ page }) => {
   const malformed = '{broken-mask-data';
   await page.addInitScript(value => localStorage.setItem('snowfall-masks-v1', value), malformed);
