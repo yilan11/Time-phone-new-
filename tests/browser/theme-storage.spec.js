@@ -80,3 +80,22 @@ test('theme parts JSON import and export use the canonical theme owner API', asy
     return raw ? JSON.parse(raw).css : null;
   }, 'little-phone-beauty-v1')).toBe(importedCss);
 });
+
+
+test('malformed theme section storage blocks writes until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-theme-parts-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-desktop-parts-v1', value), damaged);
+  await page.goto('/index.html');
+  await expect(page.locator('#themePartsStorageWarning')).toBeVisible();
+
+  const result = await page.evaluate(() => window.snowThemeParts.save('desk', {
+    status: 'color: red;'
+  }));
+  expect(result).toContain('读取异常');
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#themePartsStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBeNull();
+  await expect(page.locator('#themePartsStorageWarning')).toHaveCount(0);
+});
