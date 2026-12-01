@@ -20,7 +20,14 @@ try{
   }else message('还没有备忘录，写下内容就会自动保存。');
 }catch(error){
   readable=false;
-  message('原记录无法读取，已停止写入以保护旧数据。可以临时编辑，但请先复制内容到其他地方备份；本页不会覆盖原记录。',true);
+  message('原记录无法读取，已停止写入以保护旧数据。请先到「设置 → 备份导入与导出」导出备份；本页不会覆盖原记录。',true);
+  const reset=document.createElement('button');reset.type='button';reset.textContent='明确重置备忘录数据';reset.className='notes-reset-storage';
+  reset.addEventListener('click',()=>{
+    if(!confirm('这会删除本机保存的备忘录，且不可撤销。建议先导出备份。确定重置吗？'))return;
+    try{localStorage.removeItem(KEY);readable=true;dirty=false;title.value='';body.value='';updateCount();message('备忘录数据已明确重置，可以重新开始。');reset.remove();}
+    catch{message('重置失败：浏览器未能删除原记录。',true);}
+  });
+  status.append(document.createTextNode(' '),reset);
 }
 function save(){
   if(!readable){message('未保存：原记录读取异常，已保护原数据。请复制当前文字到其他地方备份。',true);return false;}
