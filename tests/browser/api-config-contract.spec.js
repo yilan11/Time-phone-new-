@@ -105,3 +105,30 @@ test('backup import restores text API configuration through its owner API', asyn
   await expect(page.locator('#apiKey')).toHaveValue(restored.key);
   await expect(page.locator('#rememberKey')).toBeChecked();
 });
+
+
+test('malformed main API configuration is preserved until explicit reset', async ({ page }) => {
+  const malformed = JSON.stringify({
+    enabled: true,
+    base: BASE,
+    model: 42,
+    key: SECRET,
+    remember: true
+  });
+  await page.addInitScript(value => localStorage.setItem(KEY, value), malformed);
+  await openTextApi(page);
+
+  await expect(page.locator('#apiStatus')).toContainText('原始文字 API 配置无法读取');
+  await expect(page.locator('#apiForm button[type="submit"]')).toBeDisabled();
+  const rejected = await page.evaluate(value => window.snowfallApiConfig.restoreRaw(value), malformed);
+  expect(rejected).toBe(false);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(malformed);
+
+  await page.locator('#disableApi').click();
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
+  await expect(page.locator('#apiForm button[type="submit"]')).toBeEnabled();
+
+  await saveFixture(page, false);
+  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
+  expect(stored).toMatchObject({ enabled: true, base: BASE, model: MODEL, key: '', remember: false });
+});
