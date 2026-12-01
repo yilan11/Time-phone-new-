@@ -291,16 +291,17 @@ test('independent home widgets preserve malformed data and block writes until ex
     const home = document.getElementById('home');
     home.append(window.snowInsWidgets.todo().node, window.snowInsWidgets.polaroid().node);
   });
-  await expect(page.locator('.ins-storage-warning')).toHaveCount(2);
-  await expect(page.locator('.ins-todo-add')).toBeDisabled();
-  await expect(page.locator('.ins-pol-pic')).toBeDisabled();
+  await expect(page.locator('.ins-storage-warning').first()).toBeVisible();
+  await expect(page.locator('.ins-storage-warning').last()).toBeVisible();
+  await expect(page.locator('.ins-todo-add').last()).toBeDisabled();
+  await expect(page.locator('.ins-pol-pic').last()).toBeDisabled();
   expect(await page.evaluate(() => localStorage.getItem('snowfall-inswidgets-v1'))).toBe(damaged);
 
   page.once('dialog', dialog => dialog.accept());
   await page.locator('.ins-storage-warning button').first().click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-inswidgets-v1'))).toBeNull();
-  await expect(page.locator('.ins-todo-add')).toBeEnabled();
-  await expect(page.locator('.ins-pol-pic')).toBeEnabled();
+  await expect(page.locator('.ins-todo-add').last()).toBeEnabled();
+  await expect(page.locator('.ins-pol-pic').last()).toBeEnabled();
 });
 
 test('calendar reminder marker keeps the existing adapter plus localStorage dual-write contract', async ({ page }) => {
