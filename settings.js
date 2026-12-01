@@ -263,6 +263,51 @@ function build(){
  async function writeCalendarPhoto(blob){const db=await openPhotoDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE,'readwrite'),store=tx.objectStore(PHOTO_STORE);if(blob)store.put(blob,PHOTO_KEY);else store.delete(PHOTO_KEY);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||new Error('日历图片恢复失败'));tx.onerror=()=>reject(tx.error||new Error('日历图片恢复失败'))})}finally{db.close()}}
  function blobToDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('无法读取日历图片'));reader.readAsDataURL(blob)})}
  function dataUrlToBlob(photo){const match=/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo.dataUrl);if(!match||match[1]!==photo.type)throw new Error('日历图片数据格式无效。');const raw=atob(match[2]),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:photo.type})}
+
+ function backupRecord(v){return v!==null&&typeof v==='object'&&!Array.isArray(v)}
+ function backupImage(v){return typeof v==='string'&&v.length<=3*1024*1024&&v.startsWith('data:image/')&&/;base64,[A-Za-z0-9+/]+={0,2}$/.test(v)}
+ function validBackupJSON(k,v){
+  if(k===LOG_KEY||Object.values(CFG_KEY).includes(k)||k===PRESET_KEY||k===PROVIDER_KEY||k===TIME_KEY||k===STATUS_KEY)return validStored(k,v);
+  if(k==='little-phone-api-v1')return backupRecord(v)&&(v.enabled===undefined||typeof v.enabled==='boolean')&&['base','model','key'].every(x=>v[x]===undefined||typeof v[x]==='string')&&(v.remember===undefined||typeof v.remember==='boolean');
+  if(k==='snowfall-worldbook-v1')return backupRecord(v)&&Array.isArray(v.books)&&v.books.every(b=>backupRecord(b)&&(b.entries===undefined||Array.isArray(b.entries))&&(b.roles===undefined||Array.isArray(b.roles)));
+  if(k==='snowfall-memory-v1')return backupRecord(v)&&backupRecord(v.roles)&&(v.settings===undefined||backupRecord(v.settings))&&Object.values(v.roles).every(r=>Array.isArray(r)||backupRecord(r));
+  if(k==='snowfall-wardrobe-v1')return backupRecord(v)&&Array.isArray(v.items)&&Array.isArray(v.cats)&&v.items.every(backupRecord)&&v.cats.every(c=>backupRecord(c)&&(c.roles===undefined||Array.isArray(c.roles)));
+  if(k==='snowfall-mcp-v1')return backupRecord(v)&&Array.isArray(v.servers)&&(v.proxy===undefined||typeof v.proxy==='string')&&v.servers.every(x=>backupRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&typeof x.url==='string'&&(x.token===undefined||typeof x.token==='string')&&(x.proxy===undefined||typeof x.proxy==='boolean'));
+  if(k==='snowfall-masks-v1')return backupRecord(v)&&Array.isArray(v.list)&&(v.current===undefined||typeof v.current==='string')&&v.list.every(x=>backupRecord(x)&&typeof x.id==='string'&&(x.name===undefined||typeof x.name==='string')&&(x.fields===undefined||backupRecord(x.fields))&&(x.refs===undefined||Array.isArray(x.refs)));
+  if(k==='snowfall-gomoku-v1')return Array.isArray(v)&&v.length<=225&&v.every((x,i)=>Number.isInteger(x)&&x>=0&&x<225&&v.indexOf(x)===i);
+  if(k==='snowfall-wallet-v1')return backupRecord(v)&&v.version===1&&Number.isSafeInteger(v.balance)&&v.balance>=0&&Array.isArray(v.transactions)&&Array.isArray(v.cards)&&(v.hidden===undefined||typeof v.hidden==='boolean')&&v.transactions.every(x=>backupRecord(x)&&typeof x.id==='string'&&Number.isSafeInteger(x.amount)&&x.amount>0&&['in','out'].includes(x.direction)&&Number.isFinite(x.time))&&v.cards.every(x=>backupRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&/^\d{4}$/.test(x.last4));
+  if(k==='snowfall-music-v1')return backupRecord(v)&&(v.api===undefined||typeof v.api==='string')&&(v.cookie===undefined||typeof v.cookie==='string')&&(v.queue===undefined||(Array.isArray(v.queue)&&v.queue.length<=300&&v.queue.every(x=>backupRecord(x)&&Number.isFinite(+x.id))))&&(v.index===undefined||Number.isInteger(v.index))&&(v.user===undefined||v.user===null||backupRecord(v.user));
+  if(k==='snowfall-char-profiles-v1')return Array.isArray(v)&&v.every(x=>backupRecord(x)&&typeof x.id==='string');
+  if(k==='snowfall-inswidgets-v1')return backupRecord(v)&&(v.todo===undefined||(Array.isArray(v.todo)&&v.todo.length<=8&&v.todo.every(x=>backupRecord(x)&&typeof x.t==='string'&&typeof x.d==='boolean')))&&(v.polaroid===undefined||(backupRecord(v.polaroid)&&(v.polaroid.img===undefined||v.polaroid.img===''||backupImage(v.polaroid.img))&&(v.polaroid.cap===undefined||typeof v.polaroid.cap==='string')));
+  if(k==='snowfall-css-presets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=50&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&typeof x.css==='string'));
+  if(k==='snowfall-theme-sets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=30&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&backupRecord(x.data)));
+  if(['snowfall-desktop-parts-v1','snowfall-comm-parts-v1','snowfall-encounter-parts-v1'].includes(k))return backupRecord(v)&&Object.entries(v).every(([key,value])=>key==='bgImage'?backupImage(value):typeof value==='string');
+  if(k==='schedule.calendar.v1')return Array.isArray(v)&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&typeof x.date==='string'&&typeof x.title==='string');
+  if(k==='schedule.calendar.preferences.v1')return backupRecord(v)&&(v.caption===undefined||typeof v.caption==='string')&&(v.manualDate===undefined||v.manualDate===null||v.manualDate===''||typeof v.manualDate==='string')&&(v.decorations===undefined||backupRecord(v.decorations));
+  if(k==='tarot_history_v1')return Array.isArray(v)&&v.length<=30&&v.every(x=>backupRecord(x)&&Number.isFinite(x.ts)&&typeof x.spread==='string'&&typeof x.q==='string'&&Array.isArray(x.cards));
+  if(k==='tarot_daily_v1')return backupRecord(v)&&typeof v.date==='string'&&typeof v.key==='string'&&typeof v.rev==='boolean';
+  if(k==='tarot_flip_v1')return v==='manual'||v==='auto';
+  if(k==='tarot_spreads_v1')return Array.isArray(v)&&v.length<=50&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.positions));
+  if(k==='tarot_interp_v1')return backupRecord(v)&&(v.mode===undefined||['standard','custom','char'].includes(v.mode));
+  if(k==='rain_theater_studio_v1')return backupRecord(v)&&['files','categories','history','running','kkChats'].every(x=>v[x]===undefined||Array.isArray(v[x]));
+  if(k==='snowfall-app-notes-demo-v1')return backupRecord(v)&&(v.title===undefined||typeof v.title==='string')&&(v.body===undefined||typeof v.body==='string')&&(v.savedAt===undefined||Number.isFinite(v.savedAt));
+  if(k==='snowfall-desktop-layout-v3'||k==='snowfall-desktop-layout-v4')return backupRecord(v)&&[3,4].includes(v.version)&&Number.isInteger(v.pages)&&v.pages>=1&&v.pages<=1000&&backupRecord(v.items)&&(v.version!==4||backupRecord(v.widgets))&&(v.version!==3||((v.widgetSettings===undefined||backupRecord(v.widgetSettings))&&(v.removedWidgets===undefined||Array.isArray(v.removedWidgets))));
+  if(k==='little-phone-beauty-v1')return backupRecord(v);
+  if(k==='little-phone-communications-v1'||k==='little-phone-demo-v1'||k==='little-phone-encounter-v1')return backupRecord(v)||Array.isArray(v);
+  if(k==='theater_theme')return typeof v==='string'||backupRecord(v);
+  return backupRecord(v)||Array.isArray(v);
+ }
+ function validBackupEntry(k,raw){
+  if(typeof raw!=='string')return false;
+  if(['ntText','nwText','nwContent','wkTitle','plTxt'].includes(k)||/^pwName\d+$/i.test(k)||k==='snowfall-theater-char-v1')return true;
+  if(k==='nwColor')return /^#[0-9a-f]{6}$/i.test(raw);
+  if(/^wkDone-/.test(k))return /^[01]{7}$/.test(raw);
+  if(/^(dcImg|plImg|pwImg)\d+$/i.test(k))return raw===''||backupImage(raw);
+  if(k==='schedule.reminded.date')return raw===''||/^\d{4}-\d{2}-\d{2}$/.test(raw);
+  if(k==='tarot_flip_v1'&&(raw==='manual'||raw==='auto'))return true;
+  let value;try{value=JSON.parse(raw)}catch{return false}
+  return validBackupJSON(k,value);
+ }
  function strip(k,v){try{const o=JSON.parse(v);if(API_SECRET_KEYS.has(k)){o.key='';if(k==='little-phone-api-v1')o.remember=false}if(k===PRESET_KEY)Object.values(o).forEach(l=>Array.isArray(l)&&l.forEach(x=>{if(x)x.key=''}));if(/mcp-v1$/.test(k))(o.servers||[]).forEach(x=>{x.token='';x.url=String(x.url||'').replace(/([?&](?:key|token|api[_-]?key|access_token)=)[^&]*/ig,'$1')});if(/music-v1$/.test(k))o.cookie='';return JSON.stringify(o)}catch{return SECRET.test(k)||/music-v1$/.test(k)?'{}':v}}
  function preserveSecrets(k,v){const raw=localStorage.getItem(k);if(!raw)return v;try{const o=JSON.parse(v),c=JSON.parse(raw);if(API_SECRET_KEYS.has(k)){if(c.key){o.key=c.key;if(k==='little-phone-api-v1')o.remember=c.remember}}else if(k===PRESET_KEY){Object.values(o).forEach(list=>Array.isArray(list)&&list.forEach(x=>{const old=Object.values(c).flat().find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old&&old.key)x.key=old.key}))}else if(/mcp-v1$/.test(k)){(o.servers||[]).forEach(x=>{const old=(c.servers||[]).find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old){if(old.token)x.token=old.token;if(old.url&&/[?&](?:key|token|api[_-]?key|access_token)=/i.test(old.url))x.url=old.url}})}else if(/music-v1$/.test(k)&&c.cookie)o.cookie=c.cookie;return JSON.stringify(o)}catch{return raw}}
 
@@ -274,7 +319,11 @@ function build(){
   if(Object.keys(j.data).some(k=>OURS.test(k)&&typeof j.data[k]!=='string'))throw new Error('备份中存在损坏的数据项。');
   const hasPhoto=Object.prototype.hasOwnProperty.call(j,'calendarPhoto');if(hasPhoto&&j.calendarPhoto!==null&&(!j.calendarPhoto||typeof j.calendarPhoto!=='object'||!['image/webp','image/jpeg','image/png'].includes(j.calendarPhoto.type)||typeof j.calendarPhoto.dataUrl!=='string'))throw new Error('日历图片备份结构无效。');
   const photoBlob=hasPhoto&&j.calendarPhoto?dataUrlToBlob(j.calendarPhoto):null;
-  const keys=Object.keys(j.data).filter(k=>OURS.test(k)&&typeof j.data[k]==='string');if(!keys.length&&!hasPhoto)throw new Error('备份里没有内容。');
+  if(photoBlob&&photoBlob.size>20*1024*1024)throw new Error('日历图片备份超过 20 MB。');
+  const keys=Object.keys(j.data).filter(k=>OURS.test(k)&&typeof j.data[k]==='string');
+  const invalidKeys=keys.filter(k=>!validBackupEntry(k,j.data[k]));
+  if(invalidKeys.length)throw new Error('备份数据项结构无效，未执行任何写入：'+invalidKeys.join('、'));
+  if(!keys.length&&!hasPhoto)throw new Error('备份里没有内容。');
   if(!confirm('导入会用备份覆盖这台手机上的 '+keys.length+' 项内容'+(hasPhoto?'及日历背景图片':'')+'（导出时间 '+(j.exportedAt||'未知').slice(0,10)+'）。确定吗？'))return;
   // Snapshot all destinations before the first write; compensate if either storage write fails.
   const updates=keys.map(k=>({key:k,value:!j.includesKeys&&(SECRET.test(k)||/music-v1$/.test(k))?preserveSecrets(k,j.data[k]):j.data[k]}));
