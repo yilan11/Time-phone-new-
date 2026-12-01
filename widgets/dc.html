@@ -43,7 +43,7 @@
     }
     function showWarning() {
       if (!warning) {
-        warning = document.createElement('div'); warning.className = 'dc-storage-warning';
+        warning = document.createElement('div'); warning.className = 'dc-storage-warning'; warning.setAttribute('data-widget-storage-warning', '');
         var text = document.createElement('span');
         text.textContent = '拼贴照片数据无法读取，已暂停文字和照片保存。请先导出备份，再明确重置。';
         var reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '明确重置拼贴数据';

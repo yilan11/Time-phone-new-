@@ -88,7 +88,7 @@
     var names = ['一', '二', '三', '四', '五', '六', '日'];
     function showWarning() {
       if (!warning) {
-        warning = document.createElement('div'); warning.className = 'wk-storage-warning';
+        warning = document.createElement('div'); warning.className = 'wk-storage-warning'; warning.setAttribute('data-widget-storage-warning', '');
         var text = document.createElement('span');
         text.textContent = '每周打卡数据无法读取，已暂停标题和打卡保存。请先导出备份，再明确重置。';
         var reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '明确重置打卡数据';

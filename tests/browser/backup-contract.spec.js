@@ -559,7 +559,7 @@ test('keyless export refuses to leak an unparseable secret record but explicit k
   let downloaded = false;
   page.on('download', () => { downloaded = true; });
   await page.locator('#setExport').click();
-  await expect(page.locator('#setDataStatus')).toContainText('无法安全脱敏');
+  await expect(page.locator('#setDataStatus')).toContainText('无法解析的密钥数据');
   expect(downloaded).toBe(false);
   expect(await page.evaluate(() => localStorage.getItem('little-phone-api-v1'))).toBe(damaged);
 

@@ -100,7 +100,7 @@
     var KT = 'nwText', KC = 'nwColor', storageReadable = true, warning = null;
     function showWarning() {
       if (!warning) {
-        warning = document.createElement('div'); warning.className = 'nw-storage-warning';
+        warning = document.createElement('div'); warning.className = 'nw-storage-warning'; warning.setAttribute('data-widget-storage-warning', '');
         var text = document.createElement('span');
         text.textContent = '竖排文字组件数据无法读取，已暂停文字和颜色保存。请先导出备份，再明确重置。';
         var reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '明确重置组件数据';
