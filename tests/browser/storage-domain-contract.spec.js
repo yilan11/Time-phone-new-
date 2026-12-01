@@ -320,6 +320,22 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
 });
 
 
+test('malformed wardrobe storage is preserved and save attempts are blocked', async ({ page }) => {
+  const malformed = '{broken-wardrobe-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-wardrobe-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowWardrobe))).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-go="app-wardrobe"]')?.click());
+  await expect(page.locator('#wdBody')).toContainText('原始衣柜数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-wardrobe-v1'))).toBe(malformed);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowWardrobe))).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-go="app-wardrobe"]')?.click());
+  await expect(page.locator('#wdBody')).toContainText('原始衣柜数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-wardrobe-v1'))).toBe(malformed);
+});
+
+
 test('malformed memory storage is preserved and automatic writes are blocked', async ({ page }) => {
   const malformed = '{broken-memory-data';
   await page.addInitScript(value => localStorage.setItem('snowfall-memory-v1', value), malformed);
