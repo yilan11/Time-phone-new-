@@ -223,7 +223,7 @@ function bundle(){
   const owner=window.snowfallTheme;
   if(!owner||typeof owner.getGlobalCSS!=='function')throw Error('主题存储接口未加载，无法导出桌面配色。');
   const globalCSS=owner.getGlobalCSS();
-  return {type:'xueluo-theme',version:1,exportedAt:new Date().toISOString(),desk:{global:globalCSS,...data.desk},comm:{...data.comm},enc:{...data.enc}}
+  return {type:'xueluo-theme',version:1,exportedAt:new Date().toISOString(),desk:{...data.desk,global:globalCSS},comm:{...data.comm},enc:{...data.enc}}
 }
 function download(blob,name){const a=el('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}})();
@@ -299,7 +299,7 @@ async function importFile(f){
   let globalCSS='';
   for(const g in GROUPS){
     if(b[g]===undefined)continue;
-    const src=b[g];if(!src||typeof src!=='object'||Array.isArray(src))throw Error(GROUPS[g].name+' 分区结构无效，未执行任何写入');
+    const src=b[g];if(!src||typeof src!=='object'||Array.isArray(src)||!validGroupData(g,src))throw Error(GROUPS[g].name+' 分区结构无效，未执行任何写入');
     const next={},known=new Set([...GROUPS[g].parts.map(p=>p.id),'bgImage','global']);
     for(const p of GROUPS[g].parts){
       if(!Object.prototype.hasOwnProperty.call(src,p.id))continue;
