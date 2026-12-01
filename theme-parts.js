@@ -53,7 +53,7 @@ function parse(src){
   return out;
 }
 const W='html:root:root:root body ',TEXT=/^(color|font-|letter-spacing|line-height|text-)/;
-const okImage=s=>typeof s==='string'&&s.startsWith('data:image/')&&/;base64,[A-Za-z0-9+/=]+$/.test(s)&&s.length<1500000;
+const okImage=s=>typeof s==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)&&s.length<1500000;
 let storageReadable=true,storageIssue='',setsCache=null,storageWarning=null;
 function validGroupData(g,v){
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
