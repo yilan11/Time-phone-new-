@@ -44,7 +44,7 @@ const definitions=new Map(widgetDefs.map(def=>[def.id,def]));
   }else{
    if(!isRecord(layout.widgets))return false;
    for(const [id,widget] of Object.entries(layout.widgets)){
-    if(!id.startsWith('widget:')||!isRecord(widget)||!definitions.has(widget.typeId)||!validSize(widget.w,widget.h)||typeof widget.removed!=='boolean'||!validPosition(widget,layout.pages)|| (widget.settings!==undefined&&!isRecord(widget.settings)))return false;
+    if(!id.startsWith('widget:')||!isRecord(widget)||(!definitions.has(widget.typeId)&&widget.typeId!=='letter')||!validSize(widget.w,widget.h)||typeof widget.removed!=='boolean'||!validPosition(widget,layout.pages)|| (widget.settings!==undefined&&!isRecord(widget.settings)))return false;
    }
   }
   return true;
