@@ -255,7 +255,7 @@ function build(){
  /* ---------- 备份 ---------- */
  // Include main app domains plus standalone widget keys and the theater page's mirrored storage.
  const OURS=/^(little-phone|snowfall|snow-|calendar|schedule\.|gomoku|tarot|wallet|music|profiles|notes|pw|pl|dc|ntText$|nw|wk|rain_theater_studio_v1$|theater_theme$)/i;
- const SECRET=/api-v1$|mcp-v1$|presets-v1$/;
+ const SECRET=/api-v1$|mcp-v1$|api-presets-v1$|music-v1$/i;
  const API_SECRET_KEYS=new Set(['little-phone-api-v1','snowfall-sub-api-v1','snowfall-image-api-v1','snowfall-voice-api-v1']);
  const PHOTO_DB='snowfall-calendar-photo-v1',PHOTO_STORE='images',PHOTO_KEY='background';
  function openPhotoDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(PHOTO_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(PHOTO_STORE))req.result.createObjectStore(PHOTO_STORE)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('无法打开日历图片存储'))})}
@@ -359,7 +359,7 @@ function build(){
   let value;try{value=JSON.parse(raw)}catch{return false}
   return validBackupJSON(k,value);
  }
- function strip(k,v){try{const o=JSON.parse(v);if(API_SECRET_KEYS.has(k)){o.key='';if(k==='little-phone-api-v1')o.remember=false}if(k===PRESET_KEY)Object.values(o).forEach(l=>Array.isArray(l)&&l.forEach(x=>{if(x)x.key=''}));if(/mcp-v1$/.test(k))(o.servers||[]).forEach(x=>{x.token='';x.url=String(x.url||'').replace(/([?&](?:key|token|api[_-]?key|access_token)=)[^&]*/ig,'$1')});if(/music-v1$/.test(k))o.cookie='';return JSON.stringify(o)}catch{return SECRET.test(k)||/music-v1$/.test(k)?'{}':v}}
+ function strip(k,v){try{const o=JSON.parse(v);if(API_SECRET_KEYS.has(k)){o.key='';if(k==='little-phone-api-v1')o.remember=false}if(k===PRESET_KEY)Object.values(o).forEach(l=>Array.isArray(l)&&l.forEach(x=>{if(x)x.key=''}));if(/mcp-v1$/.test(k))(o.servers||[]).forEach(x=>{x.token='';x.url=String(x.url||'').replace(/([?&](?:key|token|api[_-]?key|access_token)=)[^&]*/ig,'$1')});if(/music-v1$/.test(k))o.cookie='';return JSON.stringify(o)}catch{if(SECRET.test(k))throw new Error('密钥配置数据已损坏，无法安全脱敏。请勾选“包含密钥”导出原始备份，或先明确重置该配置。');return v}}
  function preserveSecrets(k,v){const raw=localStorage.getItem(k);if(!raw)return v;try{const o=JSON.parse(v),c=JSON.parse(raw);if(API_SECRET_KEYS.has(k)){if(c.key){o.key=c.key;if(k==='little-phone-api-v1')o.remember=c.remember}}else if(k===PRESET_KEY){Object.values(o).forEach(list=>Array.isArray(list)&&list.forEach(x=>{const old=Object.values(c).flat().find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old&&old.key)x.key=old.key}))}else if(/mcp-v1$/.test(k)){(o.servers||[]).forEach(x=>{const old=(c.servers||[]).find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old){if(old.token)x.token=old.token;if(old.url&&/[?&](?:key|token|api[_-]?key|access_token)=/i.test(old.url))x.url=old.url}})}else if(/music-v1$/.test(k)&&c.cookie)o.cookie=c.cookie;return JSON.stringify(o)}catch{return v}}
 
  $('setExport').addEventListener('click',async()=>{try{const inc=$('setIncKeys').checked,data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!OURS.test(k)||k===LOG_KEY)continue;let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)))v=strip(k,v);data[k]=v}
