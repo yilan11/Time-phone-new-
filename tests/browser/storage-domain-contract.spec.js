@@ -800,3 +800,38 @@ test('malformed Tarot storage blocks all writes until explicit reset', async ({ 
   await expect(page.locator('#tarotStorageWarning')).toHaveCount(0);
 });
 
+
+test('calendar preference normalization preserves unknown fields', async ({ page }) => {
+  const prefs = { version: 1, caption: 'Before', manualDate: null, decorations: { '2026-12-01': { emoji: '❄', futureDecorationField: 'keep' } }, futurePreferenceField: 'keep' };
+  await page.addInitScript(value => localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify(value)), prefs);
+  await page.goto('/calendar.html');
+  await page.evaluate(() => {
+    document.getElementById('caption').click();
+    document.getElementById('captionInput').value = 'After';
+    document.getElementById('saveCaptionBtn').click();
+  });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('schedule.calendar.preferences.v1')));
+  expect(saved.caption).toBe('After');
+  expect(saved.futurePreferenceField).toBe('keep');
+  expect(saved.decorations['2026-12-01'].futureDecorationField).toBe('keep');
+});
+
+test('calendar malformed preferences remain untouched until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-calendar-preferences';
+  await page.addInitScript(value => localStorage.setItem('schedule.calendar.preferences.v1', value), damaged);
+  await page.goto('/calendar.html');
+  await expect(page.locator('#calendarStorageWarning')).toBeVisible();
+  await page.evaluate(() => {
+    document.getElementById('caption').click();
+    document.getElementById('captionInput').value = 'replacement';
+    document.getElementById('saveCaptionBtn').click();
+  });
+  await expect(page.locator('#toast')).toContainText('原始日历数据仍处于保护状态');
+  expect(await page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#calendarStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBeNull();
+  await expect(page.locator('#calendarStorageWarning')).toHaveCount(0);
+});
+
