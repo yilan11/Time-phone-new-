@@ -116,6 +116,7 @@ const note=home.querySelector('.home-note');note.hidden=true;inbox.hidden=true;
 home.prepend(toolbar,hint,stage,nav,dock);
 const done=toolbar.querySelector('.desktop-done');
  const layoutReadError='原布局读取异常，未覆盖存储。';
+ if(!readable)hint.textContent=layoutReadError;
  function persist(){
   if(!readable){hint.textContent=layoutReadError;return false;}
   try{
