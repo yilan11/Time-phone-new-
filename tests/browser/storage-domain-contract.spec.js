@@ -283,6 +283,35 @@ test('note, vertical text and weekly check-in widgets persist their page-owned k
 });
 
 
+test('vertical text widget blocks writes when one owned key cannot be read', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.getItem;
+    localStorage.setItem('nwText', 'keep-original-vertical-text');
+    localStorage.setItem('nwColor', '#b9dce4');
+    window.__readVerticalText = () => original.call(localStorage, 'nwText');
+    window.__readVerticalColor = () => original.call(localStorage, 'nwColor');
+    Storage.prototype.getItem = function (key) {
+      if (key === 'nwColor') throw new Error('simulated storage read failure');
+      return original.call(this, key);
+    };
+  });
+  await page.goto('/widgets/nw.html');
+  await expect(page.locator('.nw-storage-warning')).toBeVisible();
+  await expect(page.locator('.txt')).not.toHaveAttribute('contenteditable', 'true');
+  await expect(page.locator('.dot input')).toBeDisabled();
+  await page.locator('.txt').evaluate(el => {
+    el.textContent = 'must-not-overwrite';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(await page.evaluate(() => [window.__readVerticalText(), window.__readVerticalColor()]))
+    .toEqual(['keep-original-vertical-text', '#b9dce4']);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.nw-storage-warning button').click();
+  expect(await page.evaluate(() => [window.__readVerticalText(), window.__readVerticalColor()]))
+    .toEqual([null, null]);
+});
+
 test('calendar reminder marker keeps the existing adapter plus localStorage dual-write contract', async ({ page }) => {
   await page.addInitScript(() => {
     const now = new Date();
