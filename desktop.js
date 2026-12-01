@@ -25,6 +25,30 @@ const definitions=new Map(widgetDefs.map(def=>[def.id,def]));
  const items=new Map(),removedWidgets=new Map();
  let pages=1,current=0,editing=false,gesture=null,ghost=null,target=null,edgeTimer=null,edgeLock=0,suppressUntil=0,readable=true;
  function isRecord(value){return value!==null&&typeof value==='object'&&!Array.isArray(value);}
+ function validPosition(value,pageCount,defaultSize=false){
+  if(!isRecord(value)||!Number.isInteger(value.page)||value.page<0||value.page>=pageCount||!Number.isInteger(value.x)||value.x<0||value.x>=COLS||!Number.isInteger(value.y)||value.y<0||value.y>=ROWS)return false;
+  const w=value.w===undefined&&defaultSize?1:value.w,h=value.h===undefined&&defaultSize?1:value.h;
+  return validSize(w,h)&&value.x+w<=COLS&&value.y+h<=ROWS;
+ }
+ function validateLayout(layout){
+  if(!isRecord(layout)||![3,4].includes(layout.version)||!Number.isInteger(layout.pages)||layout.pages<1||layout.pages>MAX_PAGES||!isRecord(layout.items))return false;
+  if(layout.current!==undefined&&(!Number.isInteger(layout.current)||layout.current<0||layout.current>=layout.pages))return false;
+  for(const [id,position] of Object.entries(layout.items)){
+   if(layout.version===4&&!id.startsWith('app:'))return false;
+   if(layout.version===3&&!id.startsWith('app:')&&!definitions.has(id))return false;
+   if(!validPosition(position,layout.pages,true))return false;
+  }
+  if(layout.version===3){
+   if(layout.removedWidgets!==undefined&&(!Array.isArray(layout.removedWidgets)||layout.removedWidgets.some(id=>!definitions.has(id))))return false;
+   if(layout.widgetSettings!==undefined&&(!isRecord(layout.widgetSettings)||Object.entries(layout.widgetSettings).some(([id,value])=>!definitions.has(id)||!isRecord(value))))return false;
+  }else{
+   if(!isRecord(layout.widgets))return false;
+   for(const [id,widget] of Object.entries(layout.widgets)){
+    if(!id.startsWith('widget:')||!isRecord(widget)||!definitions.has(widget.typeId)||!validSize(widget.w,widget.h)||typeof widget.removed!=='boolean'||!validPosition(widget,layout.pages)|| (widget.settings!==undefined&&!isRecord(widget.settings)))return false;
+   }
+  }
+  return true;
+ }
  function defaultWidgets(){
   return Object.fromEntries(widgetDefs.filter(def=>def.initial).map(def=>[
    `widget:${def.id}`,{typeId:def.id,...def.initial,w:def.w,h:def.h,settings:{},removed:false}
@@ -51,7 +75,7 @@ const definitions=new Map(widgetDefs.map(def=>[def.id,def]));
   const raw=localStorage.getItem(KEY)??localStorage.getItem(LEGACY_KEY);
   if(raw!==null){
    const layout=JSON.parse(raw);
-   if(!isRecord(layout)||![3,4].includes(layout.version)||!Number.isInteger(layout.pages)||layout.pages<1||layout.pages>MAX_PAGES||!isRecord(layout.items))throw Error('invalid layout');
+   if(!validateLayout(layout))throw Error('invalid layout');
    // Retired widget records are normalized by the desktop layout owner before strict validation.
    if(layout.version===4&&isRecord(layout.widgets)){
     for(const [id,widget] of Object.entries(layout.widgets)){
