@@ -35,23 +35,26 @@ function validApiConfig(value){
 try{const raw=localStorage.getItem(API_CONFIG_KEY);if(raw!==null){const c=JSON.parse(raw);if(!validApiConfig(c))throw new Error('invalid API configuration');apiConfig={...apiConfig,...c}}}catch{apiStorageReadable=false}
 let chatBusy=false;
 function apiStatus(text){$('apiStatus').textContent=text;$('chatStatus').textContent=chatBusy?'正在回复…':apiConfig.enabled?'AI 接口已启用':'演示模式 · 尚未启用接口'}
-function restoreApiConfigRaw(raw){
- let next={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',remember:false};
+function restoreApiConfigRaw(raw,allowInvalidForRollback=false){
+ let next={...DEFAULT_API_CONFIG},valid=true;
  if(raw!==null){
   if(typeof raw!=='string')return false;
-  try{const parsed=JSON.parse(raw);if(!validApiConfig(parsed))return false;next={...next,...parsed}}catch{return false}
+  try{const parsed=JSON.parse(raw);if(!validApiConfig(parsed)){if(!allowInvalidForRollback)return false;valid=false}else next={...next,...parsed}}catch{if(!allowInvalidForRollback)return false;valid=false}
  }
  try{if(raw===null)localStorage.removeItem(API_CONFIG_KEY);else localStorage.setItem(API_CONFIG_KEY,raw)}catch{return false}
- apiStorageReadable=true;apiConfig=next;
- $('apiForm').querySelector('button[type="submit"]').disabled=false;
+ apiStorageReadable=valid;apiConfig=valid?next:{...DEFAULT_API_CONFIG};
+ $('apiForm').querySelector('button[type="submit"]').disabled=!valid;
  $('apiBase').value=apiConfig.base||'';
  $('apiModel').value=apiConfig.model||'';
  $('apiKey').value=apiConfig.key||'';
  $('rememberKey').checked=Boolean(apiConfig.remember);
- apiStatus(apiConfig.enabled?'接口已启用；导入后尚未验证连接。':'尚未启用接口。');
+ apiStatus(!valid?'原始文字 API 配置无法读取，已恢复原始字节并继续暂停保存。':apiConfig.enabled?'接口已启用；导入后尚未验证连接。':'尚未启用接口。');
  return true;
 }
-window.snowfallApiConfig=Object.freeze({restoreRaw:restoreApiConfigRaw});
+window.snowfallApiConfig=Object.freeze({
+ restoreRaw:raw=>restoreApiConfigRaw(raw,false),
+ restoreRawForRollback:raw=>restoreApiConfigRaw(raw,true)
+});
 $('apiBase').value=apiConfig.base;$('apiModel').value=apiConfig.model;$('apiKey').value=apiConfig.key;$('rememberKey').checked=apiConfig.remember;
 apiStatus(apiConfig.enabled?'接口已启用；发送消息时才会请求，尚未验证连接。':'尚未启用接口。');
 if(!apiStorageReadable){$('apiForm').querySelector('button[type="submit"]').disabled=true;apiStatus('原始文字 API 配置无法读取，已暂停保存以保护旧设置。请先导出备份，再通过明确重置或有效备份恢复。')}
