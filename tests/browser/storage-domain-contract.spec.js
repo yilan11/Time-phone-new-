@@ -544,3 +544,22 @@ test('malformed theater studio storage is preserved and startup writes are block
   await expect(page.locator('#view')).toContainText('原始小剧场数据无法读取');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('rain_theater_studio_v1'))).toBe(malformed);
 });
+
+test('malformed CSS preset storage is preserved until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-css-presets-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-css-presets-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('beauty'));
+  await page.locator('#beauty .theme-code summary').first().click();
+  await expect(page.locator('#beautyGlobalCSS')).toBeAttached();
+  const warning = page.locator('.css-preset-warning').first();
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('已暂停保存');
+  await expect(page.locator('.css-preset-bar .css-preset-btn').first()).toBeDisabled();
+
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-css-presets-v1'))).toBe(damaged);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.css-preset-reset').first().click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-css-presets-v1'))).toBeNull();
+});
+
