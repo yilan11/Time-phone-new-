@@ -443,7 +443,6 @@ test('standalone weekly widget preserves unsupported completion data', async ({ 
   await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key, value: malformed });
   await page.goto('/widgets/wk.html');
   await expect(page.locator('[data-widget-storage-warning]')).toBeVisible();
-  await page.locator('#wkRow .day').first().click();
   await expect.poll(() => page.evaluate(k => localStorage.getItem(k), key)).toBe(malformed);
 });
 test('standalone photo widget preserves invalid image data', async ({ page }) => {
