@@ -173,6 +173,8 @@ body.modal-open{overflow:hidden}
   .snow-month [data-photo-ink="ice"]{color:#e2edf3}
   .snow-month [data-photo-ink="snow"]{color:#f7fafc}
 }
+.calendar-storage-warning{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;background:rgba(255,255,255,.97);color:#555;text-align:center;font-size:14px;line-height:1.7}
+.calendar-storage-warning button{border:1px solid #bbb;border-radius:14px;background:#fff;color:#555;padding:10px 16px;font:inherit}
 </style>
 </head>
 <body>
@@ -277,28 +279,74 @@ const blocked=new Set(),modalIds=['modalWrap','captionWrap','dateWrap','decorati
 const length=s=>Array.from(s).length;
 function toast(msg){const t=$('toast');clearTimeout(toastTimer);t.textContent=msg;t.style.display='block';toastTimer=setTimeout(()=>t.style.display='none',3400);try{window.rain?.toast?.(msg)}catch{}}
 function decode(v){return typeof v==='string'?JSON.parse(v):v}
-function validEvents(v){return Array.isArray(v)&&v.every(e=>e&&typeof e.id==='string'&&parseDate(e.date)&&typeof e.title==='string'&&(e.note==null||typeof e.note==='string'))}
-function validPrefs(v){return v&&typeof v==='object'&&!Array.isArray(v)&&(!v.decorations||(typeof v.decorations==='object'&&!Array.isArray(v.decorations)))}
+function validEvents(v){return Array.isArray(v)&&v.every(e=>e&&typeof e==='object'&&!Array.isArray(e)&&typeof e.id==='string'&&!!e.id&&parseDate(e.date)&&typeof e.title==='string'&&(e.note==null||typeof e.note==='string')&&(e.createdAt===undefined||Number.isFinite(e.createdAt)))}
+function validPrefs(v){
+ return !!v&&typeof v==='object'&&!Array.isArray(v)&&
+  (v.version===undefined||v.version===1)&&(v.caption===undefined||typeof v.caption==='string')&&
+  (v.manualDate===undefined||v.manualDate===null||v.manualDate===''||!!parseDate(v.manualDate))&&
+  (v.decorations===undefined||(v.decorations&&typeof v.decorations==='object'&&!Array.isArray(v.decorations)&&
+   Object.entries(v.decorations).every(([key,d])=>!!parseDate(key)&&d&&typeof d==='object'&&!Array.isArray(d)&&
+    (d.emoji===undefined||typeof d.emoji==='string')&&(d.color===undefined||d.color===null||(typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)))&&
+    (d.bold===undefined||typeof d.bold==='boolean')&&(d.dot===undefined||typeof d.dot==='boolean')&&(d.note===undefined||typeof d.note==='string'))));
+}
+let calendarStorageWarning=null;
+function showCalendarStorageWarning(){
+ if(!blocked.size)return;
+ if(!calendarStorageWarning){
+  calendarStorageWarning=document.createElement('div');calendarStorageWarning.id='calendarStorageWarning';calendarStorageWarning.className='calendar-storage-warning';
+  const text=document.createElement('div');
+  const reset=document.createElement('button');reset.type='button';reset.textContent='明确重置异常日历数据';
+  reset.onclick=async()=>{
+   if(!confirm('这会清除当前无法读取的日历数据项（可能包括全部日程、日历偏好或今日提醒标记），且不可撤销。建议先导出备份。确定吗？'))return;
+   const keys=[...blocked];
+   try{
+    for(const key of keys){
+     const value=key===EVENT_KEY?[]:key===PREF_KEY?defaults():'';
+     if(window.rain?.storage?.set){const result=await window.rain.storage.set(key,value);if(result===false)throw new Error('宿主存储拒绝重置 '+key)}
+     localStorage.removeItem(key);
+    }
+    keys.forEach(key=>blocked.delete(key));
+    if(keys.includes(EVENT_KEY))events=[];
+    if(keys.includes(PREF_KEY))prefs=defaults();
+    calendarStorageWarning.remove();calendarStorageWarning=null;
+    render();toast('异常日历数据已明确重置。');
+    if(keys.includes(REMIND_KEY))checkDailyReminders();
+   }catch(e){text.textContent='重置未能完成：'+e.message+'。异常数据仍按保护状态处理。'}
+  };
+  calendarStorageWarning.append(text,reset);document.body.append(calendarStorageWarning);
+ }
+ calendarStorageWarning.firstElementChild.textContent='日历存储读取失败或数据结构异常：'+[...blocked].join('、')+'。已暂停这些数据项的自动保存和提醒标记写入。请先导出备份；确认不需要恢复原数据后，再明确重置。';
+}
 async function readData(key,valid,fallback){
  let damaged=false,unreadable=false;
- try{if(window.rain?.storage?.get){const raw=await window.rain.storage.get(key);if(raw!=null){const v=decode(raw);if(valid(v))return v;damaged=true}}}catch{unreadable=true}
- try{const raw=localStorage.getItem(key);if(raw!=null){try{const v=decode(raw);if(valid(v))return v;damaged=true}catch{damaged=true}}}catch{unreadable=true}
- if(damaged){blocked.add(key);toast('检测到日历存储格式异常，已保留原数据，未覆盖。请先备份后修复。')}
- else if(unreadable)toast('部分存储暂不可读，将尝试可用的本地存储。');
+ try{
+  if(window.rain?.storage?.get){
+   const raw=await window.rain.storage.get(key);
+   if(raw!=null){const value=decode(raw);if(valid(value))return value;damaged=true}
+  }
+ }catch{unreadable=true}
+ try{
+  const raw=localStorage.getItem(key);
+  if(raw!=null){const value=decode(raw);if(valid(value)&&!damaged&&!unreadable)return value;damaged=true}
+ }catch{unreadable=true}
+ if(damaged||unreadable){
+  blocked.add(key);toast(damaged?'检测到日历数据格式异常，原始数据已保留并暂停写入。':'日历存储暂不可读，已暂停该数据项的写入。');
+  showCalendarStorageWarning();
+ }
  return fallback;
 }
 async function writeData(key,value){
- if(blocked.has(key)){toast('原数据格式异常，已阻止覆盖；请先备份并修复该日历数据。');return false}
- try{if(window.rain?.storage?.set){const result=await window.rain.storage.set(key,value);if(result!==false)return true}}catch{}
+ if(blocked.has(key)){toast('原始日历数据仍处于保护状态，已阻止覆盖。');showCalendarStorageWarning();return false}
+ if(window.rain?.storage?.set){try{const result=await window.rain.storage.set(key,value);if(result===false){toast('日历适配存储拒绝写入，本次修改未保存。');return false}}catch{toast('日历适配存储暂不可用，本次修改未保存。');return false}}
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{toast('保存失败：本地存储不可用或已满。本次修改未保存，请释放空间后重试。');return false}
 }
 function normalizePrefs(v){
- const result=defaults();
+ const result={...defaults(),...v,decorations:{}};
  if(typeof v.caption==='string'&&v.caption.trim())result.caption=Array.from(v.caption).slice(0,120).join('');
  if(parseDate(v.manualDate))result.manualDate=v.manualDate;
  for(const [k,d] of Object.entries(v.decorations||{})){
   if(!parseDate(k)||!d||typeof d!=='object')continue;
-  result.decorations[k]={emoji:typeof d.emoji==='string'?Array.from(d.emoji).slice(0,16).join(''):'',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:null,bold:d.bold===true,dot:d.dot===true,note:typeof d.note==='string'?Array.from(d.note).slice(0,1000).join(''):''};
+  result.decorations[k]={...d,emoji:typeof d.emoji==='string'?Array.from(d.emoji).slice(0,16).join(''):'',color:typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:null,bold:d.bold===true,dot:d.dot===true,note:typeof d.note==='string'?Array.from(d.note).slice(0,1000).join(''):''};
  }
  return result;
 }
@@ -417,11 +465,17 @@ $('saveBtn').onclick=()=>transaction($('saveBtn'),async()=>{
 $('themeBtn').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'};
 $('dismissRemind').onclick=()=>{$('remindWrap').classList.remove('show')};
 async function checkDailyReminders(){
- const realToday=dateKey(new Date()),due=events.filter(e=>e.date===realToday);if(!due.length)return;
- let last='';try{last=(await window.rain?.storage?.get?.(REMIND_KEY))||''}catch{}if(!last){try{last=localStorage.getItem(REMIND_KEY)||''}catch{}}
+ const realToday=dateKey(new Date()),due=events.filter(e=>e.date===realToday);if(!due.length||blocked.has(REMIND_KEY))return;
+ let last='',unreadable=false,damaged=false;
+ try{const value=await window.rain?.storage?.get?.(REMIND_KEY);if(value!=null){if(typeof value!=='string'||(value!==''&&!parseDate(value)))damaged=true;else last=value}}catch{unreadable=true}
+ try{const raw=localStorage.getItem(REMIND_KEY);if(raw!==null){if(raw!==''&&!parseDate(raw))damaged=true;else if(!last)last=raw}}catch{unreadable=true}
+ if(damaged||unreadable){blocked.add(REMIND_KEY);showCalendarStorageWarning();toast('今日提醒标记无法安全读取，已暂停写入。');return}
  if(last===realToday)return;
- try{await window.rain?.storage?.set?.(REMIND_KEY,realToday)}catch{}try{localStorage.setItem(REMIND_KEY,realToday)}catch{}
- const p=node('p','',due.map(e=>`• ${e.title}${e.note?'：'+e.note:''}`).join('\n'));p.style.whiteSpace='pre-wrap';$('remindText').replaceChildren(p);$('remindWrap').classList.add('show');
+ let saved=false;
+ try{if(window.rain?.storage?.set){const result=await window.rain.storage.set(REMIND_KEY,realToday);if(result!==false)saved=true}}catch{}
+ try{localStorage.setItem(REMIND_KEY,realToday);saved=true}catch{}
+ if(!saved){toast('今日提醒标记保存失败，本次不重复写入。');return}
+ const p=node('p','',due.map(e=>`• ${e.title}${e.note?'：'+e.note:''}`).join('\\n'));p.style.whiteSpace='pre-wrap';$('remindText').replaceChildren(p);$('remindWrap').classList.add('show');
 }
 function refreshRealDate(){
  const real=dateKey(new Date());if(real===today)return;const old=today;today=real;
@@ -442,8 +496,13 @@ init().catch(e=>{console.error(e);toast('日历初始化失败，请刷新页面
 (() => {
   const get=id=>document.getElementById(id), img=document.querySelector('.snow-art img');
   const original=img.getAttribute('src'), pick=get('bgPick'), reset=get('bgReset'), input=get('bgFile'), status=get('bgStatus');
-  let currentURL=null, locked=false;
-  function busy(on){ locked=on; pick.disabled=on; reset.disabled=on; }
+  let currentURL=null, locked=false, photoStorageReadable=true;
+  function busy(on){ locked=on; pick.disabled=on||!photoStorageReadable; reset.disabled=on; }
+  function photoStorageWarning(){
+    photoStorageReadable=false;reset.hidden=false;
+    status.textContent='日历背景图片存储无法读取或数据格式异常，已暂停替换。请先导出备份；确认不需要恢复原图片后，点击「恢复默认」明确重置。';
+    busy(false);
+  }
   // One small local sample per photo. Group similar hues before ranking them by area and chroma.
   function photoTint(image){
     const scale=Math.min(1,96/Math.max(image.naturalWidth,image.naturalHeight));
@@ -486,6 +545,7 @@ init().catch(e=>{console.error(e);toast('日历初始化失败，请刷新页面
     return false;
   }
   function photoStore(action,blob){
+    if(action==='put'&&!photoStorageReadable)return Promise.reject(new Error('背景图片数据处于保护状态，未写入。'));
     return new Promise((resolve,reject)=>{
       const open=indexedDB.open('snowfall-calendar-photo-v1',1);
       open.onupgradeneeded=()=>open.result.createObjectStore('images');
@@ -512,9 +572,9 @@ init().catch(e=>{console.error(e);toast('日历初始化失败，请刷新页面
       return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error()),'image/webp',.9));
     }catch{throw new Error('这张图片无法读取，请换一张 JPG、PNG 或 WebP 图片。');}finally{URL.revokeObjectURL(tmp);}
   }
-  pick.onclick=()=>{if(!locked)input.click();};
+  pick.onclick=()=>{if(!locked&&photoStorageReadable)input.click();};
   input.onchange=async()=>{
-    const file=input.files[0];input.value='';if(!file||locked)return;busy(true);status.textContent='正在处理照片…';
+    const file=input.files[0];input.value='';if(!file||locked||!photoStorageReadable)return;busy(true);status.textContent='正在处理照片…';
     try{
       const blob=await prepare(file);
       try{await photoStore('put',blob);}catch{throw new Error('照片未保存，原背景没变。请检查浏览器存储空间或权限。');}
@@ -522,11 +582,17 @@ init().catch(e=>{console.error(e);toast('日历初始化失败，请刷新页面
     }catch(e){status.textContent=e.message||'更换失败，原背景没变。';}finally{busy(false);}
   };
   reset.onclick=async()=>{
-    if(locked)return;busy(true);
-    try{await photoStore('delete');await show(null);status.textContent='已恢复默认雪山和山脊线稿。';pick.focus();}
-    catch{status.textContent='未能恢复，请检查浏览器存储权限后重试。';}finally{busy(false);if(reset.hidden)pick.focus();}
+    if(locked)return;
+    if(!confirm('这会删除本机保存的日历背景图片并恢复默认雪山，且不可撤销。建议先导出备份。确定吗？'))return;
+    busy(true);
+    try{await photoStore('delete');photoStorageReadable=true;await show(null);status.textContent='已恢复默认雪山和山脊线稿。';pick.focus();}
+    catch{photoStorageWarning();status.textContent='未能重置背景图片，请检查浏览器存储权限。';}finally{busy(false);if(reset.hidden)pick.focus();}
   };
-  busy(true);photoStore('get').then(async b=>{if(b instanceof Blob && !await show(b))status.textContent='未能从背景取色，日程卡片保留原色。';}).catch(()=>{status.textContent='无法读取本地背景，暂时显示默认雪山。';}).finally(()=>busy(false));
+  busy(true);photoStore('get').then(async b=>{
+    if(b==null)return;
+    if(!(b instanceof Blob)||!['image/webp','image/jpeg','image/png'].includes(b.type)||b.size>20*1024*1024){photoStorageWarning();return;}
+    if(!await show(b))status.textContent='未能从背景取色，日程卡片保留原色。';
+  }).catch(()=>photoStorageWarning()).finally(()=>busy(false));
 })();
 </script>
 <script>

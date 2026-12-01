@@ -123,6 +123,43 @@ test('malformed profile storage is preserved and not overwritten on boot', async
     .toBe('{malformed-profile-json');
 });
 
+test('music saves preserve unknown top-level storage fields', async ({ page }) => {
+  const original = { api: '', cookie: '', user: null, queue: [], index: -1, futureMusicField: { keep: true } };
+  await page.addInitScript(value => localStorage.setItem('snowfall-music-v1', JSON.stringify(value)), original);
+  await page.goto('/index.html');
+  const state = await page.evaluate(() => window.snowfallMusic.state);
+  expect(state.futureMusicField).toEqual({ keep: true });
+  await page.evaluate(() => window.snowfallMusic.playList([{ id: 101, name: 'Fixture', artist: 'Test' }]));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('snowfall-music-v1')));
+  expect(saved.futureMusicField).toEqual({ keep: true });
+});
+
+test('malformed music storage is preserved and all music writes stay blocked until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-music-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-music-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('app-music'));
+  await expect(page.locator('#app-music .music-setup')).toBeVisible();
+  await expect(page.locator('#app-music .music-setup .music-status')).toContainText('已暂停所有写入');
+  await expect(page.locator('#app-music .music-setup button', { hasText: '明确重置音乐数据' })).toBeVisible();
+
+  const blocked = await page.evaluate(() => {
+    window.snowfallMusic.playList([{ id: 202, name: 'Should not persist', artist: 'Fixture' }]);
+    return {
+      readable: window.snowfallMusic.storageReadable,
+      raw: localStorage.getItem('snowfall-music-v1')
+    };
+  });
+  expect(blocked).toEqual({ readable: false, raw: damaged });
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#app-music .music-setup button', { hasText: '明确重置音乐数据' }).click();
+  await expect.poll(() => page.evaluate(() => ({
+    readable: window.snowfallMusic.storageReadable,
+    raw: localStorage.getItem('snowfall-music-v1')
+  }))).toEqual({ readable: true, raw: null });
+});
+
 test('unsupported wallet schema version is not eagerly overwritten', async ({ page }) => {
   const unsupported = JSON.stringify({ version: 99, balance: 999999, transactions: [], cards: [] });
   await page.goto('/index.html');
@@ -318,3 +355,531 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+
+test('malformed desktop app positions are preserved and layout writes stay blocked', async ({ page }) => {
+  const raw = JSON.stringify({
+    version: 4,
+    pages: 1,
+    current: 0,
+    items: { 'app:communications': { page: 0, x: 9, y: 0, w: 1, h: 1 } },
+    widgets: {}
+  });
+  await page.addInitScript(value => localStorage.setItem('snowfall-desktop-layout-v4', value), raw);
+  await page.goto('/index.html');
+  await expect(page.locator('#home .desktop-hint')).toContainText('原布局读取异常');
+  await page.locator('#home .desktop-pages button').first().click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-layout-v4'))).toBe(raw);
+  await page.reload();
+  await expect(page.locator('#home .desktop-hint')).toContainText('原布局读取异常');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-layout-v4'))).toBe(raw);
+});
+
+test('malformed desktop widget dimensions are preserved instead of normalized', async ({ page }) => {
+  const raw = JSON.stringify({
+    version: 4,
+    pages: 1,
+    current: 0,
+    items: {},
+    widgets: {
+      'widget:clock': { typeId: 'clock', page: 0, x: 0, y: 0, w: 99, h: 1, settings: {}, removed: false }
+    }
+  });
+  await page.addInitScript(value => localStorage.setItem('snowfall-desktop-layout-v4', value), raw);
+  await page.goto('/index.html');
+  await expect(page.locator('#home .desktop-hint')).toContainText('原布局读取异常');
+  await page.locator('#home .desktop-pages button').first().click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-layout-v4'))).toBe(raw);
+});
+
+
+test('malformed settings-owned records are preserved and automatic writes are blocked', async ({ page }) => {
+  const broken = {
+    time: '{broken-time-settings',
+    status: '{broken-status-settings',
+    sub: '{broken-sub-api-settings',
+    log: '{broken-error-log'
+  };
+  await page.addInitScript(value => {
+    localStorage.setItem('snowfall-time-v1', value.time);
+    localStorage.setItem('snowfall-statusbar-v1', value.status);
+    localStorage.setItem('snowfall-sub-api-v1', value.sub);
+    localStorage.setItem('snowfall-errorlog-v1', value.log);
+  }, broken);
+  await page.goto('/index.html');
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('[data-go="settings"]').first().click();
+  await expect(page.locator('#settingsStorageWarning')).toBeVisible();
+
+  await page.locator('[data-view="time"]').click();
+  await page.locator('#setTimeSave').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-time-v1'))).toBe(broken.time);
+
+  await page.locator('#settings header .back').click();
+  await page.locator('[data-view="statusbar"]').click();
+  await expect(page.locator('#setStatusShow')).toBeDisabled();
+  await page.locator('#setStatusShow').evaluate(element => { element.checked = false; element.dispatchEvent(new Event('change', { bubbles: true })); });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-statusbar-v1'))).toBe(broken.status);
+
+  await page.locator('#settings header .back').click();
+  await page.locator('[data-view="sub"]').click();
+  await page.locator('#f-sub [name="base"]').fill('https://api.example.invalid/v1');
+  await page.locator('#f-sub [name="key"]').fill('fixture-key');
+  await page.locator('#f-sub [name="model"]').fill('fixture-model');
+  await page.locator('#f-sub').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-sub-api-v1'))).toBe(broken.sub);
+
+  await page.evaluate(() => console.error('fixture error must not overwrite unreadable log'));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-errorlog-v1'))).toBe(broken.log);
+});
+
+test('standalone weekly widget preserves unsupported completion data', async ({ page }) => {
+  const key = await page.evaluate(() => {
+    const now = new Date(), wd = (now.getDay() + 6) % 7;
+    const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
+    return 'wkDone-' + mon.getFullYear() + '-' + (mon.getMonth() + 1) + '-' + mon.getDate();
+  });
+  const malformed = '0102bad';
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key, value: malformed });
+  await page.goto('/widgets/wk.html');
+  await expect(page.locator('[data-widget-storage-warning]')).toBeVisible();
+  await expect.poll(() => page.evaluate(k => localStorage.getItem(k), key)).toBe(malformed);
+});
+test('standalone photo widget preserves invalid image data', async ({ page }) => {
+  const malformed = 'data:image/png;base64,not_base64!';
+  await page.addInitScript(value => localStorage.setItem('dcImg1', value), malformed);
+  await page.goto('/widgets/dc.html');
+  await expect(page.locator('[data-widget-storage-warning]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('dcImg1'))).toBe(malformed);
+});
+test('standalone note widget preserves invalid color data', async ({ page }) => {
+  const malformed = 'not-a-color';
+  await page.addInitScript(value => localStorage.setItem('nwColor', value), malformed);
+  await page.goto('/widgets/nw.html');
+  await expect(page.locator('[data-widget-storage-warning]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('nwColor'))).toBe(malformed);
+});
+
+
+test('malformed MCP configuration is preserved and tools are disabled', async ({ page }) => {
+  const malformed = '{broken-mcp-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-mcp-v1', value), malformed);
+  await page.goto('/index.html');
+  await page.locator('[data-go="settings"]').click();
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMcp))).toBe(true);
+  await expect(page.locator('#mcpStatus')).toContainText('原始 MCP 配置无法读取');
+  expect(await page.evaluate(() => window.snowMcp.active())).toBe(false);
+  await page.locator('#mcpAddAmap').evaluate(button => button.click());
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-mcp-v1'))).toBe(malformed);
+});
+
+
+test('malformed wardrobe storage is preserved and save attempts are blocked', async ({ page }) => {
+  const malformed = '{broken-wardrobe-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-wardrobe-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowWardrobe))).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-go="app-wardrobe"]')?.click());
+  await expect(page.locator('#wdBody')).toContainText('原始衣柜数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-wardrobe-v1'))).toBe(malformed);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowWardrobe))).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-go="app-wardrobe"]')?.click());
+  await expect(page.locator('#wdBody')).toContainText('原始衣柜数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-wardrobe-v1'))).toBe(malformed);
+});
+
+
+test('malformed memory storage is preserved and automatic writes are blocked', async ({ page }) => {
+  const malformed = '{broken-memory-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-memory-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMemory))).toBe(true);
+  await page.evaluate(() => {
+    window.snowMemory.open();
+    window.snowMemory.note('role-fixture', '通讯', '不应覆盖损坏数据');
+  });
+  await expect(page.locator('#memBody')).toContainText('原始记忆数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-memory-v1'))).toBe(malformed);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMemory))).toBe(true);
+  await page.evaluate(() => window.snowMemory.open());
+  await expect(page.locator('#memBody')).toContainText('原始记忆数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-memory-v1'))).toBe(malformed);
+});
+
+
+test('malformed worldbook storage is preserved and writes are blocked', async ({ page }) => {
+  const malformed = '{broken-worldbook-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-worldbook-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowWorld))).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-go="app-worldbook"]')?.click());
+  await expect(page.locator('#wbBody')).toContainText('原始世界书数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-worldbook-v1'))).toBe(malformed);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowWorld))).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-go="app-worldbook"]')?.click());
+  await expect(page.locator('#wbBody')).toContainText('原始世界书数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-worldbook-v1'))).toBe(malformed);
+});
+
+
+test('malformed mask storage is preserved instead of being replaced by the startup default', async ({ page }) => {
+  const malformed = '{broken-mask-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-masks-v1', value), malformed);
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMasks))).toBe(true);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-masks-v1'))).toBe(malformed);
+});
+
+test('malformed theater studio storage is preserved and startup writes are blocked', async ({ page }) => {
+  const malformed = '{broken-theater-data';
+  await page.addInitScript(value => localStorage.setItem('rain_theater_studio_v1', value), malformed);
+  await page.goto('/theater.html');
+  await expect(page.locator('#view')).toContainText('原始小剧场数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('rain_theater_studio_v1'))).toBe(malformed);
+  await page.reload();
+  await expect(page.locator('#view')).toContainText('原始小剧场数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('rain_theater_studio_v1'))).toBe(malformed);
+});
+
+test('malformed CSS preset storage is preserved until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-css-presets-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-css-presets-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('beauty'));
+  await page.locator('#beauty .theme-code summary').first().click();
+  await expect(page.locator('#beautyGlobalCSS')).toBeAttached();
+  const warning = page.locator('.css-preset-warning').first();
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('已暂停保存');
+  await expect(page.locator('.css-preset-bar .css-preset-btn').first()).toBeDisabled();
+
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-css-presets-v1'))).toBe(damaged);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.css-preset-reset').first().click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-css-presets-v1'))).toBeNull();
+});
+
+
+test('malformed Gomoku storage is preserved until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-gomoku-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-gomoku-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('app-gomoku'));
+  await expect(page.locator('#app-gomoku .gm-board .gm-cell').first()).toBeAttached();
+  await expect(page.locator('#app-gomoku .gm-save')).toContainText('已暂停保存');
+  await expect(page.locator('#app-gomoku .gm-reset-storage')).toBeVisible();
+  await expect(page.locator('#app-gomoku .gm-board .gm-cell').first()).toBeDisabled();
+  await expect(page.locator('#app-gomoku .gm-undo')).toBeDisabled();
+  await expect(page.locator('#app-gomoku .gm-restart')).toBeDisabled();
+
+  await page.locator('#app-gomoku .gm-board .gm-cell').first().evaluate(el => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-gomoku-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#app-gomoku .gm-reset-storage').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-gomoku-v1'))).toBeNull();
+});
+
+
+test('malformed wallet storage is preserved until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-wallet-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-wallet-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => walletOpen('topup'));
+  await expect(page.locator('#walletContent .wallet-storage-warning')).toBeVisible();
+  await expect(page.locator('#walletContent .wallet-storage-warning')).toContainText('已暂停所有写入');
+
+  const writeResult = await page.evaluate(() => wSave({
+    version: 1, balance: 99999, hidden: false, transactions: [], cards: []
+  }));
+  expect(writeResult).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'))).toBe(damaged);
+  await page.locator('#commDialog button').click();
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#walletContent .wallet-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => ({
+    readable: window.snowfallWalletStorage.readable,
+    raw: localStorage.getItem('snowfall-wallet-v1')
+  }))).toEqual({ readable: true, raw: null });
+});
+
+
+test('malformed profile storage blocks every profile write until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-profile-records';
+  await page.addInitScript(value => localStorage.setItem('snowfall-char-profiles-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('profiles'));
+  await expect(page.locator('#profiles .profile-storage-warning')).toBeVisible();
+  await expect(page.locator('#profileCreate')).toBeDisabled();
+  await expect(page.locator('#profileImport')).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#profiles .profile-storage-reset').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1'))).toBeNull();
+  await expect(page.locator('#profileCreate')).toBeEnabled();
+});
+
+
+test('note widget blocks writes when its storage read fails', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.getItem;
+    localStorage.setItem('ntText', 'keep-original-note');
+    window.__readOriginalNote = () => original.call(localStorage, 'ntText');
+    Storage.prototype.getItem = function (key) {
+      if (key === 'ntText') throw new Error('simulated storage read failure');
+      return original.call(this, key);
+    };
+  });
+  await page.goto('/widgets/nt.html');
+  await expect(page.locator('.nt-storage-warning')).toBeVisible();
+  await expect(page.locator('.say')).not.toHaveAttribute('contenteditable', 'true');
+  await page.locator('.say').evaluate(el => {
+    el.textContent = 'must-not-overwrite';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(await page.evaluate(() => window.__readOriginalNote())).toBe('keep-original-note');
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.nt-storage-warning button').click();
+  expect(await page.evaluate(() => window.__readOriginalNote())).toBeNull();
+});
+
+
+test('vertical text widget blocks writes when one owned key cannot be read', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.getItem;
+    localStorage.setItem('nwText', 'keep-original-vertical-text');
+    localStorage.setItem('nwColor', '#b9dce4');
+    window.__readVerticalText = () => original.call(localStorage, 'nwText');
+    window.__readVerticalColor = () => original.call(localStorage, 'nwColor');
+    Storage.prototype.getItem = function (key) {
+      if (key === 'nwColor') throw new Error('simulated storage read failure');
+      return original.call(this, key);
+    };
+  });
+  await page.goto('/widgets/nw.html');
+  await expect(page.locator('.nw-storage-warning')).toBeVisible();
+  await expect(page.locator('.txt')).not.toHaveAttribute('contenteditable', 'true');
+  await expect(page.locator('.dot input')).toBeDisabled();
+  await page.locator('.txt').evaluate(el => {
+    el.textContent = 'must-not-overwrite';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(await page.evaluate(() => [window.__readVerticalText(), window.__readVerticalColor()]))
+    .toEqual(['keep-original-vertical-text', '#b9dce4']);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.nw-storage-warning button').click();
+  expect(await page.evaluate(() => [window.__readVerticalText(), window.__readVerticalColor()]))
+    .toEqual([null, null]);
+});
+
+
+test('weekly check-in widget blocks malformed week records until explicit reset', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = new Date(), wd = (now.getDay() + 6) % 7;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
+    const key = 'wkDone-' + monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
+    localStorage.setItem('wkTitle', 'keep-week-title');
+    localStorage.setItem(key, 'broken-week-record');
+    window.__weekStorageKey = key;
+  });
+  await page.goto('/widgets/wk.html');
+  await expect(page.locator('.wk-storage-warning')).toBeVisible();
+  await expect(page.locator('.title')).not.toHaveAttribute('contenteditable', 'true');
+  await page.locator('.day').first().evaluate(el => el.click());
+  const raw = await page.evaluate(key => ({
+    title: localStorage.getItem('wkTitle'),
+    week: localStorage.getItem(key)
+  }), await page.evaluate(() => window.__weekStorageKey));
+  expect(raw).toEqual({ title: 'keep-week-title', week: 'broken-week-record' });
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.wk-storage-warning button').click();
+  const reset = await page.evaluate(key => ({
+    title: localStorage.getItem('wkTitle'),
+    week: localStorage.getItem(key)
+  }), await page.evaluate(() => window.__weekStorageKey));
+  expect(reset).toEqual({ title: null, week: null });
+});
+
+
+test('diamond collage widget preserves invalid photo data until explicit reset', async ({ page }) => {
+  const damaged = 'not-an-image-data-url';
+  await page.addInitScript(value => localStorage.setItem('dcImg1', value), damaged);
+  await page.goto('/widgets/dc.html');
+  await expect(page.locator('.dc-storage-warning')).toBeVisible();
+  await expect(page.locator('.photo input').first()).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('dcImg1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.dc-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('dcImg1'))).toBeNull();
+});
+
+
+test('polaroid widget preserves invalid photo data until explicit reset', async ({ page }) => {
+  const damaged = 'not-an-image-data-url';
+  await page.addInitScript(value => localStorage.setItem('plImg2', value), damaged);
+  await page.goto('/widgets/pl.html');
+  await expect(page.locator('.pl-storage-warning')).toBeVisible();
+  await expect(page.locator('.photo input').first()).toBeDisabled();
+  await expect(page.locator('.cap')).not.toHaveAttribute('contenteditable', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('plImg2'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.pl-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('plImg2'))).toBeNull();
+});
+
+
+test('two-person card widget preserves invalid photo data until explicit reset', async ({ page }) => {
+  const damaged = 'not-an-image-data-url';
+  await page.addInitScript(value => localStorage.setItem('pwImg1', value), damaged);
+  await page.goto('/widgets/pw.html');
+  await expect(page.locator('.pw-storage-warning')).toBeVisible();
+  await expect(page.locator('.photo input').first()).toBeDisabled();
+  await expect(page.locator('.nm').first()).not.toHaveAttribute('contenteditable', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('pwImg1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.pw-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('pwImg1'))).toBeNull();
+});
+
+
+test('independent home widgets preserve malformed data and block writes until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-ins-widgets-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-inswidgets-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const home = document.getElementById('home');
+    const todo = window.snowInsWidgets.todo(), polaroid = window.snowInsWidgets.polaroid();
+    todo.node.classList.add('test-ins-todo'); polaroid.node.classList.add('test-ins-polaroid');
+    home.append(todo.node, polaroid.node);
+  });
+  await expect(page.locator('.test-ins-todo .ins-storage-warning')).toBeVisible();
+  await expect(page.locator('.test-ins-polaroid .ins-storage-warning')).toBeVisible();
+  await expect(page.locator('.test-ins-todo .ins-todo-add')).toBeDisabled();
+  await expect(page.locator('.test-ins-polaroid .ins-pol-pic')).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-inswidgets-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.test-ins-todo .ins-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-inswidgets-v1'))).toBeNull();
+  await expect(page.locator('.test-ins-todo .ins-todo-add')).toBeEnabled();
+  await expect(page.locator('.test-ins-polaroid .ins-pol-pic')).toBeEnabled();
+});
+
+
+test('fresh Tarot install accepts absent storage keys as defaults', async ({ page }) => {
+  await page.goto('/tarot.html');
+  await expect(page.locator('#tarotStorageWarning')).toHaveCount(0);
+  await expect(page.locator('#drawBtn')).toBeVisible();
+});
+
+test('malformed Tarot storage blocks all writes until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-tarot-history';
+  await page.addInitScript(value => localStorage.setItem('tarot_history_v1', value), damaged);
+  await page.goto('/tarot.html');
+  await expect(page.locator('#tarotStorageWarning')).toBeVisible();
+  await page.locator('#drawBtn').evaluate(el => el.click());
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => localStorage.getItem('tarot_history_v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#tarotStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tarot_history_v1'))).toBeNull();
+  await expect(page.locator('#tarotStorageWarning')).toHaveCount(0);
+});
+
+
+test('calendar preference normalization preserves unknown fields', async ({ page }) => {
+  const prefs = { version: 1, caption: 'Before', manualDate: null, decorations: { '2026-12-01': { emoji: '❄', futureDecorationField: 'keep' } }, futurePreferenceField: 'keep' };
+  await page.addInitScript(value => localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify(value)), prefs);
+  await page.goto('/calendar.html');
+  await page.evaluate(() => {
+    document.getElementById('caption').click();
+    document.getElementById('captionInput').value = 'After';
+    document.getElementById('saveCaptionBtn').click();
+  });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('schedule.calendar.preferences.v1')));
+  expect(saved.caption).toBe('After');
+  expect(saved.futurePreferenceField).toBe('keep');
+  expect(saved.decorations['2026-12-01'].futureDecorationField).toBe('keep');
+});
+
+test('calendar malformed preferences remain untouched until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-calendar-preferences';
+  await page.addInitScript(value => localStorage.setItem('schedule.calendar.preferences.v1', value), damaged);
+  await page.goto('/calendar.html');
+  await expect(page.locator('#calendarStorageWarning')).toBeVisible();
+  await page.evaluate(() => {
+    document.getElementById('caption').click();
+    document.getElementById('captionInput').value = 'replacement';
+    document.getElementById('saveCaptionBtn').click();
+  });
+  await expect(page.locator('#toast')).toContainText('原始日历数据仍处于保护状态');
+  expect(await page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#calendarStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBeNull();
+  await expect(page.locator('#calendarStorageWarning')).toHaveCount(0);
+});
+
+
+test('calendar IndexedDB background preserves invalid records until explicit reset', async ({ page }) => {
+  await page.goto('/calendar.html');
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put('not-a-Blob', 'background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await page.reload();
+  await expect(page.locator('#bgStatus')).toContainText('存储无法读取');
+  await expect(page.locator('#bgPick')).toBeDisabled();
+  await expect(page.locator('#bgReset')).toBeVisible();
+
+  const raw = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('images', 'readonly');
+      const get = tx.objectStore('images').get('background');
+      get.onsuccess = () => { resolve(get.result); db.close(); };
+      get.onerror = () => reject(get.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  expect(raw).toBe('not-a-Blob');
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#bgReset').click();
+  const cleared = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('images', 'readonly');
+      const get = tx.objectStore('images').get('background');
+      get.onsuccess = () => { resolve(get.result ?? null); db.close(); };
+      get.onerror = () => reject(get.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  expect(cleared).toBeNull();
+  await expect(page.locator('#bgPick')).toBeEnabled();
+});
+

@@ -3,6 +3,9 @@ const { test, expect } = require('@playwright/test');
 const API_KEY = 'little-phone-api-v1';
 const WORLD_KEY = 'snowfall-worldbook-v1';
 const MCP_KEY = 'snowfall-mcp-v1';
+const CALENDAR_KEY = 'schedule.calendar.v1';
+const CALENDAR_PREFS_KEY = 'schedule.calendar.preferences.v1';
+const CALENDAR_REMINDER_KEY = 'schedule.reminded.date';
 
 async function openBackupView(page) {
   await page.goto('/index.html');
@@ -18,6 +21,9 @@ test('backup export excludes secrets by default while retaining ordinary domain 
     localStorage.setItem(apiKey, JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'fixture-model', key: 'fixture-secret', remember: true }));
     localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'fixture', name: '保留的世界书' }] }));
     localStorage.setItem(mcpKey, JSON.stringify({ servers: [{ id: 'fixture', name: 'Fixture', token: 'fixture-token', url: 'https://example.invalid/mcp?token=fixture-url-secret' }] }));
+    localStorage.setItem('schedule.calendar.v1', JSON.stringify([{ id: 'event-1', date: '2026-12-01', title: '备份日程', note: '' }]));
+    localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify({ caption: '日历', manualDate: null, decorations: {} }));
+    localStorage.setItem('schedule.reminded.date', '2026-12-01');
   }, { apiKey: API_KEY, worldKey: WORLD_KEY, mcpKey: MCP_KEY });
   await page.reload();
 
@@ -34,6 +40,9 @@ test('backup export excludes secrets by default while retaining ordinary domain 
   const mcp = JSON.parse(backup.data[MCP_KEY]);
   expect(mcp.servers[0].token).toBe('');
   expect(mcp.servers[0].url).not.toContain('fixture-url-secret');
+  expect(JSON.parse(backup.data[CALENDAR_KEY])[0].title).toBe('备份日程');
+  expect(JSON.parse(backup.data[CALENDAR_PREFS_KEY]).caption).toBe('日历');
+  expect(backup.data[CALENDAR_REMINDER_KEY]).toBe('2026-12-01');
 });
 
 test('import without keys preserves matching secrets already stored on this device', async ({ page }) => {
@@ -52,6 +61,9 @@ test('import without keys preserves matching secrets already stored on this devi
     data: {
       [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'imported-model', key: '', remember: false }),
       [WORLD_KEY]: JSON.stringify({ books: [{ id: 'imported', name: '导入的世界书' }] }),
+      [CALENDAR_KEY]: JSON.stringify([{ id: 'event-1', date: '2026-12-01', title: '导入日程', note: '' }]),
+      [CALENDAR_PREFS_KEY]: JSON.stringify({ caption: '导入日历', manualDate: null, decorations: {} }),
+      [CALENDAR_REMINDER_KEY]: '2026-12-01',
       unrelated: JSON.stringify({ shouldNotImport: true })
     }
   };
@@ -67,6 +79,9 @@ test('import without keys preserves matching secrets already stored on this devi
   const restored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), API_KEY);
   expect(restored).toMatchObject({ model: 'imported-model', key: 'local-device-secret', remember: true });
   expect(await page.evaluate(key => localStorage.getItem(key), WORLD_KEY)).toContain('导入的世界书');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key))[0].title, CALENDAR_KEY)).toBe('导入日程');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).caption, CALENDAR_PREFS_KEY)).toBe('导入日历');
+  expect(await page.evaluate(key => localStorage.getItem(key), CALENDAR_REMINDER_KEY)).toBe('2026-12-01');
   expect(await page.evaluate(() => localStorage.getItem('unrelated'))).toBeNull();
 });
 
@@ -88,11 +103,117 @@ test('invalid top-level backup is rejected without overwriting existing data', a
 });
 
 
+test('domain-invalid JSON backup is rejected before writing any valid earlier item', async ({ page }) => {
+  await page.goto('/index.html');
+  const oldApi = { enabled: true, base: 'https://api.example.invalid/v1', model: 'old-model', key: 'old-secret', remember: true };
+  await page.evaluate(({ apiKey, worldKey, api }) => {
+    localStorage.setItem(apiKey, JSON.stringify(api));
+    localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'old', name: '原有世界书' }] }));
+  }, { apiKey: API_KEY, worldKey: WORLD_KEY, api: oldApi });
+  await page.reload();
+  await openBackupView(page);
+
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'new-model', key: 'new-secret', remember: true }),
+      [WORLD_KEY]: JSON.stringify({ books: 'not-an-array' })
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-domain-schema.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogCount).toBe(0);
+  const state = await page.evaluate(({ apiKey, worldKey }) => ({
+    api: JSON.parse(localStorage.getItem(apiKey)),
+    world: JSON.parse(localStorage.getItem(worldKey))
+  }), { apiKey: API_KEY, worldKey: WORLD_KEY });
+  expect(state.api).toEqual(oldApi);
+  expect(state.world.books[0].name).toBe('原有世界书');
+});
+
+test('out-of-bounds desktop layout backup is rejected during preflight', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.reload();
+  await openBackupView(page);
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'new-model', key: 'new-secret', remember: true }),
+      'snowfall-desktop-layout-v4': JSON.stringify({
+        version: 4, pages: 1, current: 0, items: {},
+        widgets: { 'widget:bad': { typeId: 'text', page: 0, x: 0, y: 0, w: 99, h: 1, removed: false } }
+      })
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-desktop-layout.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), API_KEY)).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-desktop-layout-v4'))).toBeNull();
+});
+
+test('malformed calendar backup records are rejected before any other key is written', async ({ page }) => {
+  await page.goto('/index.html');
+  const oldEvent = [{ id: 'old-event', date: '2026-12-01', title: '原有日程' }];
+  await page.evaluate(({ calendarKey, oldEvent }) => localStorage.setItem(calendarKey, JSON.stringify(oldEvent)), {
+    calendarKey: CALENDAR_KEY, oldEvent
+  });
+  await page.reload();
+  await openBackupView(page);
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'new-model', key: 'new-secret', remember: true }),
+      [CALENDAR_KEY]: JSON.stringify([{ id: 'bad-event', date: 'not-a-date', title: 7 }])
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-calendar-record.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key))[0].title, CALENDAR_KEY)).toBe('原有日程');
+  expect(await page.evaluate(key => localStorage.getItem(key), API_KEY)).toBeNull();
+});
+
+test('invalid standalone widget records are rejected during backup preflight', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => localStorage.setItem('pwImg1', 'data:image/png;base64,not-valid!'));
+  await page.reload();
+  await openBackupView(page);
+
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      pwImg1: 'data:image/png;base64,not-valid!',
+      'snowfall-worldbook-v1': JSON.stringify({ books: [] })
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-widget-record.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('pwImg1'))).toBe('data:image/png;base64,not-valid!');
+});
+
 test('failed multi-key restore rolls back earlier writes instead of leaving a mixed backup state', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(({ worldKey, memoryKey }) => {
     localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'old-world', name: '旧世界书' }] }));
-    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: [{ id: 'old-memory', text: '旧记忆' }] } }));
+    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: { core: '旧记忆', mems: [], bookmark: { text: '', at: 0 }, events: [], sumAt: 0 } }, settings: { auto: true, every: 20 } }));
   }, { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
   await page.reload();
   await openBackupView(page);
@@ -115,7 +236,7 @@ test('failed multi-key restore rolls back earlier writes instead of leaving a mi
     includesKeys: true,
     data: {
       [WORLD_KEY]: JSON.stringify({ books: [{ id: 'new-world', name: '新世界书' }] }),
-      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: [{ id: 'new-memory', text: '新记忆' }] } })
+      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: { core: '新记忆', mems: [], bookmark: { text: '', at: 0 }, events: [], sumAt: 0 } }, settings: { auto: true, every: 20 } })
     }
   };
   page.on('dialog', dialog => dialog.accept());
@@ -131,7 +252,7 @@ test('failed multi-key restore rolls back earlier writes instead of leaving a mi
     memory: JSON.parse(localStorage.getItem(memoryKey))
   }), { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
   expect(state.world.books[0].name).toBe('旧世界书');
-  expect(state.memory.roles.old[0].text).toBe('旧记忆');
+  expect(state.memory.roles.old.core).toBe('旧记忆');
 });
 
 
@@ -139,7 +260,7 @@ test('restore reports exact keys when a rollback write also fails', async ({ pag
   await page.goto('/index.html');
   await page.evaluate(({ worldKey, memoryKey }) => {
     localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'old-world', name: '旧世界书' }] }));
-    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: [{ id: 'old-memory', text: '旧记忆' }] } }));
+    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: { core: '旧记忆', mems: [], bookmark: { text: '', at: 0 }, events: [], sumAt: 0 } }, settings: { auto: true, every: 20 } }));
   }, { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
   await page.reload();
   await openBackupView(page);
@@ -167,7 +288,7 @@ test('restore reports exact keys when a rollback write also fails', async ({ pag
     includesKeys: true,
     data: {
       [WORLD_KEY]: JSON.stringify({ books: [{ id: 'new-world', name: '新世界书' }] }),
-      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: [{ id: 'new-memory', text: '新记忆' }] } })
+      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: { core: '新记忆', mems: [], bookmark: { text: '', at: 0 }, events: [], sumAt: 0 } }, settings: { auto: true, every: 20 } })
     }
   };
   page.on('dialog', dialog => dialog.accept());
@@ -188,12 +309,12 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
   await page.goto('/index.html');
   const originalBytes = [0, 1, 2, 127, 128, 200, 255];
   await page.evaluate(async bytes => {
-    localStorage.setItem('pwImg1', 'data:image/png;base64,fixture-widget-photo');
+    localStorage.setItem('pwImg1', 'data:image/png;base64,AQIDBA==');
     localStorage.setItem('plTxt', '独立小组件文字');
-    localStorage.setItem('dcImg2', 'data:image/webp;base64,fixture-collage');
+    localStorage.setItem('dcImg2', 'data:image/webp;base64,AQIDBA==');
     localStorage.setItem('ntText', '便签内容');
     localStorage.setItem('nwContent', '周计划内容');
-    localStorage.setItem('wkDone-2026-11-30', 'true');
+    localStorage.setItem('wkDone-2026-11-30', '0100000');
     localStorage.setItem('rain_theater_studio_v1', JSON.stringify({
       files: [{ id: 'material-1', name: '剧场素材', content: '完整素材内容', unknownField: { keep: true } }],
       history: [{ id: 'history-1', content: '生成记录' }]
@@ -268,7 +389,7 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
       photoBytes: blob ? Array.from(new Uint8Array(await blob.arrayBuffer())) : null
     };
   });
-  expect(restored.widget).toBe('data:image/png;base64,fixture-widget-photo');
+  expect(restored.widget).toBe('data:image/png;base64,AQIDBA==');
   expect(restored.theater.files[0].unknownField).toEqual({ keep: true });
   expect(restored.theme).toBe('dark');
   expect(restored.photoType).toBe('image/webp');
@@ -390,4 +511,62 @@ test('failed backup import restores API config through its owner, including live
   await expect(page.locator('#apiModel')).toHaveValue('before-import');
   await expect(page.locator('#apiKey')).toHaveValue('local-secret');
   await expect(page.locator('#rememberKey')).toBeChecked();
+});
+
+
+test('backup export refuses an unreadable calendar photo Blob instead of creating an incomplete backup', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('images');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put('not-a-Blob', 'background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await openBackupView(page);
+  let downloaded = false;
+  page.on('download', () => { downloaded = true; });
+  await page.locator('#setExport').click();
+  await expect(page.locator('#setDataStatus')).toContainText('日历背景图片数据无法识别');
+  expect(downloaded).toBe(false);
+  const raw = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('images', 'readonly');
+      const get = tx.objectStore('images').get('background');
+      get.onsuccess = () => { resolve(get.result); db.close(); };
+      get.onerror = () => reject(get.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  expect(raw).toBe('not-a-Blob');
+});
+
+
+test('keyless export refuses to leak an unparseable secret record but explicit key export preserves it', async ({ page }) => {
+  const damaged = '{"enabled":true,"key":"cannot-redact-this-secret';
+  await page.addInitScript(value => localStorage.setItem('little-phone-api-v1', value), damaged);
+  await openBackupView(page);
+
+  let downloaded = false;
+  page.on('download', () => { downloaded = true; });
+  await page.locator('#setExport').click();
+  await expect(page.locator('#setDataStatus')).toContainText('无法解析的密钥数据');
+  expect(downloaded).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('little-phone-api-v1'))).toBe(damaged);
+
+  await page.locator('#setIncKeys').check();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#setExport').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain('雪落机备份');
+  expect(await page.evaluate(() => localStorage.getItem('little-phone-api-v1'))).toBe(damaged);
 });
