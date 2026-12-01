@@ -110,6 +110,7 @@ test('invalid theme bundle section is rejected before any section is written', a
   }, { desk: oldDesk, comm: oldComm });
   await page.goto('/index.html');
   await expect(page.locator('#tp-desk')).toHaveCount(1);
+  await page.locator('#tp-desk').evaluate(el => { const details = el.closest('details'); if (details) details.open = true; });
 
   let dialogCount = 0;
   page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
@@ -122,7 +123,7 @@ test('invalid theme bundle section is rejected before any section is written', a
   await page.locator('#tp-desk .tp-io input[type="file"]').setInputFiles({
     name: 'invalid-theme-bundle.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
   });
-  await expect(page.locator('#tp-comm > .tp-status').filter({ hasText: '分区结构无效' }).first()).toBeVisible();
+  await expect(page.locator('#tp-desk > .tp-status').filter({ hasText: '通讯 分区结构无效' }).first()).toBeVisible();
   expect(dialogCount).toBe(0);
   expect(await page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBe(oldDesk);
   expect(await page.evaluate(() => localStorage.getItem('snowfall-comm-parts-v1'))).toBe(oldComm);
