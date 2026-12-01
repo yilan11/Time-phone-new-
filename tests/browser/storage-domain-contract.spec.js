@@ -724,3 +724,18 @@ test('diamond collage widget preserves invalid photo data until explicit reset',
   await expect.poll(() => page.evaluate(() => localStorage.getItem('dcImg1'))).toBeNull();
 });
 
+
+test('polaroid widget preserves invalid photo data until explicit reset', async ({ page }) => {
+  const damaged = 'not-an-image-data-url';
+  await page.addInitScript(value => localStorage.setItem('plImg2', value), damaged);
+  await page.goto('/widgets/pl.html');
+  await expect(page.locator('.pl-storage-warning')).toBeVisible();
+  await expect(page.locator('.photo input').first()).toBeDisabled();
+  await expect(page.locator('.cap')).not.toHaveAttribute('contenteditable', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('plImg2'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.pl-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('plImg2'))).toBeNull();
+});
+
