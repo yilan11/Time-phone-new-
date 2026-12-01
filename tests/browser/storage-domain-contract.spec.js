@@ -234,6 +234,7 @@ test('calendar malformed preferences remain untouched until explicit reset', asy
   await page.goto('/calendar.html');
   await expect(page.locator('#calendarStorageWarning')).toBeVisible();
   await page.evaluate(() => {
+    document.getElementById('caption').click();
     document.getElementById('captionInput').value = 'replacement';
     document.getElementById('saveCaptionBtn').click();
   });
