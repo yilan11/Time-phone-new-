@@ -136,6 +136,7 @@ test('malformed wallet storage is preserved until explicit reset', async ({ page
   }));
   expect(writeResult).toBe(false);
   expect(await page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'))).toBe(damaged);
+  await page.locator('#commDialog button').click();
 
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#walletContent .wallet-storage-warning button').click();
