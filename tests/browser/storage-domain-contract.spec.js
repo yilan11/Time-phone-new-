@@ -320,6 +320,19 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
 });
 
 
+test('malformed MCP configuration is preserved and tools are disabled', async ({ page }) => {
+  const malformed = '{broken-mcp-data';
+  await page.addInitScript(value => localStorage.setItem('snowfall-mcp-v1', value), malformed);
+  await page.goto('/index.html');
+  await page.locator('[data-go="settings"]').click();
+  await expect.poll(() => page.evaluate(() => Boolean(window.snowMcp))).toBe(true);
+  await expect(page.locator('#mcpStatus')).toContainText('原始 MCP 配置无法读取');
+  expect(await page.evaluate(() => window.snowMcp.active())).toBe(false);
+  await page.locator('#mcpAddAmap').evaluate(button => button.click());
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-mcp-v1'))).toBe(malformed);
+});
+
+
 test('malformed wardrobe storage is preserved and save attempts are blocked', async ({ page }) => {
   const malformed = '{broken-wardrobe-data';
   await page.addInitScript(value => localStorage.setItem('snowfall-wardrobe-v1', value), malformed);
