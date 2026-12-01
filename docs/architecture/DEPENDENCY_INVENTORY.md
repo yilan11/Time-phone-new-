@@ -376,3 +376,28 @@ Static local-reference validation is now covered by the proposed PR #9 checker, 
 | `widgets/*.html` | Each widget owns local markup and inline persistence/event bindings; weekly check-in creates `.day` nodes at runtime | Widget-local CSS and the desktop iframe/widget preview contract |
 
 The above is a hotspot inventory, not a mechanically exhaustive selector graph. A complete graph would need to parse template literals and HTML strings, resolve runtime branches, include CSS selectors/pseudo-classes and account for selectors generated from data. Do not rename classes/IDs, rewrite templates, consolidate CSS or extract widget runtimes until those generated structures have dedicated browser contracts.
+
+
+## Runtime boundary audit checkpoint (2026-12-01)
+
+### Verified iframe and host-bridge edges
+
+- theme-preview.js owns the live-preview iframe lifecycle. Parent and child exchange snow-theme-preview and snow-theme-preview-ready messages; both listeners validate event.origin === location.origin. The parent sends only the preview payload to contentWindow; the child reports readiness to its parent.
+- theater.html is the only confirmed standalone host bridge using window.parent. It reads a narrow set of host globals (snowApi, comm, snowWorld, snowMemory, snowWardrobe, snowLog) and falls back to its own documented local storage keys. It does not access parent.document or navigate the parent window.
+- app-templates/html-app-template.html and its README explicitly prohibit parent.document, top.location, and history.back(); outer-shell navigation remains the shell responsibility.
+
+### Dynamic DOM and lifecycle hotspots
+
+- desktop.js: observes app/widget insertion and source-bin changes; collects generated desktop entries and refreshes layout state.
+- theme.js: observes app-grid mutations and decorates newly registered app entries.
+- theme-preview.js: observes theme pane input/change and wallpaper image src changes to refresh the iframe preview.
+- css-presets.js: scans known theme controls and observes later DOM insertions; its scan is bounded to registered control selectors.
+- image-picker.js: observes the file input disabled attribute to keep its trigger synchronized.
+- memory.js: observes app-screen lifecycle changes so dynamically mounted memory UI is refreshed.
+- calendar.html: observes the calendar month subtree and background image source to refresh derived presentation state.
+
+### Runtime-generated markup and selector coupling
+
+- Settings, desktop, chat tools, MCP, worldbook, memory, music, tarot, theater and widget modules generate parts of their UI with innerHTML or createElement, then bind handlers using IDs/classes from those templates.
+- These are owner-local contracts, not evidence that the selector graph is mechanically complete. Keep user data escaped or inserted through textContent; do not rename selectors, consolidate CSS, or extract shared runtimes as part of this audit.
+- The verified inventory is a bounded hotspot map. It does not parse every template literal, computed selector, generated CSS selector, or runtime branch. A full selector graph is deferred until a concrete refactor requires it; current CI covers literal resource references and inline-script syntax, not every runtime selector relationship.
