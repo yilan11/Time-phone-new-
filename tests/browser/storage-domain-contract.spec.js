@@ -228,6 +228,12 @@ test('tarot history, daily draw, custom spreads and flip mode survive boot', asy
     .toMatchObject(interp);
 });
 
+test('fresh Tarot install accepts absent storage keys as defaults', async ({ page }) => {
+  await page.goto('/tarot.html');
+  await expect(page.locator('#tarotStorageWarning')).toHaveCount(0);
+  await expect(page.locator('#drawBtn')).toBeVisible();
+});
+
 test('malformed Tarot storage blocks all writes until explicit reset', async ({ page }) => {
   const damaged = '{damaged-tarot-history';
   await page.addInitScript(value => localStorage.setItem('tarot_history_v1', value), damaged);
