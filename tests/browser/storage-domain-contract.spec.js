@@ -233,10 +233,11 @@ test('calendar malformed preferences remain untouched until explicit reset', asy
   await page.addInitScript(value => localStorage.setItem('schedule.calendar.preferences.v1', value), damaged);
   await page.goto('/calendar.html');
   await expect(page.locator('#calendarStorageWarning')).toBeVisible();
-  const saved = await page.evaluate(() => savePrefs({
-    version: 1, caption: 'replacement', manualDate: null, decorations: {}
-  }));
-  expect(saved).toBe(false);
+  await page.evaluate(() => {
+    document.getElementById('captionInput').value = 'replacement';
+    document.getElementById('saveCaptionBtn').click();
+  });
+  await expect(page.locator('#toast')).toContainText('原始日历数据仍处于保护状态');
   expect(await page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBe(damaged);
 
   page.once('dialog', dialog => dialog.accept());
