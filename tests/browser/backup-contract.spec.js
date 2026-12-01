@@ -549,3 +549,24 @@ test('backup export refuses an unreadable calendar photo Blob instead of creatin
   }));
   expect(raw).toBe('not-a-Blob');
 });
+
+
+test('keyless export refuses to leak an unparseable secret record but explicit key export preserves it', async ({ page }) => {
+  const damaged = '{"enabled":true,"key":"cannot-redact-this-secret';
+  await page.addInitScript(value => localStorage.setItem('little-phone-api-v1', value), damaged);
+  await openBackupView(page);
+
+  let downloaded = false;
+  page.on('download', () => { downloaded = true; });
+  await page.locator('#setExport').click();
+  await expect(page.locator('#setDataStatus')).toContainText('无法安全脱敏');
+  expect(downloaded).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('little-phone-api-v1'))).toBe(damaged);
+
+  await page.locator('#setIncKeys').check();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#setExport').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain('雪落机备份');
+  expect(await page.evaluate(() => localStorage.getItem('little-phone-api-v1'))).toBe(damaged);
+});
