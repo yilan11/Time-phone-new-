@@ -123,6 +123,22 @@ test('malformed profile storage is preserved and not overwritten on boot', async
     .toBe('{malformed-profile-json');
 });
 
+test('malformed profile storage blocks every profile write until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-profile-records';
+  await page.addInitScript(value => localStorage.setItem('snowfall-char-profiles-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('profiles'));
+  await expect(page.locator('#profiles .profile-storage-warning')).toBeVisible();
+  await expect(page.locator('#profileCreate')).toBeDisabled();
+  await expect(page.locator('#profileImport')).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#profiles .profile-storage-reset').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1'))).toBeNull();
+  await expect(page.locator('#profileCreate')).toBeEnabled();
+});
+
 test('unsupported wallet schema version is not eagerly overwritten', async ({ page }) => {
   const unsupported = JSON.stringify({ version: 99, balance: 999999, transactions: [], cards: [] });
   await page.goto('/index.html');

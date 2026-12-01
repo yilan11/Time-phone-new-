@@ -3,8 +3,23 @@
 'use strict';
 const KEY='snowfall-char-profiles-v1', DEFAULT='snowfall-assets/profile-default.svg';
 const $=id=>document.getElementById(id), node=(t,c,text)=>{const n=document.createElement(t);if(c)n.className=c;if(text!==undefined)n.textContent=text;return n};
-let records=[],editing=null,picture='',busy=false,storageReadable=true;
-try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(v)||v.some(x=>!x||typeof x.id!=='string'))throw Error();records=v.map(x=>({...x,name:String(x.name||'char'),gender:String(x.gender||''),setting:String(x.setting||'')}))}catch{storageReadable=false;setTimeout(()=>alert('档案数据读取失败，已禁止保存以保护原数据。请先备份浏览器数据。'),100)}
+let records=[],editing=null,picture='',busy=false,storageReadable=true,storageIssue='';
+function validProfiles(v){
+ if(!Array.isArray(v))return false;
+ const ids=new Set();
+ return v.every(x=>{
+  if(!x||typeof x!=='object'||Array.isArray(x)||typeof x.id!=='string'||!x.id||ids.has(x.id))return false;
+  ids.add(x.id);
+  return (x.name===undefined||typeof x.name==='string'||typeof x.name==='number')&&
+   (x.gender===undefined||typeof x.gender==='string'||typeof x.gender==='number')&&
+   (x.setting===undefined||typeof x.setting==='string'||typeof x.setting==='number')&&
+   (x.image===undefined||typeof x.image==='string')&&(x.face===undefined||typeof x.face==='string')&&
+   (x.commId===undefined||typeof x.commId==='string')&&(x.refs===undefined||Array.isArray(x.refs))&&
+   (x.updatedAt===undefined||Number.isFinite(x.updatedAt));
+ });
+}
+try{const raw=localStorage.getItem(KEY);const v=raw===null?[]:JSON.parse(raw);if(!validProfiles(v)){storageReadable=false;storageIssue='档案数据结构无法识别'}else records=v.map(x=>({...x,name:String(x.name||'char'),gender:String(x.gender||''),setting:String(x.setting||'')}))}
+catch{storageReadable=false;storageIssue='档案数据无法解析'}
 // 通讯号：每个档案一个，可以改；在通讯「添加朋友」里搜通讯号就能把角色加进通讯录
 function newCommId(){let id;do{id=String(Math.floor(10000000+Math.random()*89999999))}while(records.some(r=>r.commId===id));return id}
 if(storageReadable){let changed=false;records.forEach(r=>{if(!r.commId||!/^[A-Za-z0-9_]{4,20}$/.test(r.commId)){r.commId=newCommId();changed=true}});if(changed)try{localStorage.setItem(KEY,JSON.stringify(records))}catch{}}
@@ -22,24 +37,33 @@ const list=node('section','screen profile-screen');list.id='profiles';list.inner
 const editor=node('section','screen profile-screen');editor.id='profileEditor';editor.innerHTML='<header><button id="profileCancel" class="back" aria-label="返回档案">‹</button><b id="profileEditorTitle">创建人设</b></header><div class="scroll settings-body"><form id="profileForm" class="api-form"><label>char 名字<input id="profileName" maxlength="100" placeholder="未命名时使用 char"></label><label>性别<input id="profileGender" maxlength="100" placeholder="可自行填写"></label><label>char 设定<textarea id="profileSetting" rows="9" maxlength="100000" placeholder="性格、背景、经历、说话方式……"></textarea></label><div id="profilePreview"></div><label>上传 / 替换单张图片<input id="profilePicture" type="file" accept="image/*"></label><button id="profileRemovePicture" type="button" class="secondary">移除图片，使用默认图</button><p class="hint">每个人设只保存一张图片。上传后压缩为静态图片；数据保存在当前浏览器，请勿清除站点数据。</p><p id="profileFormStatus" role="status"></p><button id="profileSave" type="submit">保存人设</button></form></div>';
 const detail=node('section','screen profile-screen');detail.id='profileDetail';detail.innerHTML='<header><button class="back" data-go="profiles" aria-label="返回档案">‹</button><b>人设详情</b><button id="profileEdit" class="header-action">编辑</button></header><div id="profileDetailBody" class="scroll settings-body"></div>';
 const phone=document.querySelector('.phone');phone.append(list,editor,detail);
+const profileStorageWarning=node('p','profile-storage-warning');profileStorageWarning.hidden=true;
+const profileStorageReset=node('button','profile-storage-reset','明确重置档案数据');profileStorageReset.type='button';profileStorageReset.hidden=true;
+list.querySelector('.profile-body').prepend(profileStorageWarning,profileStorageReset);
+profileStorageReset.onclick=()=>{if(!confirm('这会删除本机全部角色档案，且不可撤销。建议先导出备份。确定重置吗？'))return;try{localStorage.removeItem(KEY);storageReadable=true;storageIssue='';records=[];profileStorageWarning.hidden=true;profileStorageReset.hidden=true;$('profileCreate').disabled=false;$('profileImport').disabled=false;$('profileSave').disabled=false;render();$('profileStatus').textContent='档案数据已明确重置。'}catch{$('profileStatus').textContent='重置失败：浏览器未能删除档案数据。'}};
+function persistProfiles(next){
+ if(!storageReadable){$('profileFormStatus').textContent='档案数据读取异常，已暂停保存。请先导出备份，再明确重置。';return false}
+ try{localStorage.setItem(KEY,JSON.stringify(next));records=next;return true}
+ catch{$('profileFormStatus').textContent='保存失败：浏览器空间不足或存储不可用。请保留表单，缩小图片后重试。';return false}
+}
 [list,detail].forEach(s=>s.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go)));
-function render(){const grid=$('profileGrid');grid.replaceChildren();if(!records.length){grid.append(node('p','profile-empty','还没有档案，点击右上角创建人设。'));return}records.forEach(r=>{const b=node('button','profile-card');b.type='button';b.append(face(r.image,r.name),node('strong','',r.name||'char'),node('small','','char/'+(r.name||'char')));b.onclick=()=>show(r.id);grid.append(b)})}
+function render(){const grid=$('profileGrid');grid.replaceChildren();const blocked=!storageReadable;profileStorageWarning.hidden=!blocked;profileStorageReset.hidden=!blocked;$('profileCreate').disabled=blocked;$('profileImport').disabled=blocked;$('profileSave').disabled=blocked;if(blocked){profileStorageWarning.textContent='档案数据读取异常，已暂停创建、编辑、导入、改名和关联图片写入。请先到「设置 → 备份导入与导出」导出备份；确认不需要恢复原档案后，可明确重置。';grid.append(node('p','profile-empty','原始档案数据已保留，当前不显示空白替代档案。'));return}if(!records.length){grid.append(node('p','profile-empty','还没有档案，点击右上角创建人设。'));return}records.forEach(r=>{const b=node('button','profile-card');b.type='button';b.append(face(r.image,r.name),node('strong','',r.name||'char'),node('small','','char/'+(r.name||'char')));b.onclick=()=>show(r.id);grid.append(b)})}
 function openEditor(r){editing=r?r.id:null;picture=r?safeImage(r.image):'';$('profileEditorTitle').textContent=r?'编辑人设':'创建人设';$('profileName').value=r?r.name:'';$('profileGender').value=r?r.gender:'';$('profileSetting').value=r?r.setting:'';$('profilePicture').value='';$('profileFormStatus').textContent='';preview();go('profileEditor')}
 function preview(){$('profilePreview').replaceChildren(face(picture,'人设图片预览'))}
 function show(id){const r=records.find(x=>x.id===id);if(!r)return;const body=$('profileDetailBody');body.replaceChildren();for(const [title,value] of [['char 名字',r.name||'char'],['性别',r.gender||'未填写'],['char 设定',r.setting||'未填写']]){body.append(node('h2','',title),node('p','profile-text',value))}body.append(face(r.image,r.name));
  const card=node('div','profile-comm');const top=node('div','profile-comm-top');top.append(node('span','profile-comm-label','通讯号'),node('b','profile-comm-id',r.commId||''));
  const edit=node('button','profile-comm-btn','修改');edit.type='button';edit.onclick=()=>{const v=prompt('新的通讯号（4–20 位字母、数字或下划线）',r.commId||'');if(v===null)return;const id=v.trim();
   if(!/^[A-Za-z0-9_]{4,20}$/.test(id)){alert('通讯号只能用 4–20 位字母、数字或下划线。');return}if(records.some(x=>x!==r&&x.commId===id)){alert('这个通讯号已经被别的档案用了。');return}
-  r.commId=id;try{localStorage.setItem(KEY,JSON.stringify(records))}catch{alert('保存失败');return}if(typeof comm!=='undefined'){const c=comm.contacts.find(x=>x.profileId===r.id);if(c){c.commId=id;commPersist()}}show(r.id)};
+  if(!storageReadable){alert('档案数据读取异常，已暂停写入。请先备份并明确重置后再修改。');return}const next=records.map(x=>x.id===r.id?{...x,commId:id}:x);if(!persistProfiles(next))return;if(typeof comm!=='undefined'){const c=comm.contacts.find(x=>x.profileId===r.id);if(c){c.commId=id;commPersist()}}show(r.id)};
  top.append(edit);const qr=node('div','profile-qr');qr.innerHTML=qrSvg('xueluo:add:'+(r.commId||''));
  const add=node('button','profile-comm-add','加到通讯录并聊天');add.type='button';add.onclick=()=>{const c=addToComm(r);if(c&&typeof commOpenChat==='function')commOpenChat(c)};
  card.append(top,qr,node('small','profile-comm-tip','在「通讯 → ＋ → 添加朋友」搜索这个通讯号，也能把 ta 加进通讯录。'),add);body.append(card);
- if(window.snowRefEditor){const rc=node('div','profile-comm profile-refs');rc.append(window.snowRefEditor(r,()=>{try{localStorage.setItem(KEY,JSON.stringify(records))}catch{alert('图片太多，存储空间不够了，删掉几张再试。')}}));body.append(rc)}
+ if(window.snowRefEditor){const rc=node('div','profile-comm profile-refs');rc.append(window.snowRefEditor(r,()=>{if(!storageReadable){alert('档案数据读取异常，已暂停图片关联写入。请先备份并明确重置后再修改。');return false}return persistProfiles(records)}));body.append(rc)}
  $('profileEdit').onclick=()=>openEditor(r);go('profileDetail')}
 $('profileCreate').onclick=()=>openEditor();$('profileCancel').onclick=()=>{if(!busy&&confirm('返回档案？未保存的修改将丢失。')){render();go('profiles')}};
 $('profileRemovePicture').onclick=()=>{if(busy)return;picture='';$('profilePicture').value='';preview()};
 $('profilePicture').onchange=async e=>{const file=e.target.files[0];if(!file)return;busy=true;$('profileSave').disabled=true;try{if(file.size>15*1024*1024)throw Error('图片不能超过 15MB。');if(file.type&&!/^image\//.test(file.type))throw Error('请选择图片文件。');const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,720/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);picture=canvas.toDataURL('image/webp',0.82);preview();$('profileFormStatus').textContent='图片已就绪，保存人设后生效。'}finally{URL.revokeObjectURL(url)}}catch(err){$('profileFormStatus').textContent=err.message}finally{busy=false;$('profileSave').disabled=false;e.target.value=''}};
-$('profileForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(!storageReadable){$('profileFormStatus').textContent='为保护读取失败的原数据，已禁止保存。请先备份并修复档案存储后刷新。';return}const r={id:editing||crypto.randomUUID(),name:$('profileName').value.trim()||'char',gender:$('profileGender').value.trim(),setting:$('profileSetting').value.trim(),image:picture,updatedAt:Date.now(),commId:(records.find(x=>x.id===editing)||{}).commId||newCommId(),refs:(records.find(x=>x.id===editing)||{}).refs||[],face:(records.find(x=>x.id===editing)||{}).face||''};const next=records.filter(x=>x.id!==r.id);if(editing){const i=records.findIndex(x=>x.id===r.id);next.splice(Math.max(0,i),0,r)}else next.push(r);try{localStorage.setItem(KEY,JSON.stringify(next));records=next;render();show(r.id)}catch{$('profileFormStatus').textContent='保存失败：浏览器空间不足或存储不可用。请保留表单，缩小图片后重试。'}};
+$('profileForm').onsubmit=e=>{e.preventDefault();if(busy)return;if(!storageReadable){$('profileFormStatus').textContent='为保护读取失败的原数据，已禁止保存。请先备份并修复档案存储后刷新。';return}const r={id:editing||crypto.randomUUID(),name:$('profileName').value.trim()||'char',gender:$('profileGender').value.trim(),setting:$('profileSetting').value.trim(),image:picture,updatedAt:Date.now(),commId:(records.find(x=>x.id===editing)||{}).commId||newCommId(),refs:(records.find(x=>x.id===editing)||{}).refs||[],face:(records.find(x=>x.id===editing)||{}).face||''};const next=records.filter(x=>x.id!==r.id);if(editing){const i=records.findIndex(x=>x.id===r.id);next.splice(Math.max(0,i),0,r)}else next.push(r);if(persistProfiles(next)){render();show(r.id)}};
 const text=v=>typeof v==='string'?v:typeof v==='number'?String(v):'';
 function fromJSON(raw){if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('JSON 需要是单个人设对象。');const d=raw.data&&typeof raw.data==='object'?raw.data:raw;const name=text(d.name||d.char_name||d.character_name||d['名字']||d['姓名']);const gender=text(d.gender||d.sex||d['性别']);const fields=[['设定',d.setting||d.char_persona||d.char_setting||d['设定']||d['char设定']],['描述',d.description],['性格',d.personality],['背景',d.scenario],['系统提示',d.system_prompt],['开场白',d.first_mes||d.first_message],['示例对话',d.mes_example]];const setting=fields.filter(([,v])=>text(v)).map(([k,v])=>k+'：\n'+text(v)).join('\n\n');if(!name&&!gender&&!setting)throw Error('没有识别到名字、性别或人设内容，请检查角色卡字段。');return {name:name||'char',gender,setting,image:safeImage(d.image||d.avatar)}}
 // 从 ZIP 中只提取 word/document.xml；限制压缩/解压尺寸，不执行文档内容。
