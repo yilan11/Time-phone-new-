@@ -287,22 +287,70 @@ function fromText(text){
   return out}
 async function importFile(f){
   if(!storageReadable){showStorageWarning();throw Error('当前分区美化数据无法读取，已暂停导入以保护原数据。请先备份并明确重置。')}
-  if(f.size>8*1024*1024)throw Error('文件太大');const name=f.name.toLowerCase();let b;
+  if(f.size>8*1024*1024)throw Error('文件太大');
+  const name=f.name.toLowerCase();let b;
   if(name.endsWith('.png')||f.type==='image/png')b=JSON.parse(readPngText(await f.arrayBuffer()));
   else if(name.endsWith('.docx')){if(!window.snowDocx)throw Error('读取 docx 的组件没加载');b=fromText((await window.snowDocx.read(f)).text)}
   else b=fromText(await f.text());
-  if(!b||typeof b!=='object')throw Error('文件内容看不懂');
-  if(!confirm('导入会覆盖当前的分区美化（桌面配色也会一起换），继续吗？'))throw Error('已取消');
-  const bad=[];
-  for(const g in GROUPS){const src=b[g]||{};const next={};for(const p of GROUPS[g].parts){const v=String(src[p.id]||'').trim();if(!v)continue;try{parse(v);next[p.id]=v}catch{bad.push(GROUPS[g].name+'·'+p.name)}}
-    if(GROUPS[g].bgSel&&okImage(src.bgImage))next.bgImage=src.bgImage;
-    if(Object.keys(next).length||b[g]){saveGroup(g,next);fill(g,next)}}
-  if(b.desk&&typeof b.desk.global==='string'&&b.desk.global.trim()){
-    const owner=window.snowfallTheme;
-    if(!owner||typeof owner.setGlobalCSS!=='function')bad.push('桌面配色（主题存储接口未加载）');
-    else{const error=owner.setGlobalCSS(b.desk.global.trim());if(error)bad.push('桌面配色（'+error+'）');else if($('beautyGlobalCSS'))$('beautyGlobalCSS').value=b.desk.global.trim();}
+  if(!b||typeof b!=='object'||Array.isArray(b))throw Error('文件内容看不懂');
+  if(b.type!==undefined&&b.type!=='xueluo-theme')throw Error('主题文件类型不受支持');
+  if(b.version!==undefined&&b.version!==1)throw Error('主题文件版本不受支持');
+  const staged={},globalProvided=!!(b.desk&&Object.prototype.hasOwnProperty.call(b.desk,'global'));
+  let globalCSS='';
+  for(const g in GROUPS){
+    if(b[g]===undefined)continue;
+    const src=b[g];if(!src||typeof src!=='object'||Array.isArray(src))throw Error(GROUPS[g].name+' 分区结构无效，未执行任何写入');
+    const next={},known=new Set([...GROUPS[g].parts.map(p=>p.id),'bgImage','global']);
+    for(const p of GROUPS[g].parts){
+      if(!Object.prototype.hasOwnProperty.call(src,p.id))continue;
+      const value=src[p.id];if(typeof value!=='string')throw Error(GROUPS[g].name+'·'+p.name+' 必须是 CSS 文本，未执行任何写入');
+      const css=value.trim();if(!css)continue;
+      try{parse(css)}catch{throw Error(GROUPS[g].name+'·'+p.name+' CSS 格式无效，未执行任何写入')}
+      next[p.id]=css;
+    }
+    if(GROUPS[g].bgSel&&src.bgImage!==undefined){
+      if(src.bgImage!==''&&!okImage(src.bgImage))throw Error(GROUPS[g].name+' 背景图片格式无效，未执行任何写入');
+      if(src.bgImage)next.bgImage=src.bgImage;
+    }
+    if(g==='desk'){
+      if(src.global!==undefined&&typeof src.global!=='string')throw Error('桌面全局 CSS 必须是文本，未执行任何写入');
+      if(src.global!==undefined)next.global=src.global;
+      else if(data.desk.global!==undefined)next.global=data.desk.global;
+      if(src.global!==undefined){globalCSS=src.global; }
+    }
+    for(const [key,value] of Object.entries(src))if(!known.has(key))next[key]=value;
+    if(!validGroupData(g,next))throw Error(GROUPS[g].name+' 分区数据结构无效，未执行任何写入');
+    staged[g]=next;
   }
-  if(bad.length)alert('这些部分格式不对，没导入：'+bad.join('、'));
+  const owner=window.snowfallTheme;
+  if(globalProvided){
+    if(typeof b.desk.global!=='string')throw Error('桌面全局 CSS 必须是文本，未执行任何写入');
+    if(!owner||typeof owner.setGlobalCSS!=='function'||typeof owner.getGlobalCSS!=='function')throw Error('主题存储接口未加载，未执行任何写入');
+  }
+  if(!confirm('导入会覆盖当前的分区美化（桌面配色也会一起换），继续吗？'))throw Error('已取消');
+
+  const previousRaw={},previousData={};for(const g of Object.keys(staged)){previousRaw[g]=localStorage.getItem(GROUPS[g].key);previousData[g]=data[g]}
+  const previousGlobal=globalProvided?owner.getGlobalCSS():null,attempted=[];let globalApplied=false;
+  try{
+    if(globalProvided){const error=owner.setGlobalCSS(globalCSS);if(error)throw new Error('桌面配色：'+error);globalApplied=true}
+    for(const g of Object.keys(staged)){
+      attempted.push(g);
+      const error=saveGroup(g,staged[g]);if(error)throw new Error(error);
+      fill(g,staged[g]);
+    }
+  }catch(error){
+    const rollbackFailures=[];
+    for(const g of attempted.reverse()){
+      try{
+        const key=GROUPS[g].key,raw=previousRaw[g];
+        if(raw===null)localStorage.removeItem(key);else localStorage.setItem(key,raw);
+        data[g]=previousData[g];apply(g);fill(g,previousData[g]);
+      }catch{rollbackFailures.push(GROUPS[g].key)}
+    }
+    if(globalApplied){try{const error=owner.setGlobalCSS(previousGlobal);if(error)rollbackFailures.push('little-phone-beauty-v1')}catch{rollbackFailures.push('little-phone-beauty-v1')}}
+    if(rollbackFailures.length)throw new Error('导入失败，回滚也未完全成功：'+rollbackFailures.join('、')+'。请立即导出当前数据并人工恢复。');
+    throw new Error('导入失败，已恢复原有数据：'+(error.message||'未知错误'));
+  }
 }
 function start(){for(const g in GROUPS)build(g);if(!storageReadable)showStorageWarning()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
