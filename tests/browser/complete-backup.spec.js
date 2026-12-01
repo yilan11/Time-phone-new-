@@ -102,6 +102,41 @@ test('complete backup exports calendar photo IndexedDB Blob and restores it on i
 });
 
 
+
+test('malformed communications backup is rejected before any other data is written', async ({ page }) => {
+  const oldCommunications = {
+    contacts: [{ id: 'old-role', name: '原有角色', messages: [{ id: 'm1', text: '保留原聊天' }] }],
+    profile: { name: '本机用户' }
+  };
+  await page.goto('/index.html');
+  await page.evaluate(value => localStorage.setItem('little-phone-communications-v1', JSON.stringify(value)), oldCommunications);
+  await openBackupView(page);
+
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 2, includesKeys: true,
+    data: {
+      'little-phone-communications-v1': JSON.stringify({
+        contacts: [{ id: 'broken-role', name: '损坏角色', messages: 'not-an-array' }],
+        profile: { name: '导入用户' }
+      }),
+      'backup-preflight-sentinel': 'must not be written'
+    },
+    indexedDB: []
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-communications-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+
+  await expect(page.locator('#setDataStatus')).toContainText('备份通讯数据结构无效');
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('backup-preflight-sentinel'))).toBeNull();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('little-phone-communications-v1')))).toEqual(oldCommunications);
+});
+
 test('failed IndexedDB restore rolls back localStorage and preserves prior database records', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(async () => {
