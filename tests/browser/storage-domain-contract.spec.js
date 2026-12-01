@@ -123,6 +123,29 @@ test('malformed profile storage is preserved and not overwritten on boot', async
     .toBe('{malformed-profile-json');
 });
 
+test('malformed wallet storage is preserved until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-wallet-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-wallet-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => walletOpen('topup'));
+  await expect(page.locator('#walletContent .wallet-storage-warning')).toBeVisible();
+  await expect(page.locator('#walletContent .wallet-storage-warning')).toContainText('已暂停所有写入');
+
+  const writeResult = await page.evaluate(() => wSave({
+    version: 1, balance: 99999, hidden: false, transactions: [], cards: []
+  }));
+  expect(writeResult).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'))).toBe(damaged);
+  await page.locator('#commDialog button').click();
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#walletContent .wallet-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => ({
+    readable: window.snowfallWalletStorage.readable,
+    raw: localStorage.getItem('snowfall-wallet-v1')
+  }))).toEqual({ readable: true, raw: null });
+});
+
 test('unsupported wallet schema version is not eagerly overwritten', async ({ page }) => {
   const unsupported = JSON.stringify({ version: 99, balance: 999999, transactions: [], cards: [] });
   await page.goto('/index.html');
