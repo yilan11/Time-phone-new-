@@ -123,6 +123,26 @@ test('malformed profile storage is preserved and not overwritten on boot', async
     .toBe('{malformed-profile-json');
 });
 
+test('malformed Gomoku storage is preserved until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-gomoku-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-gomoku-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('app-gomoku'));
+  await expect(page.locator('#app-gomoku .gm-board .gm-cell').first()).toBeAttached();
+  await expect(page.locator('#app-gomoku .gm-save')).toContainText('已暂停保存');
+  await expect(page.locator('#app-gomoku .gm-reset-storage')).toBeVisible();
+  await expect(page.locator('#app-gomoku .gm-board .gm-cell').first()).toBeDisabled();
+  await expect(page.locator('#app-gomoku .gm-undo')).toBeDisabled();
+  await expect(page.locator('#app-gomoku .gm-restart')).toBeDisabled();
+
+  await page.locator('#app-gomoku .gm-board .gm-cell').first().evaluate(el => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-gomoku-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#app-gomoku .gm-reset-storage').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-gomoku-v1'))).toBeNull();
+});
+
 test('unsupported wallet schema version is not eagerly overwritten', async ({ page }) => {
   const unsupported = JSON.stringify({ version: 99, balance: 999999, transactions: [], cards: [] });
   await page.goto('/index.html');
