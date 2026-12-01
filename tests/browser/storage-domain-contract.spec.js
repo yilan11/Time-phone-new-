@@ -835,3 +835,53 @@ test('calendar malformed preferences remain untouched until explicit reset', asy
   await expect(page.locator('#calendarStorageWarning')).toHaveCount(0);
 });
 
+
+test('calendar IndexedDB background preserves invalid records until explicit reset', async ({ page }) => {
+  await page.goto('/calendar.html');
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put('not-a-Blob', 'background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await page.reload();
+  await expect(page.locator('#bgStatus')).toContainText('存储无法读取');
+  await expect(page.locator('#bgPick')).toBeDisabled();
+  await expect(page.locator('#bgReset')).toBeVisible();
+
+  const raw = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('images', 'readonly');
+      const get = tx.objectStore('images').get('background');
+      get.onsuccess = () => { resolve(get.result); db.close(); };
+      get.onerror = () => reject(get.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  expect(raw).toBe('not-a-Blob');
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#bgReset').click();
+  const cleared = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('images', 'readonly');
+      const get = tx.objectStore('images').get('background');
+      get.onsuccess = () => { resolve(get.result ?? null); db.close(); };
+      get.onerror = () => reject(get.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  expect(cleared).toBeNull();
+  await expect(page.locator('#bgPick')).toBeEnabled();
+});
+
