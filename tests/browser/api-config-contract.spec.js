@@ -115,7 +115,7 @@ test('malformed main API configuration is preserved until explicit reset', async
     key: SECRET,
     remember: true
   });
-  await page.addInitScript(value => localStorage.setItem(KEY, value), malformed);
+  await page.addInitScript(value => localStorage.setItem('little-phone-api-v1', value), malformed);
   await openTextApi(page);
 
   await expect(page.locator('#apiStatus')).toContainText('原始文字 API 配置无法读取');
