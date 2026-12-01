@@ -44,13 +44,13 @@
  function cleanRules(value,parse){try{if(typeof value==='string'){parse(value);return value;}}catch{}return '';}
  function cleanIcon(value){
   if(!isRecord(value))return {};
-  const result={},shape=value.shape;
-  if(dataImage(value.image,imageKinds.icon))result.image=value.image;
+  const result={...value},shape=value.shape;
+  if(dataImage(value.image,imageKinds.icon))result.image=value.image;else delete result.image;
   const css=cleanRules(value.css,iconRules);
-  if(css)result.css=css;
-  if(typeof shape==='string'&&shape!=='default'&&(own(shapePresets,shape)||shape==='custom'))result.shape=shape;
+  if(css)result.css=css;else delete result.css;
+  if(typeof shape==='string'&&shape!=='default'&&(own(shapePresets,shape)||shape==='custom'))result.shape=shape;else delete result.shape;
   const shapeCSS=shape==='custom'&&cleanRules(value.shapeCSS,shapeRules);
-  if(shapeCSS)result.shapeCSS=shapeCSS;
+  if(shapeCSS)result.shapeCSS=shapeCSS;else delete result.shapeCSS;
   if(shape==='custom'&&!shapeCSS)delete result.shape;
   return result;
  }
@@ -61,7 +61,7 @@
   if(value.css!==undefined&&(typeof value.css!=='string'||(value.css&&!(()=>{try{iconRules(value.css);return true}catch{return false}})())))return false;
   if(value.shape!==undefined&&!(value.shape==='default'||value.shape==='custom'||own(shapePresets,value.shape)))return false;
   if(value.shape==='custom'&&(typeof value.shapeCSS!=='string'||!(()=>{try{return shapeRules(value.shapeCSS).length>0}catch{return false}})()))return false;
-  if(value.shapeCSS!==undefined&&typeof value.shapeCSS!=='string')return false;
+  if(value.shapeCSS!==undefined&&(typeof value.shapeCSS!=='string'||value.shape!=='custom'))return false;
   return true;
  }
  function validStoredTheme(value){
@@ -99,7 +99,7 @@
    const next=cleanIcon(appearance);
    if(Object.keys(next).length)apps[id]=next;
   }
-  return {title:asText(raw.title,30).trim()||defaults.title,subtitle:typeof raw.subtitle==='string'?asText(raw.subtitle,60):defaults.subtitle,bg,solid:color(bg)?bg:color(raw.solid)?raw.solid:defaults.solid,icon:color(raw.icon)?raw.icon:defaults.icon,size:['14','16','18'].includes(raw.size)?raw.size:defaults.size,wallpaper,css:cleanRules(raw.css,desktopRules),apps};
+  return {...raw,title:asText(raw.title,30).trim()||defaults.title,subtitle:typeof raw.subtitle==='string'?asText(raw.subtitle,60):defaults.subtitle,bg,solid:color(bg)?bg:color(raw.solid)?raw.solid:defaults.solid,icon:color(raw.icon)?raw.icon:defaults.icon,size:['14','16','18'].includes(raw.size)?raw.size:defaults.size,wallpaper,css:cleanRules(raw.css,desktopRules),apps};
  }
  let saved=readTheme();
  let themeStorageWarning=null;
