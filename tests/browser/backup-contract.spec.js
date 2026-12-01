@@ -252,7 +252,7 @@ test('failed multi-key restore rolls back earlier writes instead of leaving a mi
     memory: JSON.parse(localStorage.getItem(memoryKey))
   }), { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
   expect(state.world.books[0].name).toBe('旧世界书');
-  expect(state.memory.roles.old[0].text).toBe('旧记忆');
+  expect(state.memory.roles.old.core).toBe('旧记忆');
 });
 
 
