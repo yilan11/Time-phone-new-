@@ -98,3 +98,65 @@ test('malformed theme storage blocks all theme writes until explicit reset', asy
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   await expect(page.locator('#themeStorageWarning')).toHaveCount(0);
 });
+
+  await expect(page.locator('#tp-desk')).toHaveCount(1);
+
+
+test('malformed theme section storage blocks writes until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-theme-parts-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-desktop-parts-v1', value), damaged);
+  await page.goto('/index.html');
+  await expect(page.locator('#themePartsStorageWarning')).toBeVisible();
+
+  const result = await page.evaluate(() => window.snowThemeParts.save('desk', {
+    status: 'color: red;'
+  }));
+  expect(result).toContain('读取异常');
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#themePartsStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBeNull();
+  await expect(page.locator('#themePartsStorageWarning')).toHaveCount(0);
+});
+
+
+test('unsupported SVG theme background is preserved and blocks section writes', async ({ page }) => {
+  const raw = JSON.stringify({ bgImage: 'data:image/svg+xml;base64,PHN2Zy8+' });
+  await page.addInitScript(value => localStorage.setItem('snowfall-comm-parts-v1', value), raw);
+  await page.goto('/index.html');
+  await expect(page.locator('#themePartsStorageWarning')).toBeVisible();
+  const result = await page.evaluate(() => window.snowThemeParts.save('comm', { bgImage: '' }));
+  expect(result).toContain('读取异常');
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-comm-parts-v1'))).toBe(raw);
+});
+
+test('invalid theme bundle section is rejected before any section is written', async ({ page }) => {
+  const oldDesk = JSON.stringify({ futureDeskField: 'keep desk bytes' });
+  const oldComm = JSON.stringify({ futureCommField: 'keep comm bytes' });
+  await page.addInitScript(({ desk, comm }) => {
+    localStorage.setItem('snowfall-desktop-parts-v1', desk);
+    localStorage.setItem('snowfall-comm-parts-v1', comm);
+  }, { desk: oldDesk, comm: oldComm });
+  await page.goto('/index.html');
+  await page.locator('[data-go="beauty"]').first().click();
+  await expect(page.locator('#beauty.active')).toBeVisible();
+  await page.locator('#beauty .theme-nav [aria-controls="themeDesktop"]').click();
+  await expect(page.locator('#tp-desk')).toBeVisible();
+
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    type: 'xueluo-theme', version: 1,
+    desk: { futureDeskField: 'would replace' },
+    comm: { bgImage: 'not-an-image-data-url' },
+    enc: {}
+  };
+  await page.locator('#tp-desk .tp-io input[type="file"]').setInputFiles({
+    name: 'invalid-theme-bundle.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#tp-desk > .tp-status').filter({ hasText: '通讯 分区结构无效' }).first()).toBeVisible();
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBe(oldDesk);
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-comm-parts-v1'))).toBe(oldComm);
+});
