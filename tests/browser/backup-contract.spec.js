@@ -135,6 +135,31 @@ test('domain-invalid JSON backup is rejected before writing any valid earlier it
   expect(state.world.books[0].name).toBe('原有世界书');
 });
 
+test('out-of-bounds desktop layout backup is rejected during preflight', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.reload();
+  await openBackupView(page);
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'new-model', key: 'new-secret', remember: true }),
+      'snowfall-desktop-layout-v4': JSON.stringify({
+        version: 4, pages: 1, current: 0, items: {},
+        widgets: { 'widget:bad': { typeId: 'text', page: 0, x: 0, y: 0, w: 99, h: 1, removed: false } }
+      })
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-desktop-layout.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), API_KEY)).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-desktop-layout-v4'))).toBeNull();
+});
+
 test('malformed calendar backup records are rejected before any other key is written', async ({ page }) => {
   await page.goto('/index.html');
   const oldEvent = [{ id: 'old-event', date: '2026-12-01', title: '原有日程' }];
