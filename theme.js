@@ -44,19 +44,52 @@
  function cleanRules(value,parse){try{if(typeof value==='string'){parse(value);return value;}}catch{}return '';}
  function cleanIcon(value){
   if(!isRecord(value))return {};
-  const result={},shape=value.shape;
-  if(dataImage(value.image,imageKinds.icon))result.image=value.image;
+  const result={...value},shape=value.shape;
+  if(dataImage(value.image,imageKinds.icon))result.image=value.image;else delete result.image;
   const css=cleanRules(value.css,iconRules);
-  if(css)result.css=css;
-  if(typeof shape==='string'&&shape!=='default'&&(own(shapePresets,shape)||shape==='custom'))result.shape=shape;
+  if(css)result.css=css;else delete result.css;
+  if(typeof shape==='string'&&shape!=='default'&&(own(shapePresets,shape)||shape==='custom'))result.shape=shape;else delete result.shape;
   const shapeCSS=shape==='custom'&&cleanRules(value.shapeCSS,shapeRules);
-  if(shapeCSS)result.shapeCSS=shapeCSS;
+  if(shapeCSS)result.shapeCSS=shapeCSS;else delete result.shapeCSS;
   if(shape==='custom'&&!shapeCSS)delete result.shape;
   return result;
  }
+ let themeStorageReadable=true,themeStorageIssue='';
+ function validStoredAppearance(value){
+  if(!isRecord(value))return false;
+  if(value.image!==undefined&&value.image!==''&&!dataImage(value.image,imageKinds.icon))return false;
+  if(value.css!==undefined&&(typeof value.css!=='string'||(value.css&&!(()=>{try{iconRules(value.css);return true}catch{return false}})())))return false;
+  if(value.shape!==undefined&&!(value.shape==='default'||value.shape==='custom'||own(shapePresets,value.shape)))return false;
+  if(value.shape==='custom'&&(typeof value.shapeCSS!=='string'||!(()=>{try{return shapeRules(value.shapeCSS).length>0}catch{return false}})()))return false;
+  if(value.shapeCSS!==undefined&&(typeof value.shapeCSS!=='string'||value.shape!=='custom'))return false;
+  return true;
+ }
+ function validStoredTheme(value){
+  if(!isRecord(value))return false;
+  if(value.title!==undefined&&(typeof value.title!=='string'||value.title.length>30))return false;
+  if(value.subtitle!==undefined&&(typeof value.subtitle!=='string'||value.subtitle.length>60))return false;
+  if(value.bg!==undefined&&!(value.bg==='wallpaper'||value.bg==='custom'||color(value.bg)))return false;
+  if(value.solid!==undefined&&!color(value.solid))return false;
+  if(value.icon!==undefined&&!color(value.icon))return false;
+  if(value.size!==undefined&&!['14','16','18'].includes(value.size))return false;
+  if(value.wallpaper!==undefined&&value.wallpaper!==''&&!dataImage(value.wallpaper,imageKinds.wall))return false;
+  if(value.bg==='custom'&&!dataImage(value.wallpaper,imageKinds.wall))return false;
+  if(value.css!==undefined&&(typeof value.css!=='string'||(value.css&&!(()=>{try{desktopRules(value.css);return true}catch{return false}})())))return false;
+  if(value.apps!==undefined){
+   if(!isRecord(value.apps))return false;
+   for(const [id,appearance] of Object.entries(value.apps))if(!validAppId(id)||!validStoredAppearance(appearance))return false;
+  }
+  return true;
+ }
  function readTheme(given){
   let raw=given;
-  if(raw===undefined)try{raw=JSON.parse(localStorage.getItem(key));}catch{}
+  if(raw===undefined){
+   try{
+    const stored=localStorage.getItem(key);
+    if(stored===null)raw={};
+    else{raw=JSON.parse(stored);if(!validStoredTheme(raw)){themeStorageReadable=false;themeStorageIssue='主题数据结构无法识别';raw={};}}
+   }catch{themeStorageReadable=false;themeStorageIssue='主题数据无法解析或读取';raw={};}
+  }
   if(!isRecord(raw))raw={};
   const wallpaper=dataImage(raw.wallpaper,imageKinds.wall)?raw.wallpaper:'';
   const bg=color(raw.bg)||raw.bg==='custom'&&wallpaper?raw.bg:'wallpaper';
@@ -66,10 +99,26 @@
    const next=cleanIcon(appearance);
    if(Object.keys(next).length)apps[id]=next;
   }
-  return {title:asText(raw.title,30).trim()||defaults.title,subtitle:typeof raw.subtitle==='string'?asText(raw.subtitle,60):defaults.subtitle,bg,solid:color(bg)?bg:color(raw.solid)?raw.solid:defaults.solid,icon:color(raw.icon)?raw.icon:defaults.icon,size:['14','16','18'].includes(raw.size)?raw.size:defaults.size,wallpaper,css:cleanRules(raw.css,desktopRules),apps};
+  return {...raw,title:asText(raw.title,30).trim()||defaults.title,subtitle:typeof raw.subtitle==='string'?asText(raw.subtitle,60):defaults.subtitle,bg,solid:color(bg)?bg:color(raw.solid)?raw.solid:defaults.solid,icon:color(raw.icon)?raw.icon:defaults.icon,size:['14','16','18'].includes(raw.size)?raw.size:defaults.size,wallpaper,css:cleanRules(raw.css,desktopRules),apps};
  }
  let saved=readTheme();
+ let themeStorageWarning=null;
+ function showThemeStorageWarning(){
+  if(themeStorageWarning)return;
+  themeStorageWarning=document.createElement('div');themeStorageWarning.id='themeStorageWarning';
+  themeStorageWarning.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;background:rgba(255,255,255,.97);color:#555;text-align:center;font-size:14px;line-height:1.7';
+  const text=document.createElement('div');text.textContent='主题数据无法解析或结构不受支持，已暂停桌面外观、App 图标和主题 API 的所有写入。请先到「设置 → 备份导入与导出」导出备份；确认不需要恢复原主题后，再明确重置。';
+  const reset=document.createElement('button');reset.type='button';reset.textContent='明确重置主题数据';
+  reset.style.cssText='border:1px solid #bbb;border-radius:14px;background:#fff;color:#555;padding:10px 16px;font:inherit';
+  reset.onclick=()=>{
+   if(!confirm('这会删除本机保存的桌面外观、壁纸和 App 图标样式，且不可撤销。建议先导出备份。确定重置吗？'))return;
+   try{localStorage.removeItem(key);themeStorageReadable=true;themeStorageIssue='';saved=readTheme({});themeStorageWarning.remove();themeStorageWarning=null;applyDesktop();fillDesktop();fillApp();fillBatch();}
+   catch{text.textContent='重置失败：浏览器未能删除主题数据。'}
+  };
+  themeStorageWarning.append(text,reset);document.body.append(themeStorageWarning);
+ }
  function save(next,status,message){
+  if(!themeStorageReadable){status.textContent='主题数据读取异常，已暂停所有写入。请先导出备份，再明确重置主题数据。';showThemeStorageWarning();return false;}
   const serialized=JSON.stringify(next);
   if(serialized.length>maxTheme){status.textContent='主题图片占用空间太多，请先移除一些不用的图片。本次未保存。';return false;}
   try{localStorage.setItem(key,serialized);}catch{status.textContent='保存失败：浏览器存储空间不足或不允许保存，原设置未更改。';return false;}
@@ -322,6 +371,7 @@
  }));
  back.setAttribute('aria-label','返回桌面');
  applyDesktop();fillDesktop();collectApps();fillApp();fillBatch();
+ if(!themeStorageReadable)showThemeStorageWarning();
  // 桌面「文字」小组件点击即可改字：直接写回主题设置。
  // 预览窗口里用：套用草稿但不保存
  window.snowfallThemePreview=d=>{try{const keep=saved.apps;saved={...readTheme({...d,apps:{}}),apps:keep};applyDesktop();}catch(e){console.warn(e)}};
