@@ -318,3 +318,32 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+
+test('malformed theme-part CSS is preserved and its write API fails closed', async ({ page }) => {
+  const malformed = '{broken-theme-parts';
+  await page.addInitScript(value => localStorage.setItem('snowfall-comm-parts-v1', value), malformed);
+  await page.goto('/index.html');
+  await page.locator('[data-go="beauty"]').first().click();
+  await page.locator('[aria-controls="themeComm"]').click();
+  await expect(page.locator('#tp-comm .tp-status').last()).toContainText('原始分区 CSS 数据无法读取');
+  await expect(page.locator('#tp-comm textarea').first()).toBeDisabled();
+  const result = await page.evaluate(() => window.snowThemeParts.save('comm', { top: 'color: red;' }));
+  expect(result).toContain('原始分区 CSS 数据无法读取');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-comm-parts-v1'))).toBe(malformed);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-comm-parts-v1'))).toBe(malformed);
+});
+
+test('malformed theme preset storage disables preset mutations without blocking other theme data', async ({ page }) => {
+  const malformed = '{broken-theme-presets';
+  await page.addInitScript(value => localStorage.setItem('snowfall-theme-sets-v1', value), malformed);
+  await page.goto('/index.html');
+  await page.locator('[data-go="beauty"]').first().click();
+  await expect(page.locator('#tp-desk .tp-set-select')).toBeDisabled();
+  await expect(page.locator('#tp-desk .tp-sets button')).toHaveCount(3);
+  await expect(page.locator('#tp-desk .tp-sets button').first()).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-theme-sets-v1'))).toBe(malformed);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-theme-sets-v1'))).toBe(malformed);
+});
