@@ -754,3 +754,27 @@ test('two-person card widget preserves invalid photo data until explicit reset',
   await expect.poll(() => page.evaluate(() => localStorage.getItem('pwImg1'))).toBeNull();
 });
 
+
+test('independent home widgets preserve malformed data and block writes until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-ins-widgets-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-inswidgets-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const home = document.getElementById('home');
+    const todo = window.snowInsWidgets.todo(), polaroid = window.snowInsWidgets.polaroid();
+    todo.node.classList.add('test-ins-todo'); polaroid.node.classList.add('test-ins-polaroid');
+    home.append(todo.node, polaroid.node);
+  });
+  await expect(page.locator('.test-ins-todo .ins-storage-warning')).toBeVisible();
+  await expect(page.locator('.test-ins-polaroid .ins-storage-warning')).toBeVisible();
+  await expect(page.locator('.test-ins-todo .ins-todo-add')).toBeDisabled();
+  await expect(page.locator('.test-ins-polaroid .ins-pol-pic')).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-inswidgets-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.test-ins-todo .ins-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-inswidgets-v1'))).toBeNull();
+  await expect(page.locator('.test-ins-todo .ins-todo-add')).toBeEnabled();
+  await expect(page.locator('.test-ins-polaroid .ins-pol-pic')).toBeEnabled();
+});
+
