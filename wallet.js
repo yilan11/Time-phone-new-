@@ -3,10 +3,36 @@
 const WALLET_KEY='snowfall-wallet-v1';
 const walletDefault=()=>({version:1,balance:0,hidden:false,transactions:[],cards:[]});
 let wallet=walletDefault(),walletPage='home',walletHistory=[],walletPending=null,walletCardId=null,walletCardType='debit';
-try{const s=JSON.parse(localStorage.getItem(WALLET_KEY));if(s&&s.version===1&&Number.isSafeInteger(s.balance)&&s.balance>=0&&Array.isArray(s.transactions)&&Array.isArray(s.cards))wallet=s}catch{}
+let walletStorageReadable=true,walletStorageIssue='';
+function validWalletTransaction(t){
+ return !!t&&typeof t==='object'&&!Array.isArray(t)&&typeof t.id==='string'&&
+  (t.type==='topup'||t.type==='transfer')&&(t.direction==='in'||t.direction==='out')&&
+  Number.isSafeInteger(t.amount)&&t.amount>0&&Number.isFinite(t.time)&&
+  Number.isSafeInteger(t.balance)&&t.balance>=0&&
+  (t.recipient===undefined||typeof t.recipient==='string')&&
+  (t.recipientId===undefined||typeof t.recipientId==='string');
+}
+function validWalletCard(c){
+ if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.id!=='string'||
+  !['debit','credit','member'].includes(c.type)||typeof c.name!=='string'||
+  !/^\\d{4}$/.test(c.last4||''))return false;
+ if(c.type==='credit')return Number.isSafeInteger(c.limit)&&c.limit>=0&&Number.isSafeInteger(c.used)&&c.used>=0&&c.used<=c.limit&&Number.isInteger(c.due)&&c.due>=1&&c.due<=28;
+ if(c.type==='member')return typeof c.level==='string'&&Number.isSafeInteger(c.points)&&c.points>=0&&typeof c.benefits==='string';
+ return true;
+}
+function validWallet(v){
+ return !!v&&typeof v==='object'&&!Array.isArray(v)&&v.version===1&&
+  Number.isSafeInteger(v.balance)&&v.balance>=0&&typeof v.hidden==='boolean'&&
+  Array.isArray(v.transactions)&&v.transactions.every(validWalletTransaction)&&
+  Array.isArray(v.cards)&&v.cards.every(validWalletCard);
+}
+try{
+ const raw=localStorage.getItem(WALLET_KEY);
+ if(raw!==null){const parsed=JSON.parse(raw);if(validWallet(parsed))wallet=parsed;else{walletStorageReadable=false;walletStorageIssue='钱包数据结构无法识别';}}
+}catch{walletStorageReadable=false;walletStorageIssue='钱包数据无法解析';}
 const wMoney=n=>(n/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 function wAmount(raw){const s=String(raw).trim();if(!/^\d{1,7}(\.\d{1,2})?$/.test(s))return null;const [a,b='']=s.split('.');const n=Number(a)*100+Number(b.padEnd(2,'0'));return n>0&&n<=100000000?n:null}
-function wSave(next){try{localStorage.setItem(WALLET_KEY,JSON.stringify(next));wallet=next;return true}catch{commInfo('保存失败','本次操作未生效。请检查浏览器存储空间后重试。');return false}}
+function wSave(next){if(!walletStorageReadable){commInfo('钱包数据读取异常','为保护原始数据，已暂停所有写入。请先导出备份，再明确重置钱包数据。');return false}if(!validWallet(next)){commInfo('钱包数据校验失败','本次操作未保存，原始数据保持不变。');return false}try{localStorage.setItem(WALLET_KEY,JSON.stringify(next));wallet=next;return true}catch{commInfo('保存失败','本次操作未生效。请检查浏览器存储空间后重试。');return false}}
 function wIco(cls,id){const n=document.createElement('span');n.className=cls;n.innerHTML=wIcons[id]||'';return n}
 function wNode(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function wButton(text,fn,cls='wallet-primary'){const b=wNode('button',cls,text);b.type='button';b.onclick=fn;return b}
@@ -18,7 +44,7 @@ window.walletOpen=walletOpen;
 function wGo(page){walletHistory.push(walletPage);walletPage=page;wRender()}
 function wBack(){if(walletPage==='confirm')walletPending=null;if(walletHistory.length){walletPage=walletHistory.pop();wRender()}else{walletPending=null;commTab='me';renderComm();go('communications')}}
 function wRow(title,detail,action){const b=wButton('',action,'wallet-row');b.append(wNode('span','',title),wNode('span','',detail+' ›'));return b}
-function wRender(){const box=$('walletContent');box.replaceChildren();box.scrollTop=0;const titles={home:'钱包',topup:'充值',transfer:'转账',pay:'收付款',bills:'账单',cards:'我的卡片',addcard:'添加虚拟卡片',settings:'钱包设置',confirm:'确认交易',success:'交易完成',me:'我的钱包'};$('walletHeading').textContent=titles[walletPage]||'钱包';$('walletSettings').hidden=walletPage==='settings';const nav=$('walletNav');nav.replaceChildren();[['home','首页'],['chat','聊天'],['wallet','钱包'],['me','我的']].forEach(([id,label])=>{const b=wButton('',()=>{if(id==='home'){walletPending=null;go('home')}else if(id==='chat'){walletPending=null;const c=comm.contacts.find(c=>c.id==='kk');if(c)commOpenChat(c)}else{walletHistory=[];walletPending=null;walletPage=id==='me'?'me':'home';wRender()}},walletPage===(id==='wallet'?'home':id)?'selected':'');b.append(wIco('wallet-nav-icon',id),wNode('span','',label));nav.append(b)});
+function wRender(){const box=$('walletContent');box.replaceChildren();box.scrollTop=0;if(!walletStorageReadable){const warning=wPanel('钱包数据保护');warning.append(wNote('钱包数据读取异常，已暂停所有写入。请先到「设置 → 备份导入与导出」导出备份；确认不需要恢复原钱包数据后，才可明确重置。'));warning.append(wButton('明确重置钱包数据',()=>{if(!confirm('这会删除本机保存的虚拟余额、卡片和账单，且不可撤销。建议先导出备份。确定重置吗？'))return;try{localStorage.removeItem(WALLET_KEY);walletStorageReadable=true;walletStorageIssue='';wallet=walletDefault();walletPending=null;walletHistory=[];walletPage='home';wRender()}catch{commInfo('重置失败','浏览器未能删除钱包数据。')}}));box.append(warning)}const titles={home:'钱包',topup:'充值',transfer:'转账',pay:'收付款',bills:'账单',cards:'我的卡片',addcard:'添加虚拟卡片',settings:'钱包设置',confirm:'确认交易',success:'交易完成',me:'我的钱包'};$('walletHeading').textContent=titles[walletPage]||'钱包';$('walletSettings').hidden=walletPage==='settings';const nav=$('walletNav');nav.replaceChildren();[['home','首页'],['chat','聊天'],['wallet','钱包'],['me','我的']].forEach(([id,label])=>{const b=wButton('',()=>{if(id==='home'){walletPending=null;go('home')}else if(id==='chat'){walletPending=null;const c=comm.contacts.find(c=>c.id==='kk');if(c)commOpenChat(c)}else{walletHistory=[];walletPending=null;walletPage=id==='me'?'me':'home';wRender()}},walletPage===(id==='wallet'?'home':id)?'selected':'');b.append(wIco('wallet-nav-icon',id),wNode('span','',label));nav.append(b)});
 if(walletPage==='home')wHome(box);else if(walletPage==='topup'||walletPage==='transfer')wTransactionForm(box,walletPage);else if(walletPage==='confirm')wConfirm(box);else if(walletPage==='bills')wBills(box);else if(walletPage==='pay')wPay(box);else if(walletPage==='cards')wCards(box);else if(walletPage==='addcard')wAddCard(box);else if(walletPage==='card'){const c=wallet.cards.find(c=>c.id===walletCardId);if(c)wCardDetail(c,true);else{walletPage='cards';wRender()}}else if(walletPage==='settings'||walletPage==='me')wSettings(box);else if(walletPage==='success'){const p=wPanel();p.classList.add('wallet-success');p.append(wNode('strong','','✓'),wNode('h2','','模拟交易成功'),wNote('已保存到本机账单，不涉及真实资金。'),wButton('返回钱包',()=>walletOpen()));box.append(p)}
 box.append(wNode('p','wallet-notice','本机虚拟钱包 · 无真实银行或支付服务'));}
 function wHome(box){const card=wNode('section','wallet-balance');const label=wNode('div','balance-label','总余额（元）');const eye=wButton(wallet.hidden?'◌':'◉',()=>{if(wSave({...wallet,hidden:!wallet.hidden}))wRender()},'wallet-eye');eye.setAttribute('aria-label',wallet.hidden?'显示余额':'隐藏余额');label.append(eye);const total=wNode('div','wallet-total');total.append(wNode('small','','¥'),document.createTextNode(wallet.hidden?'••••':wMoney(wallet.balance)));const today=new Date().toDateString();let income=0,expense=0;wallet.transactions.filter(t=>new Date(t.time).toDateString()===today).forEach(t=>{if(t.direction==='in')income+=t.amount;else expense+=t.amount});const stat=wNode('div','wallet-today',wallet.hidden?'今日支出 ••••　今日收入 ••••':'今日支出 ¥'+wMoney(expense)+'　今日收入 ¥'+wMoney(income));const cat=wNode('div','wallet-cat-drawing',String.raw` /\_/\
@@ -36,4 +62,6 @@ function wAddCard(box,editing=null){if(editing)box.replaceChildren();const p=wPa
 function wSettings(box){const p=wPanel(walletPage==='me'?'我的钱包':'隐私与设置');p.append(wNote('所有余额、卡片与账单保存在当前浏览器。换浏览器、清除网站数据或卸载后可能丢失。'),wRow('余额显示',wallet.hidden?'已隐藏':'已显示',()=>{if(wSave({...wallet,hidden:!wallet.hidden}))wRender()}),wRow('卡片管理',wallet.cards.length+' 张',()=>wGo('cards')),wRow('查看账单',wallet.transactions.length+' 笔',()=>wGo('bills')),wNote('安全确认仅用于防误触，并非银行认证。钱包不会索取真实支付密码。'));box.append(p)}
 $('walletBack').onclick=wBack;$('walletSettings').onclick=()=>wGo('settings');
 // 同源多标签数据变化时撤销待确认交易，防止旧余额覆盖新余额。
-window.addEventListener('storage',e=>{if(e.key===WALLET_KEY){try{const n=JSON.parse(e.newValue);if(n&&n.version===1&&Number.isSafeInteger(n.balance)&&n.balance>=0&&Array.isArray(n.cards)&&Array.isArray(n.transactions)){wallet=n;walletPending=null;if($('wallet').classList.contains('active'))walletOpen()}}catch{}}});
+window.addEventListener('storage',e=>{if(e.key===WALLET_KEY){try{if(e.newValue===null){wallet=walletDefault();walletStorageReadable=true;walletStorageIssue='';}else{const n=JSON.parse(e.newValue);if(validWallet(n)){wallet=n;walletStorageReadable=true;walletStorageIssue='';}else{walletStorageReadable=false;walletStorageIssue='其他标签页写入了无法识别的钱包数据';}}walletPending=null;if($('wallet').classList.contains('active'))walletOpen()}catch{walletStorageReadable=false;walletStorageIssue='其他标签页写入了无法解析的钱包数据';if($('wallet').classList.contains('active'))wRender()}}});
+
+window.snowfallWalletStorage=Object.freeze({get readable(){return walletStorageReadable},get issue(){return walletStorageIssue}});
