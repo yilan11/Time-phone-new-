@@ -318,3 +318,42 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
   expect(marker.adapter).toBe(marker.expected);
   expect(marker.local).toBe(marker.expected);
 });
+
+
+test('malformed settings-owned records are preserved and automatic writes are blocked', async ({ page }) => {
+  const broken = {
+    time: '{broken-time-settings',
+    status: '{broken-status-settings',
+    sub: '{broken-sub-api-settings',
+    log: '{broken-error-log'
+  };
+  await page.addInitScript(value => {
+    localStorage.setItem('snowfall-time-v1', value.time);
+    localStorage.setItem('snowfall-statusbar-v1', value.status);
+    localStorage.setItem('snowfall-sub-api-v1', value.sub);
+    localStorage.setItem('snowfall-errorlog-v1', value.log);
+  }, broken);
+  await page.goto('/index.html');
+  await page.locator('[data-go="settings"]').first().click();
+  await expect(page.locator('#settingsStorageWarning')).toBeVisible();
+
+  await page.locator('[data-view="time"]').click();
+  await page.locator('#setTimeSave').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-time-v1'))).toBe(broken.time);
+
+  await page.locator('#settings header .back').click();
+  await page.locator('[data-view="statusbar"]').click();
+  await page.locator('#setStatusShow').check();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-statusbar-v1'))).toBe(broken.status);
+
+  await page.locator('#settings header .back').click();
+  await page.locator('[data-view="sub"]').click();
+  await page.locator('#f-sub [name="base"]').fill('https://api.example.invalid/v1');
+  await page.locator('#f-sub [name="key"]').fill('fixture-key');
+  await page.locator('#f-sub [name="model"]').fill('fixture-model');
+  await page.locator('#f-sub').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-sub-api-v1'))).toBe(broken.sub);
+
+  await page.evaluate(() => console.error('fixture error must not overwrite unreadable log'));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-errorlog-v1'))).toBe(broken.log);
+});
