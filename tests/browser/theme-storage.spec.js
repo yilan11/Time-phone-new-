@@ -80,3 +80,20 @@ test('theme parts JSON import and export use the canonical theme owner API', asy
     return raw ? JSON.parse(raw).css : null;
   }, 'little-phone-beauty-v1')).toBe(importedCss);
 });
+
+
+test('malformed theme storage blocks all theme writes until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-theme-json';
+  await page.addInitScript(value => localStorage.setItem('little-phone-beauty-v1', value), damaged);
+  await page.goto('/index.html');
+  await expect(page.locator('#themeStorageWarning')).toBeVisible();
+
+  const result = await page.evaluate(() => window.snowfallTheme.setGlobalCSS('--theme-accent: #abcdef;'));
+  expect(result).toContain('主题数据读取异常');
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#themeStorageWarning button').click();
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
+  await expect(page.locator('#themeStorageWarning')).toHaveCount(0);
+});
