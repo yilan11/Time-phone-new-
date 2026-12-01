@@ -48,7 +48,7 @@ const PRESET_KEY='snowfall-api-presets-v1',PROVIDER_KEY='snowfall-text-provider-
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 const jget=(k,d)=>{try{const raw=localStorage.getItem(k);if(raw===null)return d;const v=JSON.parse(raw);if(!validStored(k,v)){markStorageIssue(k);return d}return v}catch{markStorageIssue(k);return d}};
-const jset=(k,v)=>{if(!storageReadable(k)){markStorageIssue(k);alert('原始设置无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置。');return false}try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('保存失败：浏览器存储空间不足。');return false}};
+const jset=(k,v)=>{if(!storageReadable(k)){markStorageIssue(k);alert('原始设置无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置。');return false}if(!validStored(k,v)){alert('设置数据结构不受支持，本次未保存。');return false}try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('保存失败：浏览器存储空间不足。');return false}};
 
 /* ---------- 时间敏感 / 状态栏 / 副文字 API（全局可用） ---------- */
 const TIME_KEY='snowfall-time-v1',STATUS_KEY='snowfall-statusbar-v1';
