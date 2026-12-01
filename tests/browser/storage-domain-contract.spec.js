@@ -123,6 +123,22 @@ test('malformed profile storage is preserved and not overwritten on boot', async
     .toBe('{malformed-profile-json');
 });
 
+test('malformed CSS preset storage is preserved until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-css-presets-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-css-presets-v1', value), damaged);
+  await page.goto('/index.html');
+  await expect(page.locator('#beautyGlobalCSS')).toBeAttached();
+  const warning = page.locator('.css-preset-warning').first();
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('已暂停保存');
+  await expect(page.locator('.css-preset-bar .css-preset-btn').first()).toBeDisabled();
+
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-css-presets-v1'))).toBe(damaged);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.css-preset-reset').first().click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-css-presets-v1'))).toBeNull();
+});
+
 test('unsupported wallet schema version is not eagerly overwritten', async ({ page }) => {
   const unsupported = JSON.stringify({ version: 99, balance: 999999, transactions: [], cards: [] });
   await page.goto('/index.html');
