@@ -29,7 +29,7 @@ function validApiConfig(value){
  if(value.model!==undefined&&typeof value.model!=='string')return false;
  if(value.key!==undefined&&typeof value.key!=='string')return false;
  if(value.remember!==undefined&&typeof value.remember!=='boolean')return false;
- if(value.enabled===true&&(!value.base||!value.model))return false;
+ if(value.enabled===true&&(!value.base||!value.model||typeof value.key!=='string'))return false;
  return true;
 }
 try{const raw=localStorage.getItem(API_CONFIG_KEY);if(raw!==null){const c=JSON.parse(raw);if(!validApiConfig(c))throw new Error('invalid API configuration');apiConfig={...apiConfig,...c}}}catch{apiStorageReadable=false}
