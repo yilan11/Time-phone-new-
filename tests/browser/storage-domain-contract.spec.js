@@ -778,3 +778,25 @@ test('independent home widgets preserve malformed data and block writes until ex
   await expect(page.locator('.test-ins-polaroid .ins-pol-pic')).toBeEnabled();
 });
 
+
+test('fresh Tarot install accepts absent storage keys as defaults', async ({ page }) => {
+  await page.goto('/tarot.html');
+  await expect(page.locator('#tarotStorageWarning')).toHaveCount(0);
+  await expect(page.locator('#drawBtn')).toBeVisible();
+});
+
+test('malformed Tarot storage blocks all writes until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-tarot-history';
+  await page.addInitScript(value => localStorage.setItem('tarot_history_v1', value), damaged);
+  await page.goto('/tarot.html');
+  await expect(page.locator('#tarotStorageWarning')).toBeVisible();
+  await page.locator('#drawBtn').evaluate(el => el.click());
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => localStorage.getItem('tarot_history_v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#tarotStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tarot_history_v1'))).toBeNull();
+  await expect(page.locator('#tarotStorageWarning')).toHaveCount(0);
+});
+
