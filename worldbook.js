@@ -7,9 +7,20 @@ const KEY='snowfall-worldbook-v1';
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
-let db={books:[]};
-try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.books))db=v}catch{}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('世界书保存失败：浏览器存储空间不足。');return false}}
+let db={books:[]},storageReadable=true;
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw!==null){
+    const v=JSON.parse(raw);
+    if(!v||typeof v!=='object'||Array.isArray(v)||!Array.isArray(v.books)||
+       v.books.some(b=>!b||typeof b!=='object'||Array.isArray(b)||
+         (b.entries!==undefined&&!Array.isArray(b.entries))||
+         (b.roles!==undefined&&!Array.isArray(b.roles))||
+         (b.entries||[]).some(e=>!e||typeof e!=='object'||Array.isArray(e))))throw new Error('invalid worldbook storage');
+    db=v;
+  }
+}catch{storageReadable=false}
+function save(){if(!storageReadable){alert('原始世界书数据无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置这份数据。');return false}try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('世界书保存失败：浏览器存储空间不足。');return false}}
 function roles(){try{return window.snowfallCommRead?window.snowfallCommRead.contacts():[]}catch{return[]}}
 const roleName=id=>(roles().find(r=>r.id===id)||{}).name||'已删除的角色';
 const splitKeys=s=>String(s||'').split(/[,，、;；\n]/).map(x=>x.trim()).filter(Boolean).slice(0,30);
@@ -48,6 +59,7 @@ function pick(acc){const f=$('wbFile');f.accept=acc;f.value='';f.click()}
 function back(){if(view==='entry'){view='book';render()}else if(view==='book'||view==='import'){view='list';curBook=null;draft=null;render()}else if(typeof go==='function')go('home')}
 function title(t){$('wbTitle').textContent=t;$('wbPlus').hidden=!(view==='list'||view==='book')}
 function render(){const body=$('wbBody');body.replaceChildren();body.scrollTop=0;
+  if(!storageReadable)body.append(el('p','wb-tip','原始世界书数据无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。'));
   if(view==='list')renderList(body);else if(view==='book')renderBook(body);else if(view==='entry')renderEntry(body);else if(view==='import')renderImport(body)}
 
 function switchRow(on,onChange,label){const l=el('label','wb-switch');const i=el('input');i.type='checkbox';i.checked=on;i.onchange=()=>onChange(i.checked);i.onclick=e=>e.stopPropagation();l.onclick=e=>e.stopPropagation();l.append(i,el('i'));if(label)l.setAttribute('aria-label',label);return l}
