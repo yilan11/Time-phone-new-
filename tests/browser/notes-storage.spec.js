@@ -34,3 +34,20 @@ test('invalid existing notes data is not overwritten', async ({ page }) => {
   const preserved = await page.evaluate(key => localStorage.getItem(key), KEY);
   expect(preserved).toBe('{invalid-json');
 });
+
+
+test('unreadable notes data can only be cleared through an explicit reset', async ({ page }) => {
+  const damaged = '{invalid-notes-json';
+  await page.goto('/notes-demo.html');
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), { key: KEY, value: damaged });
+  await page.reload();
+  await expect(page.locator('#notes-status')).toContainText('原记录无法读取');
+  await expect(page.locator('.notes-reset-storage')).toBeVisible();
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.notes-reset-storage').click();
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
+  await expect(page.locator('#notes-title')).toHaveValue('');
+  await expect(page.locator('#notes-body')).toHaveValue('');
+});
