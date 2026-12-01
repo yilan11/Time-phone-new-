@@ -320,6 +320,42 @@ test('calendar reminder marker keeps the existing adapter plus localStorage dual
 });
 
 
+test('malformed desktop app positions are preserved and layout writes stay blocked', async ({ page }) => {
+  const raw = JSON.stringify({
+    version: 4,
+    pages: 1,
+    current: 0,
+    items: { 'app:communications': { page: 0, x: 9, y: 0, w: 1, h: 1 } },
+    widgets: {}
+  });
+  await page.addInitScript(value => localStorage.setItem('snowfall-desktop-layout-v4', value), raw);
+  await page.goto('/index.html');
+  await expect(page.locator('#home .desktop-hint')).toContainText('原布局读取异常');
+  await page.locator('#home .desktop-pages button').first().click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-layout-v4'))).toBe(raw);
+  await page.reload();
+  await expect(page.locator('#home .desktop-hint')).toContainText('原布局读取异常');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-layout-v4'))).toBe(raw);
+});
+
+test('malformed desktop widget dimensions are preserved instead of normalized', async ({ page }) => {
+  const raw = JSON.stringify({
+    version: 4,
+    pages: 1,
+    current: 0,
+    items: {},
+    widgets: {
+      'widget:clock': { typeId: 'clock', page: 0, x: 0, y: 0, w: 99, h: 1, settings: {}, removed: false }
+    }
+  });
+  await page.addInitScript(value => localStorage.setItem('snowfall-desktop-layout-v4', value), raw);
+  await page.goto('/index.html');
+  await expect(page.locator('#home .desktop-hint')).toContainText('原布局读取异常');
+  await page.locator('#home .desktop-pages button').first().click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-layout-v4'))).toBe(raw);
+});
+
+
 test('malformed settings-owned records are preserved and automatic writes are blocked', async ({ page }) => {
   const broken = {
     time: '{broken-time-settings',
