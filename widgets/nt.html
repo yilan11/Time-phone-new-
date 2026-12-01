@@ -77,8 +77,29 @@
 <script>
   (function () {
     var root = document.getElementById('nt');
-    function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-    function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    var blockedKeys = Object.create(null);
+    function warnStorage() {
+      if (root.querySelector('[data-widget-storage-warning]')) return;
+      var warning = document.createElement('p');
+      warning.dataset.widgetStorageWarning = '';
+      warning.setAttribute('role', 'alert');
+      warning.textContent = '小组件原始数据无法读取或格式不受支持，已暂停相关保存以保护旧数据。请先备份，再修复或明确重置。';
+      warning.style.cssText = 'padding:8px;color:#9a4b3b;font-size:12px;';
+      root.insertBefore(warning, root.firstChild);
+    }
+    function save(k, v) {
+      if (blockedKeys[k]) { warnStorage(); return false; }
+      try { localStorage.setItem(k, v); return true; }
+      catch (e) { warnStorage(); return false; }
+    }
+    function load(k, validate) {
+      try {
+        var value = localStorage.getItem(k);
+        if (value !== null && validate && !validate(value)) { blockedKeys[k] = true; warnStorage(); return null; }
+        return value;
+      } catch (e) { blockedKeys[k] = true; warnStorage(); return null; }
+    }
+
 
     // 点字就能改，自动保存
     var say = root.querySelector('.say'), v = load('ntText');
