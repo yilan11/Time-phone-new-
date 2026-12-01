@@ -281,6 +281,41 @@ function build(){
   }
   return true;
  }
+ function validBackupDate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00'))}
+ function validBackupLayout(v){
+  if(!backupRecord(v)||![3,4].includes(v.version)||!Number.isInteger(v.pages)||v.pages<1||v.pages>1000||!backupRecord(v.items))return false;
+  if(v.current!==undefined&&(!Number.isInteger(v.current)||v.current<0||v.current>=v.pages))return false;
+  const position=(p,defaultSize)=>{if(!backupRecord(p)||!Number.isInteger(p.page)||p.page<0||p.page>=v.pages||!Number.isInteger(p.x)||p.x<0||p.x>=4||!Number.isInteger(p.y)||p.y<0||p.y>=6)return false;const w=p.w===undefined&&defaultSize?1:p.w,h=p.h===undefined&&defaultSize?1:p.h;return Number.isInteger(w)&&w>=1&&w<=4&&Number.isInteger(h)&&h>=1&&h<=6&&p.x+w<=4&&p.y+h<=6};
+  for(const [id,p] of Object.entries(v.items)){if(v.version===4&&!id.startsWith('app:'))return false;if(!position(p,true))return false}
+  if(v.version===3)return (v.removedWidgets===undefined||(Array.isArray(v.removedWidgets)&&v.removedWidgets.every(x=>typeof x==='string')))&&(v.widgetSettings===undefined||(backupRecord(v.widgetSettings)&&Object.values(v.widgetSettings).every(backupRecord)));
+  if(!backupRecord(v.widgets))return false;
+  return Object.entries(v.widgets).every(([id,w])=>id.startsWith('widget:')&&backupRecord(w)&&typeof w.typeId==='string'&&w.typeId.length>0&&Number.isInteger(w.w)&&w.w>=1&&w.w<=4&&Number.isInteger(w.h)&&w.h>=1&&w.h<=6&&typeof w.removed==='boolean'&&position(w,false)&&(w.settings===undefined||backupRecord(w.settings)));
+ }
+ function validBackupTheme(v){
+  if(!backupRecord(v))return false;
+  const color=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
+  if(v.title!==undefined&&(typeof v.title!=='string'||v.title.length>30))return false;
+  if(v.subtitle!==undefined&&(typeof v.subtitle!=='string'||v.subtitle.length>60))return false;
+  if(v.bg!==undefined&&!(v.bg==='wallpaper'||v.bg==='custom'||color(v.bg)))return false;
+  if(v.solid!==undefined&&!color(v.solid))return false;
+  if(v.icon!==undefined&&!color(v.icon))return false;
+  if(v.size!==undefined&&!['14','16','18'].includes(v.size))return false;
+  if(v.wallpaper!==undefined&&v.wallpaper!==''&&!backupImage(v.wallpaper))return false;
+  if(v.bg==='custom'&&!backupImage(v.wallpaper))return false;
+  if(v.css!==undefined&&typeof v.css!=='string')return false;
+  if(v.apps!==undefined&&(!backupRecord(v.apps)||!Object.values(v.apps).every(a=>backupRecord(a)&&
+    (a.image===undefined||a.image===''||backupImage(a.image))&&(a.css===undefined||typeof a.css==='string')&&
+    (a.shape===undefined||['default','round','square','diamond','hexagon','custom'].includes(a.shape))&&
+    (a.shapeCSS===undefined||typeof a.shapeCSS==='string')&&(a.shape!=='custom'||typeof a.shapeCSS==='string'))))return false;
+  return true;
+ }
+ function validBackupCalendarPrefs(v){
+  return backupRecord(v)&&(v.caption===undefined||(typeof v.caption==='string'&&v.caption.length<=120))&&
+   (v.manualDate===undefined||v.manualDate===null||v.manualDate===''||validBackupDate(v.manualDate))&&
+   (v.decorations===undefined||(backupRecord(v.decorations)&&Object.entries(v.decorations).every(([date,d])=>validBackupDate(date)&&backupRecord(d)&&
+    (d.emoji===undefined||typeof d.emoji==='string')&&(d.color===undefined||d.color===null||/^#[0-9a-f]{6}$/i.test(d.color))&&
+    (d.bold===undefined||typeof d.bold==='boolean')&&(d.dot===undefined||typeof d.dot==='boolean')&&(d.note===undefined||typeof d.note==='string'))));
+ }
  function validBackupJSON(k,v){
   if(k===LOG_KEY||Object.values(CFG_KEY).includes(k)||k===PRESET_KEY||k===PROVIDER_KEY||k===TIME_KEY||k===STATUS_KEY)return validStored(k,v);
   if(k==='little-phone-api-v1')return backupRecord(v)&&(v.enabled===undefined||typeof v.enabled==='boolean')&&['base','model','key'].every(x=>v[x]===undefined||typeof v[x]==='string')&&(v.remember===undefined||typeof v.remember==='boolean');
@@ -297,8 +332,8 @@ function build(){
   if(k==='snowfall-css-presets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=50&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&x.name.length<=30&&typeof x.css==='string'&&(x.at===undefined||Number.isFinite(x.at))));
   if(k==='snowfall-theme-sets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=30&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&backupRecord(x.data)));
   if(['snowfall-desktop-parts-v1','snowfall-comm-parts-v1','snowfall-encounter-parts-v1'].includes(k))return backupRecord(v)&&Object.entries(v).every(([key,value])=>key==='bgImage'?backupImage(value):typeof value==='string');
-  if(k==='schedule.calendar.v1')return Array.isArray(v)&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&typeof x.title==='string');
-  if(k==='schedule.calendar.preferences.v1')return backupRecord(v)&&(v.caption===undefined||typeof v.caption==='string')&&(v.manualDate===undefined||v.manualDate===null||v.manualDate===''||/^\d{4}-\d{2}-\d{2}$/.test(v.manualDate))&&(v.decorations===undefined||backupRecord(v.decorations));
+  if(k==='schedule.calendar.v1')return Array.isArray(v)&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&validBackupDate(x.date)&&typeof x.title==='string'&&(x.note===undefined||x.note===null||typeof x.note==='string'));
+  if(k==='schedule.calendar.preferences.v1')return validBackupCalendarPrefs(v);
   if(k==='tarot_history_v1')return Array.isArray(v)&&v.length<=30&&v.every(x=>backupRecord(x)&&Number.isFinite(x.ts)&&typeof x.spread==='string'&&typeof x.q==='string'&&Array.isArray(x.cards)&&x.cards.every(c=>backupRecord(c)&&typeof c.key==='string'&&typeof c.pos==='string'&&typeof c.rev==='boolean'));
   if(k==='tarot_daily_v1')return backupRecord(v)&&typeof v.date==='string'&&typeof v.key==='string'&&typeof v.rev==='boolean';
   if(k==='tarot_flip_v1')return v==='manual'||v==='auto';
@@ -306,8 +341,8 @@ function build(){
   if(k==='tarot_interp_v1')return backupRecord(v)&&(v.mode===undefined||['standard','custom','char'].includes(v.mode))&&(v.name===undefined||typeof v.name==='string')&&(v.persona===undefined||typeof v.persona==='string')&&(v.charVer===undefined||['serious','fun'].includes(v.charVer))&&(v.charStyle===undefined||typeof v.charStyle==='string');
   if(k==='rain_theater_studio_v1')return backupRecord(v)&&['files','categories','history','running','kkChats'].every(x=>v[x]===undefined||Array.isArray(v[x]));
   if(k==='snowfall-app-notes-demo-v1')return backupRecord(v)&&(v.title===undefined||typeof v.title==='string')&&(v.body===undefined||typeof v.body==='string')&&(v.savedAt===undefined||Number.isFinite(v.savedAt));
-  if(k==='snowfall-desktop-layout-v3'||k==='snowfall-desktop-layout-v4')return backupRecord(v)&&[3,4].includes(v.version)&&Number.isInteger(v.pages)&&v.pages>=1&&v.pages<=1000&&backupRecord(v.items)&&(v.version!==4||backupRecord(v.widgets))&&(v.version!==3||((v.widgetSettings===undefined||backupRecord(v.widgetSettings))&&(v.removedWidgets===undefined||Array.isArray(v.removedWidgets))));
-  if(k==='little-phone-beauty-v1')return backupRecord(v);
+  if(k==='snowfall-desktop-layout-v3'||k==='snowfall-desktop-layout-v4')return validBackupLayout(v);
+  if(k==='little-phone-beauty-v1')return validBackupTheme(v);
   if(k==='little-phone-communications-v1'||k==='little-phone-demo-v1'||k==='little-phone-encounter-v1')return backupRecord(v)||Array.isArray(v);
   if(k==='theater_theme')return typeof v==='string'||backupRecord(v);
   return backupRecord(v)||Array.isArray(v);
