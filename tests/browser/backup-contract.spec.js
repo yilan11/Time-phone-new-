@@ -88,6 +88,61 @@ test('invalid top-level backup is rejected without overwriting existing data', a
 });
 
 
+test('domain-invalid JSON backup is rejected before writing any valid earlier item', async ({ page }) => {
+  await page.goto('/index.html');
+  const oldApi = { enabled: true, base: 'https://api.example.invalid/v1', model: 'old-model', key: 'old-secret', remember: true };
+  await page.evaluate(({ apiKey, worldKey, api }) => {
+    localStorage.setItem(apiKey, JSON.stringify(api));
+    localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'old', name: '原有世界书' }] }));
+  }, { apiKey: API_KEY, worldKey: WORLD_KEY, api: oldApi });
+  await page.reload();
+  await openBackupView(page);
+
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      [API_KEY]: JSON.stringify({ enabled: true, base: 'https://api.example.invalid/v1', model: 'new-model', key: 'new-secret', remember: true }),
+      [WORLD_KEY]: JSON.stringify({ books: 'not-an-array' })
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-domain-schema.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogCount).toBe(0);
+  const state = await page.evaluate(({ apiKey, worldKey }) => ({
+    api: JSON.parse(localStorage.getItem(apiKey)),
+    world: JSON.parse(localStorage.getItem(worldKey))
+  }), { apiKey: API_KEY, worldKey: WORLD_KEY });
+  expect(state.api).toEqual(oldApi);
+  expect(state.world.books[0].name).toBe('原有世界书');
+});
+
+test('invalid standalone widget records are rejected during backup preflight', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => localStorage.setItem('pwImg1', 'data:image/png;base64,not-valid!'));
+  await page.reload();
+  await openBackupView(page);
+
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    app: '雪落机', version: 1, includesKeys: true,
+    data: {
+      pwImg1: 'data:image/png;base64,not-valid!',
+      'snowfall-worldbook-v1': JSON.stringify({ books: [] })
+    }
+  };
+  await page.locator('#setImport').setInputFiles({
+    name: 'invalid-widget-record.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('pwImg1'))).toBe('data:image/png;base64,not-valid!');
+});
+
 test('failed multi-key restore rolls back earlier writes instead of leaving a mixed backup state', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(({ worldKey, memoryKey }) => {
