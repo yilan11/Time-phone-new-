@@ -319,10 +319,21 @@ function build(){
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=el('a');a.href=URL.createObjectURL(blob);const d=new Date();a.download='雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
   $('setDataStatus').textContent='已导出 '+Object.keys(data).length+' 项本地数据、'+indexedDBData.length+' 个 IndexedDB 数据库，大小约 '+Math.ceil(blob.size/1024)+' KB。'+(inc?'备份包含密钥，请妥善保管。':'密钥已脱敏。');
  }catch(error){$('setDataStatus').textContent='导出失败：'+error.message;addLog('备份导出',error.message)}finally{button.disabled=false}});
- $('setImport').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{
+ function validCommunicationsBackup(raw){
+  try{
+    const value=JSON.parse(raw);
+    return !!value&&typeof value==='object'&&!Array.isArray(value)&&
+      Array.isArray(value.contacts)&&value.contacts.length>0&&
+      value.contacts.every(contact=>!!contact&&typeof contact==='object'&&!Array.isArray(contact)&&
+        typeof contact.id==='string'&&typeof contact.name==='string'&&Array.isArray(contact.messages))&&
+      !!value.profile;
+  }catch{return false}
+}
+$('setImport').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{
   const j=JSON.parse(await f.text());if(!j||j.app!=='雪落机'||![1,2].includes(j.version)||!j.data||typeof j.data!=='object'||Array.isArray(j.data))throw new Error('这不是受支持的雪落机备份文件。');
   const keys=Object.keys(j.data);if(!keys.length&&!(j.version===2&&Array.isArray(j.indexedDB)&&j.indexedDB.length))throw new Error('备份里没有内容。');
   if(keys.some(k=>typeof j.data[k]!=='string'))throw new Error('备份数据格式无效；未修改本机数据。');
+  if(keys.includes('little-phone-communications-v1')&&!validCommunicationsBackup(j.data['little-phone-communications-v1']))throw new Error('备份通讯数据结构无效；未修改本机数据。');
   if(j.version===2&&!Array.isArray(j.indexedDB))throw new Error('IndexedDB 备份格式无效。');
   const dbPayload=j.version===2?j.indexedDB:[],seenDBs=new Set();for(const snapshot of dbPayload){validateDatabaseSnapshot(snapshot);if(seenDBs.has(snapshot.name))throw new Error('备份中存在重复数据库：'+snapshot.name);seenDBs.add(snapshot.name)}
   const dbNames=await listDatabaseNames(),dbBefore=[];for(const name of dbPayload)if(dbNames.includes(name.name))dbBefore.push(await readDatabaseSnapshot(name.name));
