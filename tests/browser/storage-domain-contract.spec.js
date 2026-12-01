@@ -334,6 +334,7 @@ test('malformed settings-owned records are preserved and automatic writes are bl
     localStorage.setItem('snowfall-errorlog-v1', value.log);
   }, broken);
   await page.goto('/index.html');
+  page.on('dialog', dialog => dialog.accept());
   await page.locator('[data-go="settings"]').first().click();
   await expect(page.locator('#settingsStorageWarning')).toBeVisible();
 
