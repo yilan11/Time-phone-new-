@@ -4,7 +4,7 @@
 const KEY='snowfall-inswidgets-v1';
 const defaults=()=>({todo:[{t:'给角色回一句晚安',d:false},{t:'整理世界书',d:false},{t:'喝一杯热可可',d:true}],polaroid:{img:'',cap:'今天的雪很软'}});
 let data=defaults(),storageReadable=true,storageIssue='';
-function validImage(value){return typeof value==='string'&&value.length<=3*1024*1024&&/^data:image\\/[a-z0-9.+-]+;base64,[a-z0-9+/=\\s]+$/i.test(value)}
+function validImage(value){return typeof value==='string'&&value.length<=3*1024*1024&&value.startsWith('data:image/')&&/;base64,[a-z0-9+/=]+$/i.test(value)}
 function validData(v){
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  if(v.todo!==undefined&&(!Array.isArray(v.todo)||v.todo.length>8||!v.todo.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.t==='string'&&x.t.length<=24&&typeof x.d==='boolean')))return false;
