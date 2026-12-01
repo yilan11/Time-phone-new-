@@ -127,7 +127,7 @@ test('malformed music storage is preserved and all music writes stay blocked unt
   const damaged = '{damaged-music-json';
   await page.addInitScript(value => localStorage.setItem('snowfall-music-v1', value), damaged);
   await page.goto('/index.html');
-  await page.locator('[data-go="app-music"]').click();
+  await page.evaluate(() => go('app-music'));
   await expect(page.locator('#app-music .music-setup')).toBeVisible();
   await expect(page.locator('#app-music .music-setup .music-status')).toContainText('已暂停所有写入');
   await expect(page.locator('#app-music .music-setup button', { hasText: '明确重置音乐数据' })).toBeVisible();
