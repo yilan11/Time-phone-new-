@@ -128,7 +128,7 @@ test('malformed CSS preset storage is preserved until explicit reset', async ({ 
   await page.addInitScript(value => localStorage.setItem('snowfall-css-presets-v1', value), damaged);
   await page.goto('/index.html');
   await page.evaluate(() => go('beauty'));
-  await page.locator('#beauty .theme-code summary').click();
+  await page.locator('#beauty .theme-code summary').first().click();
   await expect(page.locator('#beautyGlobalCSS')).toBeAttached();
   const warning = page.locator('.css-preset-warning').first();
   await expect(warning).toBeVisible();
