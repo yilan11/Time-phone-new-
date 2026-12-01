@@ -354,7 +354,7 @@ function build(){
   if(k==='nwColor')return /^#[0-9a-f]{6}$/i.test(raw);
   if(/^wkDone-/.test(k))return /^[01]{7}$/.test(raw);
   if(/^(dcImg|plImg|pwImg)\d+$/i.test(k))return raw===''||backupImage(raw);
-  if(k==='schedule.reminded.date')return raw===''||/^\d{4}-\d{2}-\d{2}$/.test(raw);
+  if(k==='schedule.reminded.date')return raw===''||validBackupDate(raw);
   if(k==='tarot_flip_v1'&&(raw==='manual'||raw==='auto'))return true;
   let value;try{value=JSON.parse(raw)}catch{return false}
   return validBackupJSON(k,value);
