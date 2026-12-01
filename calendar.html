@@ -279,11 +279,11 @@ const blocked=new Set(),modalIds=['modalWrap','captionWrap','dateWrap','decorati
 const length=s=>Array.from(s).length;
 function toast(msg){const t=$('toast');clearTimeout(toastTimer);t.textContent=msg;t.style.display='block';toastTimer=setTimeout(()=>t.style.display='none',3400);try{window.rain?.toast?.(msg)}catch{}}
 function decode(v){return typeof v==='string'?JSON.parse(v):v}
-function validEvents(v){return Array.isArray(v)&&v.length<=5000&&v.every(e=>e&&typeof e==='object'&&!Array.isArray(e)&&typeof e.id==='string'&&!!e.id&&parseDate(e.date)&&typeof e.title==='string'&&(e.note==null||typeof e.note==='string')&&(e.createdAt===undefined||Number.isFinite(e.createdAt)))}
+function validEvents(v){return Array.isArray(v)&&v.every(e=>e&&typeof e==='object'&&!Array.isArray(e)&&typeof e.id==='string'&&!!e.id&&parseDate(e.date)&&typeof e.title==='string'&&(e.note==null||typeof e.note==='string')&&(e.createdAt===undefined||Number.isFinite(e.createdAt)))}
 function validPrefs(v){
  return !!v&&typeof v==='object'&&!Array.isArray(v)&&
   (v.version===undefined||v.version===1)&&(v.caption===undefined||typeof v.caption==='string')&&
-  (v.manualDate===undefined||v.manualDate===null||!!parseDate(v.manualDate))&&
+  (v.manualDate===undefined||v.manualDate===null||v.manualDate===''||!!parseDate(v.manualDate))&&
   (v.decorations===undefined||(v.decorations&&typeof v.decorations==='object'&&!Array.isArray(v.decorations)&&
    Object.entries(v.decorations).every(([key,d])=>!!parseDate(key)&&d&&typeof d==='object'&&!Array.isArray(d)&&
     (d.emoji===undefined||typeof d.emoji==='string')&&(d.color===undefined||d.color===null||(typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)))&&
