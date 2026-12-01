@@ -99,3 +99,31 @@ test('malformed theme section storage blocks writes until explicit reset', async
   await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBeNull();
   await expect(page.locator('#themePartsStorageWarning')).toHaveCount(0);
 });
+
+
+test('invalid theme bundle section is rejected before any section is written', async ({ page }) => {
+  const oldDesk = JSON.stringify({ futureDeskField: 'keep desk bytes' });
+  const oldComm = JSON.stringify({ futureCommField: 'keep comm bytes' });
+  await page.addInitScript(({ desk, comm }) => {
+    localStorage.setItem('snowfall-desktop-parts-v1', desk);
+    localStorage.setItem('snowfall-comm-parts-v1', comm);
+  }, { desk: oldDesk, comm: oldComm });
+  await page.goto('/index.html');
+  await expect(page.locator('#tp-desk')).toBeVisible();
+
+  let dialogCount = 0;
+  page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
+  const payload = {
+    type: 'xueluo-theme', version: 1,
+    desk: { futureDeskField: 'would replace' },
+    comm: { bgImage: 'not-an-image-data-url' },
+    enc: {}
+  };
+  await page.locator('#tp-desk .tp-io input[type="file"]').setInputFiles({
+    name: 'invalid-theme-bundle.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#tp-desk .tp-box .tp-status').first()).toContainText('分区结构无效');
+  expect(dialogCount).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBe(oldDesk);
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-comm-parts-v1'))).toBe(oldComm);
+});
