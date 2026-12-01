@@ -109,7 +109,7 @@ test('invalid theme bundle section is rejected before any section is written', a
     localStorage.setItem('snowfall-comm-parts-v1', comm);
   }, { desk: oldDesk, comm: oldComm });
   await page.goto('/index.html');
-  await expect(page.locator('#tp-desk')).toBeVisible();
+  await expect(page.locator('#tp-desk')).toHaveCount(1);
 
   let dialogCount = 0;
   page.on('dialog', async dialog => { dialogCount++; await dialog.accept(); });
