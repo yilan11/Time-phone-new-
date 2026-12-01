@@ -119,6 +119,8 @@ test('invalid theme bundle section is rejected before any section is written', a
     localStorage.setItem('snowfall-comm-parts-v1', comm);
   }, { desk: oldDesk, comm: oldComm });
   await page.goto('/index.html');
+  await page.locator('[data-go="beauty"]').first().click();
+  await expect(page.locator('#beauty.active')).toBeVisible();
   await page.locator('#beauty .theme-nav [aria-controls="themeDesktop"]').click();
   await expect(page.locator('#tp-desk')).toBeVisible();
 
