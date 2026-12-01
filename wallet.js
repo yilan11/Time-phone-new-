@@ -8,7 +8,7 @@ function validWalletTransaction(t){
  return !!t&&typeof t==='object'&&!Array.isArray(t)&&typeof t.id==='string'&&
   (t.type==='topup'||t.type==='transfer')&&(t.direction==='in'||t.direction==='out')&&
   Number.isSafeInteger(t.amount)&&t.amount>0&&Number.isFinite(t.time)&&
-  Number.isSafeInteger(t.balance)&&t.balance>=0&&
+  (t.balance===undefined||(Number.isSafeInteger(t.balance)&&t.balance>=0))&&
   (t.recipient===undefined||typeof t.recipient==='string')&&
   (t.recipientId===undefined||typeof t.recipientId==='string');
 }
@@ -22,13 +22,13 @@ function validWalletCard(c){
 }
 function validWallet(v){
  return !!v&&typeof v==='object'&&!Array.isArray(v)&&v.version===1&&
-  Number.isSafeInteger(v.balance)&&v.balance>=0&&typeof v.hidden==='boolean'&&
+  Number.isSafeInteger(v.balance)&&v.balance>=0&&(v.hidden===undefined||typeof v.hidden==='boolean')&&
   Array.isArray(v.transactions)&&v.transactions.every(validWalletTransaction)&&
   Array.isArray(v.cards)&&v.cards.every(validWalletCard);
 }
 try{
  const raw=localStorage.getItem(WALLET_KEY);
- if(raw!==null){const parsed=JSON.parse(raw);if(validWallet(parsed))wallet=parsed;else{walletStorageReadable=false;walletStorageIssue='钱包数据结构无法识别';}}
+ if(raw!==null){const parsed=JSON.parse(raw);if(validWallet(parsed)){wallet=parsed;if(wallet.hidden===undefined)wallet.hidden=false;}else{walletStorageReadable=false;walletStorageIssue='钱包数据结构无法识别';}}
 }catch{walletStorageReadable=false;walletStorageIssue='钱包数据无法解析';}
 const wMoney=n=>(n/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 function wAmount(raw){const s=String(raw).trim();if(!/^\d{1,7}(\.\d{1,2})?$/.test(s))return null;const [a,b='']=s.split('.');const n=Number(a)*100+Number(b.padEnd(2,'0'));return n>0&&n<=100000000?n:null}
