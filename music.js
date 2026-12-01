@@ -6,13 +6,36 @@ window.snowfallMusic=(()=>{
  const $=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
  const btn=(label,fn,cls='')=>{const b=$('button',cls);b.innerHTML=label;b.type='button';if(fn)b.addEventListener('click',fn);return b;};
  let st={api:'',cookie:'',user:null,queue:[],index:-1};
- try{const raw=JSON.parse(localStorage.getItem(KEY));if(raw&&typeof raw==='object'){
-  st.api=typeof raw.api==='string'?raw.api:'';st.cookie=typeof raw.cookie==='string'?raw.cookie:'';
-  st.user=raw.user&&typeof raw.user==='object'?raw.user:null;
-  st.queue=Array.isArray(raw.queue)?raw.queue.filter(t=>t&&Number.isFinite(+t.id)).slice(0,300):[];
-  st.index=Number.isInteger(raw.index)&&raw.index<st.queue.length?raw.index:(st.queue.length?0:-1);
- }}catch{}
- function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch{}}
+ let storageReadable=true,storageIssue='';
+ function validTrack(t){
+  return !!t&&typeof t==='object'&&!Array.isArray(t)&&Number.isFinite(+t.id)&&+t.id>0&&
+   (t.name===undefined||typeof t.name==='string')&&(t.artist===undefined||typeof t.artist==='string')&&
+   (t.cover===undefined||typeof t.cover==='string')&&(t.dt===undefined||Number.isFinite(+t.dt));
+ }
+ function validStored(v){
+  return !!v&&typeof v==='object'&&!Array.isArray(v)&&
+   (v.api===undefined||typeof v.api==='string')&&(v.cookie===undefined||typeof v.cookie==='string')&&
+   (v.user===undefined||v.user===null||(typeof v.user==='object'&&!Array.isArray(v.user)&&
+    (v.user.id===undefined||Number.isFinite(+v.user.id))&&(v.user.nickname===undefined||typeof v.user.nickname==='string')))&&
+   (v.queue===undefined||(Array.isArray(v.queue)&&v.queue.length<=300&&v.queue.every(validTrack)))&&
+   (v.index===undefined||(Number.isInteger(v.index)&&v.index>=-1&&v.index<(v.queue||[]).length));
+ }
+ try{
+  const raw=localStorage.getItem(KEY);
+  if(raw!==null){
+   const parsed=JSON.parse(raw);
+   if(!validStored(parsed)){storageReadable=false;storageIssue='音乐数据结构无法识别';}
+   else{
+    st={...st,...parsed,api:parsed.api||'',cookie:parsed.cookie||'',user:parsed.user||null,
+     queue:parsed.queue||[],index:Number.isInteger(parsed.index)?parsed.index:((parsed.queue||[]).length?0:-1)};
+   }
+  }
+ }catch{storageReadable=false;storageIssue='音乐数据无法解析';}
+ function save(){
+  if(!storageReadable){message='音乐数据读取异常，已暂停保存。请先导出备份，再明确重置音乐数据。';emit();return false;}
+  try{localStorage.setItem(KEY,JSON.stringify(st));return true;}
+  catch{message='音乐数据保存失败：浏览器存储不可用或空间不足。';emit();return false;}
+ }
  const audio=new Audio();audio.preload='none';
  const listeners=new Set();
  let lyric=[],lyricLine='',loading=false,message='';
@@ -99,7 +122,7 @@ window.snowfallMusic=(()=>{
   function draw(){
    const t=current();
    title.textContent=t?t.name:'还没有在放歌';artist.textContent=t?t.artist:(apiBase()?'打开音乐挑一首':'点封面连接网易云');
-   line.textContent=message||lyricLine||'';line.hidden=!line.textContent;
+   line.textContent=!storageReadable?'音乐数据异常 · 已暂停保存':message||lyricLine||'';line.hidden=!line.textContent;
    kicker.textContent=loading?'加载中…':audio.paused?'音乐':'正在播放';
    const src=t?.cover?`${t.cover}?param=300y300`:'';if(img.getAttribute('src')!==src){if(src)img.src=src;else img.removeAttribute('src');}
    cover.classList.toggle('is-empty',!src);node.classList.toggle('is-playing',!audio.paused);
@@ -147,7 +170,7 @@ window.snowfallMusic=(()=>{
   document.querySelector('.phone')?.append(screen)||document.body.append(screen);
   screen.querySelector('[data-go=home]').addEventListener('click',()=>{if(typeof go==='function')go('home');});
 
-  function setStatus(t){status.textContent=t||'';status.hidden=!t;}
+  function setStatus(t){const value=!storageReadable?'音乐数据读取异常，已暂停所有写入。请先导出备份，再使用下方「明确重置音乐数据」恢复使用。':t;status.textContent=value||'';status.hidden=!value;}
   function renderList(list,tracks){
    list.replaceChildren();
    if(!tracks.length){list.append($('li','music-empty','没有找到歌曲'));return;}
@@ -194,6 +217,15 @@ window.snowfallMusic=(()=>{
    clearInterval(qrTimer);setStatus('');setup.hidden=false;for(const p of Object.values(panes))p.hidden=true;
    setup.replaceChildren();
    const h=$('h3','','连接网易云');
+   if(!storageReadable){
+    const warning=$('p','music-status','音乐数据读取异常，已暂停所有写入。请先在「设置 → 备份导入与导出」导出备份；确认不需要恢复原数据后，才可明确重置。');
+    const reset=btn('明确重置音乐数据',()=>{
+     if(!confirm('这会删除本机保存的音乐 API 地址、登录 Cookie 和播放队列，且不可撤销。建议先导出备份。确定重置吗？'))return;
+     try{localStorage.removeItem(KEY);storageReadable=true;storageIssue='';st={api:'',cookie:'',user:null,queue:[],index:-1};message='音乐数据已明确重置。';openSetup();emit();refreshWho();}
+     catch{warning.textContent='重置失败：浏览器未能删除音乐数据。';}
+    },'widget-primary');
+    setup.append(h,warning,reset);return;
+   }
    const tip=$('p','music-tip','先把 api-enhanced 部署成你自己的服务（例如 fork 后在 Vercel 一键部署），再把得到的 https 地址填在这里。');
    const af=$('form','music-field'),ai=$('input');ai.type='url';ai.placeholder='https://你的服务.vercel.app';ai.value=st.api;ai.autocomplete='off';
    const as=$('button','widget-primary','保存地址');as.type='submit';af.append(ai,as);
@@ -263,5 +295,5 @@ window.snowfallMusic=(()=>{
  }
 
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountApp);else mountApp();
- return {createWidget,toggle,next,prev,playList,get state(){return {...st};}};
+ return {createWidget,toggle,next,prev,playList,get state(){return {...st,queue:st.queue.slice()};},get storageReadable(){return storageReadable;},get storageIssue(){return storageIssue;}};
 })();
