@@ -88,59 +88,63 @@
     padding: 0; border: 0;
     cursor: pointer;
   }
+  .nw-storage-warning { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:12px; box-sizing:border-box; background:rgba(255,255,255,.96); color:#555; font-size:12px; line-height:1.6; text-align:center; }
+  .nw-storage-warning button { border:1px solid #bbb; border-radius:12px; background:#fff; color:#555; padding:6px 10px; }
 </style>
 
 <script>
   (function () {
     var me = document.currentScript;
     var box = (me && me.previousElementSibling && me.previousElementSibling.previousElementSibling) || document.querySelector('.nw');
-    var txt = box.querySelector('.txt');
-    var pick = box.querySelector('input[type=color]');
-    var KT = 'nwText', KC = 'nwColor';
-    var blockedKeys = Object.create(null);
-    function warnStorage() {
-      if (box.querySelector('[data-widget-storage-warning]')) return;
-      var warning = document.createElement('p');
-      warning.dataset.widgetStorageWarning = '';
-      warning.setAttribute('role', 'alert');
-      warning.textContent = '小组件原始数据无法读取或格式不受支持，已暂停相关保存以保护旧数据。请先备份，再修复或明确重置。';
-      warning.style.cssText = 'padding:8px;color:#9a4b3b;font-size:12px;';
-      box.insertBefore(warning, box.firstChild);
+    var txt = box.querySelector('.txt'), pick = box.querySelector('input[type=color]');
+    var KT = 'nwText', KC = 'nwColor', storageReadable = true, warning = null;
+    function showWarning() {
+      if (!warning) {
+        warning = document.createElement('div'); warning.className = 'nw-storage-warning';
+        var text = document.createElement('span');
+        text.textContent = '竖排文字组件数据无法读取，已暂停文字和颜色保存。请先导出备份，再明确重置。';
+        var reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '明确重置组件数据';
+        reset.addEventListener('click', function () {
+          if (!confirm('这会删除本机保存的竖排文字和颜色，且不可撤销。建议先导出备份。确定重置吗？')) return;
+          try {
+            localStorage.removeItem(KT); localStorage.removeItem(KC);
+            storageReadable = true; txt.contentEditable = 'true'; pick.disabled = false;
+            txt.textContent = '写点什么吧'; box.style.setProperty('--panel', '#b9dce4'); pick.value = '#b9dce4';
+            warning.remove(); warning = null;
+          } catch (e) { text.textContent = '重置失败：浏览器未能删除组件数据。'; }
+        });
+        warning.append(text, reset); box.append(warning);
+      }
+      txt.contentEditable = 'false'; pick.disabled = true;
     }
     function save(k, v) {
-      if (blockedKeys[k]) { warnStorage(); return false; }
-      try { localStorage.setItem(k, v); return true; }
-      catch (e) { warnStorage(); return false; }
-    }
-    function load(k, validate) {
-      try {
-        var value = localStorage.getItem(k);
-        if (value !== null && validate && !validate(value)) { blockedKeys[k] = true; warnStorage(); return null; }
-        return value;
-      } catch (e) { blockedKeys[k] = true; warnStorage(); return null; }
+      if (!storageReadable) return;
+      try { localStorage.setItem(k, v); }
+      catch (e) { storageReadable = false; showWarning(); }
     }
     try {
-      var t = load(KT);
-      var c = load(KC, function (v) { return /^#[0-9a-f]{6}$/i.test(v); });
-      txt.textContent = (t !== null) ? t : '写点什么吧';
-      if (c) { box.style.setProperty('--panel', c); pick.value = c; }
-    } catch (e) { txt.textContent = '写点什么吧'; }
+      var t = localStorage.getItem(KT), c = localStorage.getItem(KC);
+      if (t !== null) txt.textContent = t;
+      if (c !== null) {
+        if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error('invalid color');
+        box.style.setProperty('--panel', c); pick.value = c;
+      }
+    } catch (e) { storageReadable = false; showWarning(); }
 
-    // 换行：只插一个换行符，避免安卓上插入多余的空行
     txt.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); document.execCommand('insertText', false, '\n'); }
     });
-    // 粘贴：只保留纯文字，不带别处的字体和颜色
     txt.addEventListener('paste', function (e) {
       e.preventDefault();
       var s = (e.clipboardData || window.clipboardData).getData('text');
       document.execCommand('insertText', false, s);
     });
     txt.addEventListener('input', function () {
-      if (txt.innerHTML === '<br>') txt.innerHTML = '';   // 删光后让提示字出现
+      if (txt.innerHTML === '<br>') txt.innerHTML = '';
       save(KT, txt.innerText.replace(/\n$/, ''));
     });
     pick.addEventListener('input', function () {
+      if (!storageReadable) return;
       box.style.setProperty('--panel', pick.value);
       save(KC, pick.value);
     });
