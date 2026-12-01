@@ -135,7 +135,7 @@ test('malformed Gomoku storage is preserved until explicit reset', async ({ page
   await expect(page.locator('#app-gomoku .gm-undo')).toBeDisabled();
   await expect(page.locator('#app-gomoku .gm-restart')).toBeDisabled();
 
-  await page.locator('#app-gomoku .gm-board .gm-cell').first().click();
+  await page.locator('#app-gomoku .gm-board .gm-cell').first().evaluate(el => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   expect(await page.evaluate(() => localStorage.getItem('snowfall-gomoku-v1'))).toBe(damaged);
 
   page.once('dialog', dialog => dialog.accept());
