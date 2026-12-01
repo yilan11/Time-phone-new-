@@ -254,7 +254,7 @@ function build(){
 
  /* ---------- 备份 ---------- */
  // Include main app domains plus standalone widget keys and the theater page's mirrored storage.
- const OURS=/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes|pw|pl|dc|ntText$|nw|wk|rain_theater_studio_v1$|theater_theme$)/i;
+ const OURS=/^(little-phone|snowfall|snow-|calendar|schedule\\.|gomoku|tarot|wallet|music|profiles|notes|pw|pl|dc|ntText$|nw|wk|rain_theater_studio_v1$|theater_theme$)/i;
  const SECRET=/api-v1$|mcp-v1$|presets-v1$/;
  const API_SECRET_KEYS=new Set(['little-phone-api-v1','snowfall-sub-api-v1','snowfall-image-api-v1','snowfall-voice-api-v1']);
  const PHOTO_DB='snowfall-calendar-photo-v1',PHOTO_STORE='images',PHOTO_KEY='background';
