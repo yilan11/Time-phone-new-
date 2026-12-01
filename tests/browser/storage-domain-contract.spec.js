@@ -608,3 +608,20 @@ test('malformed wallet storage is preserved until explicit reset', async ({ page
   }))).toEqual({ readable: true, raw: null });
 });
 
+
+test('malformed profile storage blocks every profile write until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-profile-records';
+  await page.addInitScript(value => localStorage.setItem('snowfall-char-profiles-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('profiles'));
+  await expect(page.locator('#profiles .profile-storage-warning')).toBeVisible();
+  await expect(page.locator('#profileCreate')).toBeDisabled();
+  await expect(page.locator('#profileImport')).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#profiles .profile-storage-reset').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('snowfall-char-profiles-v1'))).toBeNull();
+  await expect(page.locator('#profileCreate')).toBeEnabled();
+});
+
