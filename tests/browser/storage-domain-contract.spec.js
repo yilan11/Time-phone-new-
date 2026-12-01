@@ -710,3 +710,17 @@ test('weekly check-in widget blocks malformed week records until explicit reset'
   expect(reset).toEqual({ title: null, week: null });
 });
 
+
+test('diamond collage widget preserves invalid photo data until explicit reset', async ({ page }) => {
+  const damaged = 'not-an-image-data-url';
+  await page.addInitScript(value => localStorage.setItem('dcImg1', value), damaged);
+  await page.goto('/widgets/dc.html');
+  await expect(page.locator('.dc-storage-warning')).toBeVisible();
+  await expect(page.locator('.photo input').first()).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('dcImg1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.dc-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('dcImg1'))).toBeNull();
+});
+
