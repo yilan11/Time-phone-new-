@@ -739,3 +739,18 @@ test('polaroid widget preserves invalid photo data until explicit reset', async 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('plImg2'))).toBeNull();
 });
 
+
+test('two-person card widget preserves invalid photo data until explicit reset', async ({ page }) => {
+  const damaged = 'not-an-image-data-url';
+  await page.addInitScript(value => localStorage.setItem('pwImg1', value), damaged);
+  await page.goto('/widgets/pw.html');
+  await expect(page.locator('.pw-storage-warning')).toBeVisible();
+  await expect(page.locator('.photo input').first()).toBeDisabled();
+  await expect(page.locator('.nm').first()).not.toHaveAttribute('contenteditable', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('pwImg1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.pw-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('pwImg1'))).toBeNull();
+});
+
