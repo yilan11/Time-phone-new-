@@ -140,6 +140,7 @@
         day.classList.toggle('on', done[i] === '1');
         save(weekKey, done.join('')); count();
       });
+      if (!storageReadable) day.style.pointerEvents = 'none';
       row.appendChild(day);
     });
     count();
