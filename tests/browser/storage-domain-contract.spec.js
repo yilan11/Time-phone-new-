@@ -228,6 +228,23 @@ test('tarot history, daily draw, custom spreads and flip mode survive boot', asy
     .toMatchObject(interp);
 });
 
+test('calendar malformed preferences remain untouched until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-calendar-preferences';
+  await page.addInitScript(value => localStorage.setItem('schedule.calendar.preferences.v1', value), damaged);
+  await page.goto('/calendar.html');
+  await expect(page.locator('#calendarStorageWarning')).toBeVisible();
+  const saved = await page.evaluate(() => savePrefs({
+    version: 1, caption: 'replacement', manualDate: null, decorations: {}
+  }));
+  expect(saved).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#calendarStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBeNull();
+  await expect(page.locator('#calendarStorageWarning')).toHaveCount(0);
+});
+
 test('theater startup keeps user files while recovering interrupted work', async ({ page }) => {
   const fixture = {
     files: [{ id: 'user-file-fixture', title: 'User-authored file', description: 'Must remain intact', category: '用户分类' }],
