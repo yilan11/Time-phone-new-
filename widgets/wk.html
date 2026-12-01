@@ -10,6 +10,7 @@
   .wk {
     --line: #555;      /* 线条颜色 */
     --ink: #555;       /* 字的颜色 */
+    position: relative;
     width: 100%;
     height: 100%;
     min-height: 90px;
@@ -72,62 +73,75 @@
     transform: rotate(45deg);
   }
   .wk .today b { border-bottom: 1.2px solid var(--line); }
+  .wk-storage-warning { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:12px; box-sizing:border-box; background:rgba(255,255,255,.96); color:#555; font-size:12px; line-height:1.6; text-align:center; }
+  .wk-storage-warning button { border:1px solid #bbb; border-radius:12px; background:#fff; color:#555; padding:6px 10px; }
 </style>
 
 <script>
   (function () {
     var root = document.getElementById('wk');
-    var blockedKeys = Object.create(null);
-    function warnStorage() {
-      if (root.querySelector('[data-widget-storage-warning]')) return;
-      var warning = document.createElement('p');
-      warning.dataset.widgetStorageWarning = '';
-      warning.setAttribute('role', 'alert');
-      warning.textContent = '小组件原始数据无法读取或格式不受支持，已暂停相关保存以保护旧数据。请先备份，再修复或明确重置。';
-      warning.style.cssText = 'padding:8px;color:#9a4b3b;font-size:12px;';
-      root.insertBefore(warning, root.firstChild);
-    }
-    function save(k, v) {
-      if (blockedKeys[k]) { warnStorage(); return false; }
-      try { localStorage.setItem(k, v); return true; }
-      catch (e) { warnStorage(); return false; }
-    }
-    function load(k, validate) {
-      try {
-        var value = localStorage.getItem(k);
-        if (value !== null && validate && !validate(value)) { blockedKeys[k] = true; warnStorage(); return null; }
-        return value;
-      } catch (e) { blockedKeys[k] = true; warnStorage(); return null; }
-    }
-
-
-    // 标题可改
-    var t = root.querySelector('.title'), tv = load('wkTitle');
-    if (tv) t.innerText = tv;
-    t.addEventListener('input', function () { save('wkTitle', t.innerText); });
-    t.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); t.blur(); } });
-
-    // 本周一的日期当作这周的编号，换周自动清空
+    var title = root.querySelector('.title'), row = document.getElementById('wkRow');
+    var storageReadable = true, warning = null, done = [];
     var now = new Date(), wd = (now.getDay() + 6) % 7;
     var mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
     var weekKey = 'wkDone-' + mon.getFullYear() + '-' + (mon.getMonth() + 1) + '-' + mon.getDate();
-    var done = (load(weekKey, function (v) { return /^[01]{7}$/.test(v); }) || '0000000').split('');
-    var names = ['一', '二', '三', '四', '五', '六', '日'], row = document.getElementById('wkRow');
-
+    var names = ['一', '二', '三', '四', '五', '六', '日'];
+    function showWarning() {
+      if (!warning) {
+        warning = document.createElement('div'); warning.className = 'wk-storage-warning';
+        var text = document.createElement('span');
+        text.textContent = '每周打卡数据无法读取，已暂停标题和打卡保存。请先导出备份，再明确重置。';
+        var reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '明确重置打卡数据';
+        reset.addEventListener('click', function () {
+          if (!confirm('这会删除本机保存的打卡标题和所有周记录，且不可撤销。建议先导出备份。确定重置吗？')) return;
+          try {
+            var keys = [];
+            for (var i = 0; i < localStorage.length; i++) {
+              var key = localStorage.key(i);
+              if (key === 'wkTitle' || (key && key.indexOf('wkDone-') === 0)) keys.push(key);
+            }
+            keys.forEach(function (key) { localStorage.removeItem(key); });
+            storageReadable = true; title.contentEditable = 'true';
+            title.textContent = '早睡打卡'; done = Array(7).fill('0');
+            row.querySelectorAll('.day').forEach(function (d) { d.classList.remove('on'); d.style.pointerEvents = ''; });
+            warning.remove(); warning = null; count();
+          } catch (e) { text.textContent = '重置失败：浏览器未能删除打卡数据。'; }
+        });
+        warning.append(text, reset); root.append(warning);
+      }
+      title.contentEditable = 'false';
+      row.querySelectorAll('.day').forEach(function (d) { d.style.pointerEvents = 'none'; });
+    }
+    function save(key, value) {
+      if (!storageReadable) return;
+      try { localStorage.setItem(key, value); }
+      catch (e) { storageReadable = false; showWarning(); }
+    }
     function count() {
       document.getElementById('wkCount').textContent = done.filter(function (x) { return x === '1'; }).length + ' / 7';
     }
-    names.forEach(function (n, i) {
-      var d = document.createElement('div');
-      d.className = 'day' + (done[i] === '1' ? ' on' : '') + (i === wd ? ' today' : '');
-      d.innerHTML = '<span class="dot"></span><b>' + n + '</b>';
-      d.addEventListener('click', function () {
+    try {
+      var titleValue = localStorage.getItem('wkTitle');
+      var weekValue = localStorage.getItem(weekKey);
+      if (titleValue !== null) title.innerText = titleValue;
+      if (weekValue !== null && !/^[01]{7}$/.test(weekValue)) throw new Error('invalid weekly record');
+      done = (weekValue === null ? '0000000' : weekValue).split('');
+    } catch (e) { storageReadable = false; done = '0000000'.split(''); showWarning(); }
+
+    title.addEventListener('input', function () { save('wkTitle', title.innerText); });
+    title.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); title.blur(); } });
+    names.forEach(function (name, i) {
+      var day = document.createElement('div');
+      day.className = 'day' + (done[i] === '1' ? ' on' : '') + (i === wd ? ' today' : '');
+      day.innerHTML = '<span class="dot"></span><b>' + name + '</b>';
+      day.addEventListener('click', function () {
+        if (!storageReadable) return;
         done[i] = done[i] === '1' ? '0' : '1';
-        d.classList.toggle('on', done[i] === '1');
-        save(weekKey, done.join(''));
-        count();
+        day.classList.toggle('on', done[i] === '1');
+        save(weekKey, done.join('')); count();
       });
-      row.appendChild(d);
+      if (!storageReadable) day.style.pointerEvents = 'none';
+      row.appendChild(day);
     });
     count();
   })();
