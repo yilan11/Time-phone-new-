@@ -77,7 +77,7 @@
  function readTheme(given){
   let raw=given;
   if(raw===undefined){
-   try{const stored=localStorage.getItem(key);if(stored!==null){raw=JSON.parse(stored);if(!validThemeEnvelope(raw))throw new Error('invalid theme storage')}}catch{storageReadable=false;raw={};}
+   try{const stored=localStorage.getItem(key);if(stored===null)raw={};else{raw=JSON.parse(stored);if(!validThemeEnvelope(raw))throw new Error('invalid theme storage')}}catch{storageReadable=false;raw={};}
   }
   const wallpaper=dataImage(raw.wallpaper,imageKinds.wall)?raw.wallpaper:'';
   const bg=color(raw.bg)||raw.bg==='custom'&&wallpaper?raw.bg:'wallpaper';
