@@ -26,8 +26,8 @@ function markStorageIssue(k){
 function resetStorage(k){
  try{localStorage.removeItem(k);storageIssues.delete(k);const node=document.getElementById('settingsStorageWarning');if(node&&!storageIssues.size){node.hidden=true;node.textContent=''}return true}catch{return false}
 }
-function readLog(){try{return JSON.parse(localStorage.getItem(LOG_KEY))||[]}catch{return[]}}
-function addLog(kind,text){try{const list=readLog();list.push({t:Date.now(),kind,text:String(text).slice(0,800)});localStorage.setItem(LOG_KEY,JSON.stringify(list.slice(-200)))}catch{}}
+function readLog(){try{const raw=localStorage.getItem(LOG_KEY);if(raw===null)return[];const value=JSON.parse(raw);if(!validStored(LOG_KEY,value)){markStorageIssue(LOG_KEY);return[]}return value}catch{markStorageIssue(LOG_KEY);return[]}}
+function addLog(kind,text){try{if(!storageReadable(LOG_KEY)){markStorageIssue(LOG_KEY);return}const list=readLog();list.push({t:Date.now(),kind,text:String(text).slice(0,800)});localStorage.setItem(LOG_KEY,JSON.stringify(list.slice(-200)))}catch{}}
 window.snowLog=addLog;
 window.addEventListener('error',e=>{if(e.message)addLog('错误',e.message+(e.filename?' @ '+e.filename.split('/').pop()+':'+e.lineno:''))});
 window.addEventListener('unhandledrejection',e=>addLog('异步错误',e.reason&&e.reason.message||e.reason));
@@ -126,14 +126,14 @@ function build(){
    <label>自定义时间<input type="datetime-local" id="setTimeValue"></label>
    <label class="remember"><input type="checkbox" id="setTimeFlow">从设定那一刻起让时间继续走</label>
   </div>
-  <button type="button" class="set-save" id="setTimeSave">保存</button>
+  <button type="button" class="set-save" id="setTimeSave">保存</button><button type="button" class="secondary" id="setTimeReset">恢复默认时间设置</button>
   <p class="hint" id="setTimeStatus" role="status"></p>
   <p class="hint">状态栏、桌面时钟和聊天里角色知道的时间都会跟着这里。</p>
  </div>
 </section>
 <section class="set-view scroll" data-v="statusbar" hidden>
  <div class="api-form">
-  <label class="set-switch-row"><span><b>显示顶部状态栏</b><small>关闭后，屏幕最上面那一行时间和信号就会消失。</small></span><input type="checkbox" id="setStatusShow"></label>
+  <label class="set-switch-row"><span><b>显示顶部状态栏</b><small>关闭后，屏幕最上面那一行时间和信号就会消失。</small></span><input type="checkbox" id="setStatusShow"></label><button type="button" class="secondary" id="setStatusReset">恢复默认状态栏设置</button>
   <p class="hint">状态栏的样子可以在「主题 → 桌面美化 → 分区 CSS → 状态栏」里改。</p>
  </div>
 </section>
@@ -154,7 +154,7 @@ function build(){
  <p class="hint" id="setLogStatus"></p><div id="setLogList" class="set-log"></div>
 </section>
 <section class="set-view scroll" data-v="mcp" hidden><div id="setMcpHost"></div></section>`;
- old.after(wrap);old.hidden=true;old.classList.add('set-old');
+ old.after(wrap);old.hidden=true;old.classList.add('set-old');const storageWarning=el('p','hint');storageWarning.id='settingsStorageWarning';storageWarning.setAttribute('role','alert');storageWarning.hidden=true;wrap.querySelector('[data-v="main"]').prepend(storageWarning);
  // 文字 API：搬入原表单，加上供应商、拉取模型、预设、测试
  const form=$('apiForm');const host=$('setTextHost');host.append(form);
  const st=$('apiStatus');
@@ -179,7 +179,7 @@ function build(){
  let view='main';
  const backBtn=header.querySelector('.back');
  function show(v){view=v;wrap.querySelectorAll('.set-view').forEach(s=>s.hidden=s.dataset.v!==v);title.textContent=v==='main'?'设置':v==='profile'?'个人资料':v==='data'?'备份导入与导出':v==='log'?'报错日志':v==='mcp'?'MCP 工具':v==='time'?'时间':v==='statusbar'?'顶部状态栏':KIND_NAME[v];
-  if(v==='main')renderMain();if(v==='log')renderLog();if(v==='profile')fillProfile();if(v==='text')renderPresets('text');if(v==='time')fillTime();if(v==='statusbar')$('setStatusShow').checked=statusShown();
+  if(v==='main')renderMain();if(v==='log')renderLog();if(v==='profile')fillProfile();if(v==='text')renderPresets('text');if(v==='time')fillTime();if(v==='statusbar'){$('setStatusShow').checked=statusShown();$('setStatusShow').disabled=!storageReadable(STATUS_KEY)}
   const sec=wrap.querySelector(`[data-v="${v}"]`);if(sec)sec.scrollTop=0}
  wrap.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)show(b.dataset.view)});
  backBtn.addEventListener('click',e=>{if(view!=='main'){e.preventDefault();e.stopImmediatePropagation();show('main')}},true);
@@ -231,7 +231,7 @@ function build(){
    try{checkUrl(clean(f.base.value));const ids=await listModels(f.base.value,f.key.value.trim());const m=f.model.value.trim();s.textContent='连接成功，密钥可用'+(m?(ids.includes(m)?'，模型「'+m+'」存在。':'，但列表里没找到模型「'+m+'」，请检查。'):'。')+'（没有真的生成'+(kind==='image'?'图片':kind==='sub'?'文字':'语音')+'，不扣费）'}
    catch(err){s.textContent='测试失败：'+err.message;addLog(KIND_NAME[kind],err.message)}finally{e.target.disabled=false}});
   f.querySelector('.set-preset').addEventListener('click',()=>savePreset(kind,{provider:f.provider.value,base:clean(f.base.value),key:f.key.value.trim(),model:f.model.value.trim(),voice:f.voice?f.voice.value.trim():undefined},s));
-  f.querySelector('.set-off').addEventListener('click',()=>{if(!confirm('清除'+KIND_NAME[kind]+'的设置？'))return;localStorage.removeItem(CFG_KEY[kind]);f.reset();fillProviders(f.provider,kind,'');s.textContent='已清除。'});
+  f.querySelector('.set-off').addEventListener('click',()=>{if(!confirm('清除'+KIND_NAME[kind]+'的设置？'))return;if(!resetStorage(CFG_KEY[kind])){s.textContent='清除失败，原始数据未更改。';return}f.reset();fillProviders(f.provider,kind,'');s.textContent='已清除。';f.querySelectorAll('input,select,button').forEach(control=>control.disabled=false)});
   renderPresets(kind);
  });
 
@@ -239,11 +239,11 @@ function build(){
  function fillTime(){const t=timeCfg();$('setTimeAware').checked=t.aware;$('setTimeCustom').hidden=t.aware;$('setTimeFlow').checked=t.flow;
   const d=window.snowTime.now();const pad=n=>String(n).padStart(2,'0');$('setTimeValue').value=t.custom&&!t.aware?`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`:(t.custom||`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);$('setTimeStatus').textContent=''}
  $('setTimeAware').addEventListener('change',e=>{$('setTimeCustom').hidden=e.target.checked});
- $('setTimeSave').addEventListener('click',()=>{const aware=$('setTimeAware').checked,custom=$('setTimeValue').value;
+ $('setTimeReset').addEventListener('click',()=>{if(!confirm('恢复默认真实时间设置？这会清除当前时间配置。'))return;if(resetStorage(TIME_KEY)){fillTime();if(window.snowClock)window.snowClock()}});\n $('setTimeSave').addEventListener('click',()=>{const aware=$('setTimeAware').checked,custom=$('setTimeValue').value;
   if(!aware&&(!custom||isNaN(new Date(custom).getTime()))){$('setTimeStatus').textContent='请选一个自定义时间。';return}
   if(jset(TIME_KEY,{aware,custom,flow:$('setTimeFlow').checked,setAt:Date.now()})){$('setTimeStatus').textContent=aware?'已保存：使用真实时间。':'已保存：现在是 '+window.snowTime.now().toLocaleString('zh-CN',{hour12:false})+'。';if(window.snowClock)window.snowClock()}});
  /* 状态栏 */
- $('setStatusShow').addEventListener('change',e=>{jset(STATUS_KEY,{show:e.target.checked});applyStatus()});
+ $('setStatusShow').addEventListener('change',e=>{if(jset(STATUS_KEY,{show:e.target.checked}))applyStatus();else e.target.checked=statusShown()});\n $('setStatusReset').addEventListener('click',()=>{if(!confirm('恢复默认显示顶部状态栏？这会清除当前状态栏配置。'))return;if(resetStorage(STATUS_KEY)){$('setStatusShow').disabled=false;$('setStatusShow').checked=true;applyStatus()}});
  /* 预设 */
  function savePreset(kind,p,s){if(!p.base||!p.model){s.textContent='URL 和模型填好后才能设为预设。';return}const name=prompt('给这个预设起个名字',(p.provider||'')+' '+p.model);if(!name||!name.trim())return;const all=jget(PRESET_KEY,{});const list=(all[kind]||[]).filter(x=>x.name!==name.trim());list.push({...p,name:name.trim().slice(0,30)});all[kind]=list.slice(-20);if(jset(PRESET_KEY,all)){s.textContent='已存为预设「'+name.trim()+'」。';renderPresets(kind)}}
  function renderPresets(kind){const f=kind==='text'?form:$('f-'+kind);const box=f.querySelector('.set-presets');box.replaceChildren();const list=(jget(PRESET_KEY,{})[kind])||[];if(!list.length)return;box.append(el('small','','我的预设（点名字套用，再点「保存」）'));
@@ -286,7 +286,7 @@ function build(){
  function renderLog(){const box=$('setLogList');box.replaceChildren();const list=readLog().slice().reverse();$('setLogStatus').textContent=list.length?'共 '+list.length+' 条，最新的在上面。最多保留 200 条。':'还没有报错记录。';
   list.forEach(x=>{const d=el('div','set-log-item');d.append(el('small','',new Date(x.t).toLocaleString('zh-CN',{hour12:false})+' · '+x.kind),el('div','',x.text));box.append(d)})}
  $('setLogCopy').addEventListener('click',async()=>{const txt=readLog().map(x=>new Date(x.t).toLocaleString('zh-CN',{hour12:false})+' ['+x.kind+'] '+x.text).join('\n')||'（空）';try{await navigator.clipboard.writeText(txt);$('setLogStatus').textContent='已复制，可以直接粘贴发给我。'}catch{prompt('长按全选复制：',txt)}});
- $('setLogClear').addEventListener('click',()=>{if(!confirm('清空全部报错日志？'))return;localStorage.removeItem(LOG_KEY);renderLog()});
+ $('setLogClear').addEventListener('click',()=>{if(!confirm('清空全部报错日志？'))return;if(!resetStorage(LOG_KEY)){$('setLogStatus').textContent='清空失败，原始日志未更改。';return}renderLog()});
 
  // 原 apiStatus 失败也记一笔
  new MutationObserver(()=>{const t=st.textContent;if(/失败|未保存/.test(t))addLog('文字 API',t)}).observe(st,{childList:true,characterData:true,subtree:true});
