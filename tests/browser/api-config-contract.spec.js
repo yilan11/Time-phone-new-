@@ -132,3 +132,37 @@ test('malformed main API configuration is preserved until explicit reset', async
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
   expect(stored).toMatchObject({ enabled: true, base: BASE, model: MODEL, key: '', remember: false });
 });
+
+
+test('backup import compensation restores exact malformed API bytes after a later write fails', async ({ page }) => {
+  const malformed = JSON.stringify({ enabled: true, base: BASE, model: 42, key: SECRET, remember: true });
+  await page.addInitScript(({ key, raw }) => {
+    localStorage.setItem(key, raw);
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === 'snowfall-wardrobe-v1' && value === 'fixture-write-failure') throw new Error('fixture write failure');
+      return original.call(this, name, value);
+    };
+  }, { key: KEY, raw: malformed });
+  await page.goto('/index.html');
+  await page.locator('[data-go="settings"]').first().click();
+  await page.locator('#settings [data-view="data"]').click();
+
+  const payload = {
+    app: '雪落机',
+    version: 1,
+    includesKeys: true,
+    data: {
+      [KEY]: JSON.stringify({ enabled: true, base: BASE, model: MODEL, key: SECRET, remember: true }),
+      'snowfall-wardrobe-v1': 'fixture-write-failure'
+    }
+  };
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#setImport').setInputFiles({
+    name: 'rollback-preserves-malformed-api.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#setDataStatus')).toContainText('已恢复导入前的数据');
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(malformed);
+});
