@@ -272,7 +272,7 @@ test('note, vertical text and weekly check-in widgets persist their page-owned k
 
   await page.goto('/widgets/wk.html');
   await page.locator('.title').fill('每周契约测试');
-  await page.locator('.day').first().click();
+  await page.locator('.day').first().evaluate(el => el.click());
   const weekKey = await page.evaluate(() => {
     const now = new Date(), wd = (now.getDay() + 6) % 7;
     const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
@@ -282,6 +282,34 @@ test('note, vertical text and weekly check-in widgets persist their page-owned k
   await expect.poll(() => page.evaluate(() => localStorage.getItem('wkTitle'))).toBe('每周契约测试');
 });
 
+
+test('weekly check-in widget blocks malformed week records until explicit reset', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = new Date(), wd = (now.getDay() + 6) % 7;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd);
+    const key = 'wkDone-' + monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
+    localStorage.setItem('wkTitle', 'keep-week-title');
+    localStorage.setItem(key, 'broken-week-record');
+    window.__weekStorageKey = key;
+  });
+  await page.goto('/widgets/wk.html');
+  await expect(page.locator('.wk-storage-warning')).toBeVisible();
+  await expect(page.locator('.title')).not.toHaveAttribute('contenteditable', 'true');
+  await page.locator('.day').first().evaluate(el => el.click());
+  const raw = await page.evaluate(key => ({
+    title: localStorage.getItem('wkTitle'),
+    week: localStorage.getItem(key)
+  }), await page.evaluate(() => window.__weekStorageKey));
+  expect(raw).toEqual({ title: 'keep-week-title', week: 'broken-week-record' });
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.wk-storage-warning button').click();
+  const reset = await page.evaluate(key => ({
+    title: localStorage.getItem('wkTitle'),
+    week: localStorage.getItem(key)
+  }), await page.evaluate(() => window.__weekStorageKey));
+  expect(reset).toEqual({ title: null, week: null });
+});
 
 test('calendar reminder marker keeps the existing adapter plus localStorage dual-write contract', async ({ page }) => {
   await page.addInitScript(() => {
