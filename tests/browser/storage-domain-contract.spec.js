@@ -123,6 +123,43 @@ test('malformed profile storage is preserved and not overwritten on boot', async
     .toBe('{malformed-profile-json');
 });
 
+test('music saves preserve unknown top-level storage fields', async ({ page }) => {
+  const original = { api: '', cookie: '', user: null, queue: [], index: -1, futureMusicField: { keep: true } };
+  await page.addInitScript(value => localStorage.setItem('snowfall-music-v1', JSON.stringify(value)), original);
+  await page.goto('/index.html');
+  const state = await page.evaluate(() => window.snowfallMusic.state);
+  expect(state.futureMusicField).toEqual({ keep: true });
+  await page.evaluate(() => window.snowfallMusic.playList([{ id: 101, name: 'Fixture', artist: 'Test' }]));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('snowfall-music-v1')));
+  expect(saved.futureMusicField).toEqual({ keep: true });
+});
+
+test('malformed music storage is preserved and all music writes stay blocked until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-music-json';
+  await page.addInitScript(value => localStorage.setItem('snowfall-music-v1', value), damaged);
+  await page.goto('/index.html');
+  await page.evaluate(() => go('app-music'));
+  await expect(page.locator('#app-music .music-setup')).toBeVisible();
+  await expect(page.locator('#app-music .music-setup .music-status')).toContainText('已暂停所有写入');
+  await expect(page.locator('#app-music .music-setup button', { hasText: '明确重置音乐数据' })).toBeVisible();
+
+  const blocked = await page.evaluate(() => {
+    window.snowfallMusic.playList([{ id: 202, name: 'Should not persist', artist: 'Fixture' }]);
+    return {
+      readable: window.snowfallMusic.storageReadable,
+      raw: localStorage.getItem('snowfall-music-v1')
+    };
+  });
+  expect(blocked).toEqual({ readable: false, raw: damaged });
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#app-music .music-setup button', { hasText: '明确重置音乐数据' }).click();
+  await expect.poll(() => page.evaluate(() => ({
+    readable: window.snowfallMusic.storageReadable,
+    raw: localStorage.getItem('snowfall-music-v1')
+  }))).toEqual({ readable: true, raw: null });
+});
+
 test('unsupported wallet schema version is not eagerly overwritten', async ({ page }) => {
   const unsupported = JSON.stringify({ version: 99, balance: 999999, transactions: [], cards: [] });
   await page.goto('/index.html');
