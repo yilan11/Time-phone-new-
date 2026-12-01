@@ -162,7 +162,7 @@ test('failed multi-key restore rolls back earlier writes instead of leaving a mi
   await page.goto('/index.html');
   await page.evaluate(({ worldKey, memoryKey }) => {
     localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'old-world', name: '旧世界书' }] }));
-    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: [{ id: 'old-memory', text: '旧记忆' }] } }));
+    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: { core: '旧记忆', mems: [], bookmark: { text: '', at: 0 }, events: [], sumAt: 0 } }, settings: { auto: true, every: 20 } }));
   }, { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
   await page.reload();
   await openBackupView(page);
@@ -185,7 +185,7 @@ test('failed multi-key restore rolls back earlier writes instead of leaving a mi
     includesKeys: true,
     data: {
       [WORLD_KEY]: JSON.stringify({ books: [{ id: 'new-world', name: '新世界书' }] }),
-      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: [{ id: 'new-memory', text: '新记忆' }] } })
+      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: { core: '新记忆', mems: [], bookmark: { text: '', at: 0 }, events: [], sumAt: 0 } }, settings: { auto: true, every: 20 } })
     }
   };
   page.on('dialog', dialog => dialog.accept());
@@ -209,7 +209,7 @@ test('restore reports exact keys when a rollback write also fails', async ({ pag
   await page.goto('/index.html');
   await page.evaluate(({ worldKey, memoryKey }) => {
     localStorage.setItem(worldKey, JSON.stringify({ books: [{ id: 'old-world', name: '旧世界书' }] }));
-    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: [{ id: 'old-memory', text: '旧记忆' }] } }));
+    localStorage.setItem(memoryKey, JSON.stringify({ roles: { old: { core: '旧记忆', mems: [], bookmark: { text: '', at: 0 }, events: [], sumAt: 0 } }, settings: { auto: true, every: 20 } }));
   }, { worldKey: WORLD_KEY, memoryKey: 'snowfall-memory-v1' });
   await page.reload();
   await openBackupView(page);
@@ -237,7 +237,7 @@ test('restore reports exact keys when a rollback write also fails', async ({ pag
     includesKeys: true,
     data: {
       [WORLD_KEY]: JSON.stringify({ books: [{ id: 'new-world', name: '新世界书' }] }),
-      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: [{ id: 'new-memory', text: '新记忆' }] } })
+      'snowfall-memory-v1': JSON.stringify({ roles: { fresh: { core: '新记忆', mems: [], bookmark: { text: '', at: 0 }, events: [], sumAt: 0 } }, settings: { auto: true, every: 20 } })
     }
   };
   page.on('dialog', dialog => dialog.accept());
