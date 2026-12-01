@@ -359,12 +359,14 @@ async function ensureTarotStorage(){
    if(!found){
     try{
      const raw=localStorage.getItem(k);
-     if(raw!==null&&raw!==''){
+     if(raw!==null){
       if(k==='tarot_flip_v1'&&(raw==='manual'||raw==='auto'))value=raw;
       else value=JSON.parse(raw);
+      found=true;
      }
     }catch(e){tarotStorageReadable=false;tarotStorageIssue='本地存储读取失败或 JSON 损坏：'+k;break}
    }
+   if(!found)value=tarotDefaults[k];
    if(!validTarotValue(k,value)){tarotStorageReadable=false;tarotStorageIssue='数据结构无法识别：'+k;break}
    tarotCache.set(k,value);
   }
