@@ -239,11 +239,13 @@ function build(){
  function fillTime(){const t=timeCfg();$('setTimeAware').checked=t.aware;$('setTimeCustom').hidden=t.aware;$('setTimeFlow').checked=t.flow;
   const d=window.snowTime.now();const pad=n=>String(n).padStart(2,'0');$('setTimeValue').value=t.custom&&!t.aware?`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`:(t.custom||`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);$('setTimeStatus').textContent=''}
  $('setTimeAware').addEventListener('change',e=>{$('setTimeCustom').hidden=e.target.checked});
- $('setTimeReset').addEventListener('click',()=>{if(!confirm('恢复默认真实时间设置？这会清除当前时间配置。'))return;if(resetStorage(TIME_KEY)){fillTime();if(window.snowClock)window.snowClock()}});\n $('setTimeSave').addEventListener('click',()=>{const aware=$('setTimeAware').checked,custom=$('setTimeValue').value;
+ $('setTimeReset').addEventListener('click',()=>{if(!confirm('恢复默认真实时间设置？这会清除当前时间配置。'))return;if(resetStorage(TIME_KEY)){fillTime();if(window.snowClock)window.snowClock()}});
+ $('setTimeSave').addEventListener('click',()=>{const aware=$('setTimeAware').checked,custom=$('setTimeValue').value;
   if(!aware&&(!custom||isNaN(new Date(custom).getTime()))){$('setTimeStatus').textContent='请选一个自定义时间。';return}
   if(jset(TIME_KEY,{aware,custom,flow:$('setTimeFlow').checked,setAt:Date.now()})){$('setTimeStatus').textContent=aware?'已保存：使用真实时间。':'已保存：现在是 '+window.snowTime.now().toLocaleString('zh-CN',{hour12:false})+'。';if(window.snowClock)window.snowClock()}});
  /* 状态栏 */
- $('setStatusShow').addEventListener('change',e=>{if(jset(STATUS_KEY,{show:e.target.checked}))applyStatus();else e.target.checked=statusShown()});\n $('setStatusReset').addEventListener('click',()=>{if(!confirm('恢复默认显示顶部状态栏？这会清除当前状态栏配置。'))return;if(resetStorage(STATUS_KEY)){$('setStatusShow').disabled=false;$('setStatusShow').checked=true;applyStatus()}});
+ $('setStatusShow').addEventListener('change',e=>{if(jset(STATUS_KEY,{show:e.target.checked}))applyStatus();else e.target.checked=statusShown()});
+ $('setStatusReset').addEventListener('click',()=>{if(!confirm('恢复默认显示顶部状态栏？这会清除当前状态栏配置。'))return;if(resetStorage(STATUS_KEY)){$('setStatusShow').disabled=false;$('setStatusShow').checked=true;applyStatus()}});
  /* 预设 */
  function savePreset(kind,p,s){if(!p.base||!p.model){s.textContent='URL 和模型填好后才能设为预设。';return}const name=prompt('给这个预设起个名字',(p.provider||'')+' '+p.model);if(!name||!name.trim())return;const all=jget(PRESET_KEY,{});const list=(all[kind]||[]).filter(x=>x.name!==name.trim());list.push({...p,name:name.trim().slice(0,30)});all[kind]=list.slice(-20);if(jset(PRESET_KEY,all)){s.textContent='已存为预设「'+name.trim()+'」。';renderPresets(kind)}}
  function renderPresets(kind){const f=kind==='text'?form:$('f-'+kind);const box=f.querySelector('.set-presets');box.replaceChildren();const list=(jget(PRESET_KEY,{})[kind])||[];if(!list.length)return;box.append(el('small','','我的预设（点名字套用，再点「保存」）'));
