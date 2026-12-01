@@ -123,6 +123,17 @@ test('malformed profile storage is preserved and not overwritten on boot', async
     .toBe('{malformed-profile-json');
 });
 
+test('music saves preserve unknown top-level storage fields', async ({ page }) => {
+  const original = { api: '', cookie: '', user: null, queue: [], index: -1, futureMusicField: { keep: true } };
+  await page.addInitScript(value => localStorage.setItem('snowfall-music-v1', JSON.stringify(value)), original);
+  await page.goto('/index.html');
+  const state = await page.evaluate(() => window.snowfallMusic.state);
+  expect(state.futureMusicField).toEqual({ keep: true });
+  await page.evaluate(() => window.snowfallMusic.playList([{ id: 101, name: 'Fixture', artist: 'Test' }]));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('snowfall-music-v1')));
+  expect(saved.futureMusicField).toEqual({ keep: true });
+});
+
 test('malformed music storage is preserved and all music writes stay blocked until explicit reset', async ({ page }) => {
   const damaged = '{damaged-music-json';
   await page.addInitScript(value => localStorage.setItem('snowfall-music-v1', value), damaged);
