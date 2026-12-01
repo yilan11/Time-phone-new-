@@ -7,8 +7,9 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
 - [x] Add browser smoke/contract tests for shell, storage contracts and selected standalone pages (coverage is focused, not exhaustive).
-- [ ] Complete dependency graph: dynamic selectors, inline scripts, CSS URLs/imports and HTML-app routes.
-- [ ] Reconcile the dependency graph against all tracked runtime entrypoints and record generated-vs-manual coverage boundaries.
+- [x] Record bounded dynamic dependency hotspots: same-origin iframe messaging, the theater host bridge, MutationObserver lifecycles, and runtime-generated DOM owners.
+- [x] Reconcile literal resource validation with the runtime hotspot map and record generated-vs-manual coverage boundaries.
+- [ ] Build a mechanically exhaustive graph of every generated selector/template and computed CSS relationship; defer until a concrete selector or module refactor requires it.
 
 ## P1 — ownership and dependency direction
 - [x] Make desktop layout persistence single-owner and protect unrelated V4 widget records with browser regression coverage.
@@ -16,7 +17,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Verify and cover deferred profiles/masks load-order contract.
 - [x] Route theme global CSS reads/writes through the theme owner API with browser coverage.
 - [ ] Continue per-domain schema/version/migration ownership audit; current inventory remains a first-pass contract map.
-- [ ] Add focused preservation/idempotency tests for high-risk startup migrations before changing their behavior (masks, theater, wallet, profiles, music, tarot).
+- [x] Add focused fail-closed preservation tests for high-risk domains (masks/theater, wallet, profiles, music, tarot) on isolated candidate branches; final integration acceptance remains open until those branches are combined and reviewed.
 
 ## P2 — duplicate representations
 - [ ] Trace/canonicalize identical root/assets images after reference audit.
