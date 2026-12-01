@@ -45,6 +45,7 @@ test('theme owner updates global CSS without overwriting other theme fields', as
 test('theme parts JSON import and export use the canonical theme owner API', async ({ page }) => {
   const css = '--theme-accent: #123456;';
   await page.goto('/index.html');
+  await page.waitForFunction(() => typeof window.snowfallTheme?.setGlobalCSS === 'function');
   const setResult = await page.evaluate(value => window.snowfallTheme.setGlobalCSS(value), css);
   expect(setResult).toBe('');
 
