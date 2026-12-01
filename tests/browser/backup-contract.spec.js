@@ -188,12 +188,12 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
   await page.goto('/index.html');
   const originalBytes = [0, 1, 2, 127, 128, 200, 255];
   await page.evaluate(async bytes => {
-    localStorage.setItem('pwImg1', 'data:image/png;base64,fixture-widget-photo');
+    localStorage.setItem('pwImg1', 'data:image/png;base64,AQIDBA==');
     localStorage.setItem('plTxt', '独立小组件文字');
-    localStorage.setItem('dcImg2', 'data:image/webp;base64,fixture-collage');
+    localStorage.setItem('dcImg2', 'data:image/webp;base64,AQIDBA==');
     localStorage.setItem('ntText', '便签内容');
     localStorage.setItem('nwContent', '周计划内容');
-    localStorage.setItem('wkDone-2026-11-30', 'true');
+    localStorage.setItem('wkDone-2026-11-30', '0100000');
     localStorage.setItem('rain_theater_studio_v1', JSON.stringify({
       files: [{ id: 'material-1', name: '剧场素材', content: '完整素材内容', unknownField: { keep: true } }],
       history: [{ id: 'history-1', content: '生成记录' }]
@@ -268,7 +268,7 @@ test('backup round-trips standalone widgets, theater materials, and calendar pho
       photoBytes: blob ? Array.from(new Uint8Array(await blob.arrayBuffer())) : null
     };
   });
-  expect(restored.widget).toBe('data:image/png;base64,fixture-widget-photo');
+  expect(restored.widget).toBe('data:image/png;base64,AQIDBA==');
   expect(restored.theater.files[0].unknownField).toEqual({ keep: true });
   expect(restored.theme).toBe('dark');
   expect(restored.photoType).toBe('image/webp');
