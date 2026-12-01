@@ -127,6 +127,7 @@ test('malformed Gomoku storage is preserved until explicit reset', async ({ page
   const damaged = '{damaged-gomoku-json';
   await page.addInitScript(value => localStorage.setItem('snowfall-gomoku-v1', value), damaged);
   await page.goto('/index.html');
+  await page.evaluate(() => go('app-gomoku'));
   await expect(page.locator('#app-gomoku .gm-board .gm-cell').first()).toBeAttached();
   await expect(page.locator('#app-gomoku .gm-save')).toContainText('已暂停保存');
   await expect(page.locator('#app-gomoku .gm-reset-storage')).toBeVisible();
