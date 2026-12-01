@@ -131,10 +131,10 @@ test('malformed wallet storage is preserved until explicit reset', async ({ page
   await expect(page.locator('#walletContent .wallet-storage-warning')).toBeVisible();
   await expect(page.locator('#walletContent .wallet-storage-warning')).toContainText('已暂停所有写入');
 
-  await page.locator('#walletAmount').fill('10');
-  await page.locator('#walletContent form button[type="submit"]').click();
-  await page.locator('#walletAcknowledge').check();
-  await page.locator('#walletContent form button[type="submit"]').click();
+  const writeResult = await page.evaluate(() => wSave({
+    version: 1, balance: 99999, hidden: false, transactions: [], cards: []
+  }));
+  expect(writeResult).toBe(false);
   expect(await page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'))).toBe(damaged);
 
   page.once('dialog', dialog => dialog.accept());
