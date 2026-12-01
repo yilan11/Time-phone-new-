@@ -99,9 +99,6 @@ test('malformed theme storage blocks all theme writes until explicit reset', asy
   await expect(page.locator('#themeStorageWarning')).toHaveCount(0);
 });
 
-  await expect(page.locator('#tp-desk')).toHaveCount(1);
-
-
 test('malformed theme section storage blocks writes until explicit reset', async ({ page }) => {
   const damaged = '{damaged-theme-parts-json';
   await page.addInitScript(value => localStorage.setItem('snowfall-desktop-parts-v1', value), damaged);

@@ -681,7 +681,6 @@ test('vertical text widget blocks writes when one owned key cannot be read', asy
 });
 
 
-  await page.locator('.day').first().evaluate(el => el.click());
 test('weekly check-in widget blocks malformed week records until explicit reset', async ({ page }) => {
   await page.addInitScript(() => {
     const now = new Date(), wd = (now.getDay() + 6) % 7;
