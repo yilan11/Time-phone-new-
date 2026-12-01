@@ -66,3 +66,21 @@ The original task pool and progress record still described PR #4 as Draft/unmerg
 ### Next bounded work
 
 Continue with the P0 dependency graph completion: inventory dynamic selectors, inline-script references, CSS URLs/imports and HTML-app routes. Keep this as a read-only audit first; do not rename selectors, consolidate CSS, alter iframe routes or change persisted schemas as part of inventory generation. Follow with focused high-risk migration-preservation tests from the P1 task pool.
+
+
+## Fail-closed storage sweep checkpoint — 2026-12-01
+
+- Approved policy applied to isolated domain candidates: malformed or unsupported data is retained byte-for-byte, automatic writes are blocked, and destructive recovery requires an explicit user action. No cross-database atomicity is claimed; backup import uses compensation rollback where supported.
+- Candidate coverage is split by storage owner: masks/theater (#10), worldbook (#11), memory (#12), wardrobe (#13), MCP (#14), standalone widgets (#24 and #34–#39), settings/API (#26 and #28), desktop (#27), music (#29), CSS presets (#30), Gomoku (#31), wallet (#32), profiles (#33), home widgets (#40), tarot (#41), calendar (#42), calendar photo IndexedDB (#43), calendar-snow (#44), theme (#45), notes (#46), and theme parts (#47).
+- Architecture checks and Browser smoke tests passed on the current heads of the active domain candidates listed above. This is per-branch evidence, not an integrated release test.
+- Superseded same-owner candidates were reviewed, commented, and closed without merging: #15, #16, #17, #18, #19, #20, #21, #22, #23, and #25. The selected replacements are documented on the respective PR conversations.
+- Integration dependencies: #26 consumes the API owner rollback interface from #28; #43 adds IndexedDB photo protection in the same calendar page touched by #42; #24 malformed-format checks are complemented by #34–#39 read-failure/reset coverage; #40 owns the separate home-widget store.
+- Main remains at edde87e61661f0ff50c83076c500010619d8025c. No domain candidate was merged and no production deployment was triggered.
+- Vercel preview creation for the latest #47 head was rejected with build-rate-limit; this is a preview-capacity limitation, not a failed application test. No integrated preview is available yet, so Android acceptance remains pending until a single reviewed integration preview exists.
+
+### Closeout gate
+
+1. Finish the remaining candidate checks and review the shared-file integration order.
+2. Prepare one non-production integration preview without merging to main.
+3. Run the agreed Android acceptance checks once against that integrated preview.
+4. Only after explicit user approval consider any merge or production action.
