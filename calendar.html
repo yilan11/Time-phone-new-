@@ -496,8 +496,13 @@ init().catch(e=>{console.error(e);toast('日历初始化失败，请刷新页面
 (() => {
   const get=id=>document.getElementById(id), img=document.querySelector('.snow-art img');
   const original=img.getAttribute('src'), pick=get('bgPick'), reset=get('bgReset'), input=get('bgFile'), status=get('bgStatus');
-  let currentURL=null, locked=false;
-  function busy(on){ locked=on; pick.disabled=on; reset.disabled=on; }
+  let currentURL=null, locked=false, photoStorageReadable=true;
+  function busy(on){ locked=on; pick.disabled=on||!photoStorageReadable; reset.disabled=on; }
+  function photoStorageWarning(){
+    photoStorageReadable=false;reset.hidden=false;
+    status.textContent='日历背景图片存储无法读取或数据格式异常，已暂停替换。请先导出备份；确认不需要恢复原图片后，点击「恢复默认」明确重置。';
+    busy(false);
+  }
   // One small local sample per photo. Group similar hues before ranking them by area and chroma.
   function photoTint(image){
     const scale=Math.min(1,96/Math.max(image.naturalWidth,image.naturalHeight));
@@ -540,6 +545,7 @@ init().catch(e=>{console.error(e);toast('日历初始化失败，请刷新页面
     return false;
   }
   function photoStore(action,blob){
+    if(action==='put'&&!photoStorageReadable)return Promise.reject(new Error('背景图片数据处于保护状态，未写入。'));
     return new Promise((resolve,reject)=>{
       const open=indexedDB.open('snowfall-calendar-photo-v1',1);
       open.onupgradeneeded=()=>open.result.createObjectStore('images');
@@ -566,9 +572,9 @@ init().catch(e=>{console.error(e);toast('日历初始化失败，请刷新页面
       return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error()),'image/webp',.9));
     }catch{throw new Error('这张图片无法读取，请换一张 JPG、PNG 或 WebP 图片。');}finally{URL.revokeObjectURL(tmp);}
   }
-  pick.onclick=()=>{if(!locked)input.click();};
+  pick.onclick=()=>{if(!locked&&photoStorageReadable)input.click();};
   input.onchange=async()=>{
-    const file=input.files[0];input.value='';if(!file||locked)return;busy(true);status.textContent='正在处理照片…';
+    const file=input.files[0];input.value='';if(!file||locked||!photoStorageReadable)return;busy(true);status.textContent='正在处理照片…';
     try{
       const blob=await prepare(file);
       try{await photoStore('put',blob);}catch{throw new Error('照片未保存，原背景没变。请检查浏览器存储空间或权限。');}
@@ -576,11 +582,17 @@ init().catch(e=>{console.error(e);toast('日历初始化失败，请刷新页面
     }catch(e){status.textContent=e.message||'更换失败，原背景没变。';}finally{busy(false);}
   };
   reset.onclick=async()=>{
-    if(locked)return;busy(true);
-    try{await photoStore('delete');await show(null);status.textContent='已恢复默认雪山和山脊线稿。';pick.focus();}
-    catch{status.textContent='未能恢复，请检查浏览器存储权限后重试。';}finally{busy(false);if(reset.hidden)pick.focus();}
+    if(locked)return;
+    if(!confirm('这会删除本机保存的日历背景图片并恢复默认雪山，且不可撤销。建议先导出备份。确定吗？'))return;
+    busy(true);
+    try{await photoStore('delete');photoStorageReadable=true;await show(null);status.textContent='已恢复默认雪山和山脊线稿。';pick.focus();}
+    catch{photoStorageWarning();status.textContent='未能重置背景图片，请检查浏览器存储权限。';}finally{busy(false);if(reset.hidden)pick.focus();}
   };
-  busy(true);photoStore('get').then(async b=>{if(b instanceof Blob && !await show(b))status.textContent='未能从背景取色，日程卡片保留原色。';}).catch(()=>{status.textContent='无法读取本地背景，暂时显示默认雪山。';}).finally(()=>busy(false));
+  busy(true);photoStore('get').then(async b=>{
+    if(b==null)return;
+    if(!(b instanceof Blob)||!['image/webp','image/jpeg','image/png'].includes(b.type)||b.size>20*1024*1024){photoStorageWarning();return;}
+    if(!await show(b))status.textContent='未能从背景取色，日程卡片保留原色。';
+  }).catch(()=>photoStorageWarning()).finally(()=>busy(false));
 })();
 </script>
 <script>
