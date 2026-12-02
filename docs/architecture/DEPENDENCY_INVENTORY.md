@@ -269,7 +269,7 @@ This table is an observed high-impact interface list, not a complete enumeration
 
 ## 12. Audit confidence and next closure gates
 
-**Verified in this pass:** Git tree (120 entries, not truncated); main-shell script/style/iframe references; key runtime storage reads/writes in the shell modules; current ownership of desktop layout and theme state; read-only communications consumers; independent HTML roots; current CI checks attached to the branch HEAD.
+**Verified in this pass:** Git tree (136 total entries including directories; 123 blob files, not truncated); main-shell script/style/iframe references; key runtime storage reads/writes in the shell modules; current ownership of desktop layout and theme state; read-only communications consumers; independent HTML roots; current CI checks attached to the branch HEAD.
 
 **Partially verified:** storage namespaces from architecture docs plus targeted source reads; global APIs from direct assignments; dynamic selector examples; CSS ownership; iframe-to-module relationships.
 
@@ -291,7 +291,113 @@ A targeted second pass over the standalone documents and widget HTML found addit
 - `calendar.html` additionally uses IndexedDB database `snowfall-calendar-photo-v1`, object store `images`, record key `background`. It stores the processed photo Blob separately from schedule JSON. Do not classify this database as a localStorage key or move it into JSON backup without a quota and migration plan.
 - `theater.html` owns `rain_theater_studio_v1`, `snowfall-theater-char-v1` and `theater_theme`. It exposes a page-local `window.rain.storage` adapter backed by that document's localStorage, plus host-facing role/AI/context callbacks.
 - `tarot.html` uses a `RAIN` adapter when present and falls back to localStorage. Its known keys are `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1` and `tarot_interp_v1`.
-- `widgets/photo-widget-runtime.js` owns common persistence mechanics only; each of `pw.html`, `pl.html` and `dc.html` provides its own `data-k` keys. The keys are listed in the ownership matrix and must not be collapsed across pages.
+- `widgets/pw.html`, `widgets/pl.html` and `widgets/dc.html` each retain their own inline persistence/event script and page-specific keys. No `widgets/photo-widget-runtime.js` file exists in the audited `main` tree. Do not describe these pages as using a shared runtime or merge their keys.
 - `widgets/nt.html` stores `ntText`; `widgets/wk.html` stores `wkTitle` and a dynamically generated `wkDone-YYYY-M-D` week key; `widgets/nw.html` stores `nwText` and `nwColor`. `widgets/lc.html` has no direct localStorage access in its current HTML.
 
 This pass did not inspect every data transformation or validate every standalone schema. It establishes where storage exists and which page/module owns the write path, not a normalized schema definition.
+
+
+
+## 14. P0 dependency audit addendum (2026-12-01, preliminary)
+
+This addendum supersedes conflicting first-pass statements above where noted. It is based on a fresh read of the `main` tree at `edde87e61661f0ff50c83076c500010619d8025c` and targeted source inspection. It remains a partial audit, not an exhaustive generated graph.
+
+### Corrections to the first-pass inventory
+
+1. **Repository tree count:** the current recursive Git tree contains 136 entries. The earlier 120-entry statement in §12 is stale.
+2. **Photo widget runtime:** the current tree does not contain `widgets/photo-widget-runtime.js`. `pw.html`, `pl.html` and `dc.html` each still contain their own inline persistence/event script. The claim in §7 that a shared runtime was extracted is not true of the audited `main` tree and must not be treated as completed work.
+3. **Photo widget storage ownership:** the page-local keys are distinct and must remain distinct:
+   - `pw.html`: `pwImg1`, `pwImg2`, `pwName1`, `pwName2`
+   - `pl.html`: `plImg1`, `plImg2`, `plTxt`
+   - `dc.html`: `dcImg1`, `dcImg2`
+4. **Widget storage matrix gaps:** targeted source reads confirm `wk.html` uses `wkTitle` plus a dynamically generated `wkDone-YYYY-M-D` key; `nt.html` uses `ntText`; `nw.html` uses `nwText` and `nwColor`. `lc.html` has no direct localStorage call in the inspected source. Add these page-owned keys to the ownership matrix before any storage migration.
+
+### Cross-document and public-global seams
+
+- `theater.html` creates its own page-local `window.rain` adapter. That adapter reaches parent-window `snowApi`, `snowWorld`, `snowMemory`, `snowWardrobe` and `snowLog` where available; it also reads contacts/profile data through a parent-window lookup with a same-origin localStorage fallback.
+- In `app.js`, `comm` is declared as a top-level lexical `let`, not assigned as `window.comm`. Therefore `theater.html`'s `host.comm` lookup is not a reliable way to access that binding; its current behavior depends on the localStorage fallback for communications data. Do not convert this to a public mutable global without a separately reviewed API contract.
+- `calendar.html`, `calendar-snow.html` and `tarot.html` optionally consume `window.rain` adapters and fall back to their own same-origin localStorage behavior. The inspected main-shell bundle does not itself define a general `window.rain` provider; the adapter is page/host-dependent, not a guaranteed shell service.
+- The calendar reminder-date path attempts adapter and localStorage writes separately. This is a dual-write seam and should be preserved until its intended host behavior and migration semantics are explicitly decided.
+- `calendar.html` additionally opens IndexedDB `snowfall-calendar-photo-v1`, store `images`, record `background`; this is separate from its JSON/localStorage schedule state.
+
+### Dynamic DOM and selector risk confirmed
+
+Targeted scans of the principal shell modules confirm runtime-created DOM and selector dependencies in `app.js`, `settings.js`, `desktop.js`, `desktop-widgets.js`, `theme.js`, `theme-parts.js`, `theme-preview.js` and `widgets-ins.js`. Examples include template-built settings views, desktop/widget nodes, theme preview iframes, dynamic selectors, and template-based SVG fragments. Literal selector extraction alone will not close this graph.
+
+### Current confidence and remaining P0 work
+
+**Confirmed in this addendum:** current tree count; absence of the claimed photo runtime; page-specific photo-widget keys; targeted keys for `wk`, `nt`, `nw`; page-local `window.rain` ownership; the theater parent-window/localStorage fallback seam; the calendar IndexedDB namespace.
+
+**Still incomplete:** exhaustive scan of every inline script and JS/CSS selector; complete global provider/consumer mapping; complete storage-key and IndexedDB enumeration; iframe message/event contracts; validation of every local asset reference across all HTML/CSS/JS-generated URLs; browser tests for standalone pages under both embedded and direct-open modes.
+
+**Safe next gate:** generate repository-wide inventories from the actual tree (HTML resource/iframe references, storage read/write sites, public-global assignments and reads, CSS selector definitions/usages), then validate the generated findings against browser behavior. No selector rename, CSS reordering, shared-runtime extraction, storage-key consolidation or iframe-route change should occur before that gate.
+
+
+### P0 dependency audit addendum (2026-12-01, global API and storage pass)
+
+This pass extends the preliminary audit; it is still a targeted static inspection, not a generated exhaustive dependency graph.
+
+- The main shell loads 26 deferred classic scripts in this order: `kk-knowledge.js`, `settings.js`, `mcp.js`, `app.js`, `comm-read-contract.js`, `docx-reader.js`, `worldbook.js`, `memory.js`, `wardrobe.js`, `snowfall.js`, `wallet.js`, `vendor/qrcode.js`, `profiles.js`, `masks.js`, `nav.js`, `chat-tools.js`, `music.js`, `desktop-widgets.js`, `widgets-ins.js`, `desktop.js`, `theme.js`, `theme-parts.js`, `theme-preview.js`, `css-presets.js`, `gomoku.js`, and `image-picker.js`. Preserve this execution order until provider/consumer dependencies and side effects are verified.
+- Confirmed global providers from direct assignment scans include: `app.js` (`commPersist`, `snowApi`, `snowClock`, `snowfallApiConfig`); `settings.js` (`snowLog`, `snowSubApi`, `snowTime`); `mcp.js` (`snowMcp`); `kk-knowledge.js` (`snowKKKnowledge`); `docx-reader.js` (`snowDocx`); `worldbook.js` (`snowWorld`); `memory.js` (`snowMemory`); `wardrobe.js` (`snowWardrobe`); `profiles.js` (`snowfallProfiles`, `snowfallProfileFace`); `masks.js` (`snowMasks`, `snowRefEditor`); `music.js` (`snowfallMusic`); `desktop-widgets.js` (`snowfallWidgetUI`); `widgets-ins.js` (`snowInsWidgets`); `desktop.js` (`snowfallDesktop`); `theme.js` (`snowfallTheme`, `snowfallThemePreview`); `theme-parts.js` (`snowDesktopParts`, `snowThemeParts`); `theme-preview.js` (`snowOpenTheme`, `snowThemeReturn`); `wallet.js` (`walletOpen`); `chat-tools.js` (`snowTranslate`, `snowChatSettings`); `nav.js` (`snowNavBack`); `snowfall.js` (`snowfallSplash`). These are confirmed providers, not a complete consumer graph.
+- Cross-frame API boundaries remain materially different from main-shell globals: `theater.html` constructs a page-local `window.rain` adapter and conditionally reaches into `parent`; calendar and tarot pages consume `rain` optionally and retain fallback paths. Do not treat `rain` as a guaranteed shell-provided service.
+- A first-pass scan of the 25 main-shell JavaScript files found storage access predominantly routed through key constants or computed keys rather than literal arguments at the callsite (e.g. `KEY`, `CFG_KEY[kind]`, `LEGACY_KEY`, `API_CONFIG_KEY`, `COMM_KEY`, `STORY_KEY`). Literal-only extraction therefore undercounts actual storage contracts. Existing widget and calendar/theater/tarot key inventories above remain authoritative only for the specifically verified keys; a full key-constant resolution pass is still required.
+- The scan did not yet close selector/template dependencies, computed global property access, all storage constant definitions, or every generated asset URL. Keep the audit status partial and preserve current selectors, storage keys, script order, iframe routes, and page-local fallbacks.
+
+
+### P0 audit correction (2026-12-01, backup allow-pattern and widget contracts)
+
+- The current Settings backup allow-pattern is `/^(little-phone|snowfall|snow-|calendar|gomoku|tarot|wallet|music|profiles|notes|pw|pl|dc|ntText$|nw|wk|rain_theater_studio_v1$|theater_theme$)/i`; `snowfall-errorlog-v1` is explicitly skipped. This includes the widget key namespaces documented in the storage inventory, including `dcImg*`, `ntText`, `nwText`/`nwColor`, and dynamic `wkDone-*` keys.
+- A current browser backup test seeds `nwContent`, while the actual `widgets/nw.html` component reads/writes `nwText` and `nwColor`. That fixture does not prove the real vertical-text widget's persistence contract. Treat this as a test-coverage gap; add a test using the exact runtime keys and verify edit/reload/export/import behavior before claiming full widget round-trip coverage.
+- The photo widgets `pw.html`, `pl.html`, and `dc.html` each still contain an inline persistence/event script. The repository tree has no `widgets/photo-widget-runtime.js`; any inventory claim of a shared photo runtime is stale and corrected above.
+- The widget backup allow-pattern includes the currently identified page-local widget keys. Preserve the exact key spellings and per-page ownership; do not introduce a key migration as part of this audit.
+
+
+### P0 audit addendum (2026-12-01, static reference validation and test corrections)
+
+- PR #8 (`test/fix-widget-backup-contracts-2026-12-01`, head `88c81633d280e0a6974fd2c86880a350326d64cd`) corrects the backup fixture to use the actual `nwText` and `nwColor` keys, uses the runtime Monday-derived `wkDone-*` key with its seven-character representation, and asserts those values survive export/import. Architecture checks and Browser smoke tests both passed; PR remains open and unmerged.
+- PR #9 (`test/check-all-html-css-dependencies-2026-12-01`, head `b2704febd4dc2dd94b85f3894cb4c40ba0cd17d0`) extends the dependency-free architecture checker to every repository HTML document, literal local HTML references, CSS `url()`/`@import` references, inline style URLs, and inline JavaScript syntax in standalone pages/widgets. Architecture checks and Browser smoke tests both passed; PR remains open and unmerged.
+- This closes the literal static resource-reference and inline-script syntax gate for the current repository tree. It does not resolve template-generated URLs, runtime selector construction, or all cross-module selector contracts; those remain a separate dynamic dependency audit.
+- The storage contract test matrix was corrected against the actual test tree. In particular, `storage-domain-contract.spec.js` already covers valid main-shell envelopes, calendar variants, tarot keys, theater interrupted-run recovery, and note/vertical-text/weekly widget persistence. Valid-envelope boot preservation must not be described as malformed-data preservation.
+- A remaining high-risk storage-policy seam is malformed JSON or unsupported shapes in several main-shell domains (including masks, worldbook, memory, wardrobe, music, MCP, CSS presets, and some widget state). Some owners currently fall back to in-memory defaults and can later overwrite the raw value after a user save. Existing tests cover several valid-envelope/no-eager-rewrite cases, but do not yet establish a uniform fail-closed write guard for every domain. No bulk recovery behavior has been changed in this audit; preserve raw values and add domain-specific tests before any migration or reset behavior.
+
+
+### P0 audit addendum (2026-12-01, runtime-generated selector hotspots)
+
+Static local-reference validation is now covered by the proposed PR #9 checker, but runtime-generated selector relationships remain a separate seam. Targeted source inspection identifies these high-impact generation/consumption zones:
+
+| Owner | Runtime-generated structure / selector patterns | Coupled styles / risk |
+|---|---|---|
+| `settings.js` | `build()` creates the settings view with `wrap.innerHTML`; API forms and data-view sections are generated from templates; selectors include `[data-v="${v}"]`, `.set-view`, `.set-api`, `.set-models` | `style.css` / settings styles; dynamic form IDs and navigation state must remain aligned |
+| `desktop.js` | Creates `.desktop-stage`, `.desktop-track`, `.desktop-grid`, `.desktop-pages`, `.desktop-dock`, `.widget-sheet`, `.widget-quick`, `.desktop-target`, and `.desktop-edge`; clones widget sources and rewrites descendant IDs | `desktop.css`, `html-apps.css`; grid geometry, drag state, clone IDs and widget factory contracts are coupled |
+| `desktop-widgets.js` / `widgets-ins.js` | Widget factories construct and replace DOM trees, then attach event handlers to generated controls | `desktop.css`, `ins.css`, `html-apps.css`; selector changes can break editing and rendering even when HTML resource paths remain valid |
+| `theme.js` / `theme-parts.js` / `theme-preview.js` | Operate on `.app-grid > button`, `.desktop-app:not(.desktop-ghost)`, `:scope` child selectors, generated previews and dynamic theme forms | `theme.css`, `style.css`, `desktop.css`; theme editor and live preview depend on the same structural selectors |
+| `masks.js`, `worldbook.js`, `memory.js`, `wardrobe.js`, `profiles.js`, `wallet.js`, `mcp.js`, `music.js`, `gomoku.js` | Build app screens with `innerHTML` and/or `createElement`, then query generated IDs/classes to bind controls | Per-app styles in `style.css`, `profiles.css`, `wallet.css`, `gomoku.css`; static HTML-only selector scans cannot close these contracts |
+| `calendar.html` / `tarot.html` / `theater.html` | Standalone apps render calendar cells, card spreads, history rows, modals, story readers and avatar markup from runtime data/templates | Inline page styles and scripts; generated markup and escaping rules must be reviewed together |
+| `widgets/*.html` | Each widget owns local markup and inline persistence/event bindings; weekly check-in creates `.day` nodes at runtime | Widget-local CSS and the desktop iframe/widget preview contract |
+
+The above is a hotspot inventory, not a mechanically exhaustive selector graph. A complete graph would need to parse template literals and HTML strings, resolve runtime branches, include CSS selectors/pseudo-classes and account for selectors generated from data. Do not rename classes/IDs, rewrite templates, consolidate CSS or extract widget runtimes until those generated structures have dedicated browser contracts.
+
+
+## Runtime boundary audit checkpoint (2026-12-01)
+
+### Verified iframe and host-bridge edges
+
+- theme-preview.js owns the live-preview iframe lifecycle. Parent and child exchange snow-theme-preview and snow-theme-preview-ready messages; both listeners validate event.origin === location.origin. The parent sends only the preview payload to contentWindow; the child reports readiness to its parent.
+- theater.html is the only confirmed standalone host bridge using window.parent. It reads a narrow set of host globals (snowApi, comm, snowWorld, snowMemory, snowWardrobe, snowLog) and falls back to its own documented local storage keys. It does not access parent.document or navigate the parent window.
+- app-templates/html-app-template.html and its README explicitly prohibit parent.document, top.location, and history.back(); outer-shell navigation remains the shell responsibility.
+
+### Dynamic DOM and lifecycle hotspots
+
+- desktop.js: observes app/widget insertion and source-bin changes; collects generated desktop entries and refreshes layout state.
+- theme.js: observes app-grid mutations and decorates newly registered app entries.
+- theme-preview.js: observes theme pane input/change and wallpaper image src changes to refresh the iframe preview.
+- css-presets.js: scans known theme controls and observes later DOM insertions; its scan is bounded to registered control selectors.
+- image-picker.js: observes the file input disabled attribute to keep its trigger synchronized.
+- memory.js: observes app-screen lifecycle changes so dynamically mounted memory UI is refreshed.
+- calendar.html: observes the calendar month subtree and background image source to refresh derived presentation state.
+
+### Runtime-generated markup and selector coupling
+
+- Settings, desktop, chat tools, MCP, worldbook, memory, music, tarot, theater and widget modules generate parts of their UI with innerHTML or createElement, then bind handlers using IDs/classes from those templates.
+- These are owner-local contracts, not evidence that the selector graph is mechanically complete. Keep user data escaped or inserted through textContent; do not rename selectors, consolidate CSS, or extract shared runtimes as part of this audit.
+- The verified inventory is a bounded hotspot map. It does not parse every template literal, computed selector, generated CSS selector, or runtime branch. A full selector graph is deferred until a concrete refactor requires it; current CI covers literal resource references and inline-script syntax, not every runtime selector relationship.
