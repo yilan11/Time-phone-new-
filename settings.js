@@ -363,6 +363,7 @@ function build(){
  function preserveSecrets(k,v){const raw=localStorage.getItem(k);if(!raw)return v;try{const o=JSON.parse(v),c=JSON.parse(raw);if(API_SECRET_KEYS.has(k)){if(c.key){o.key=c.key;if(k==='little-phone-api-v1')o.remember=c.remember}}else if(k===PRESET_KEY){Object.values(o).forEach(list=>Array.isArray(list)&&list.forEach(x=>{const old=Object.values(c).flat().find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old&&old.key)x.key=old.key}))}else if(/mcp-v1$/.test(k)){(o.servers||[]).forEach(x=>{const old=(c.servers||[]).find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old){if(old.token)x.token=old.token;if(old.url&&/[?&](?:key|token|api[_-]?key|access_token)=/i.test(old.url))x.url=old.url}})}else if(/music-v1$/.test(k)&&c.cookie)o.cookie=c.cookie;return JSON.stringify(o)}catch{return v}}
 
  $('setExport').addEventListener('click',async()=>{try{const inc=$('setIncKeys').checked,data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!OURS.test(k)||k===LOG_KEY)continue;let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)))v=strip(k,v);data[k]=v}
+  const commStore=window.snowfallCommStore;if(commStore&&typeof commStore.exportRaw==='function')data['little-phone-communications-v1']=await commStore.exportRaw();
   const photo=await readCalendarPhoto();if(photo&&(!(photo instanceof Blob)||!['image/webp','image/jpeg','image/png'].includes(photo.type)||photo.size>20*1024*1024))throw new Error('日历背景图片数据无法识别或超过 20 MB，未导出不完整备份。');const calendarPhoto=photo?{type:photo.type,dataUrl:await blobToDataUrl(photo)}:null;
   const out={app:'雪落机',version:1,exportedAt:new Date().toISOString(),includesKeys:inc,data,calendarPhoto};const blob=new Blob([JSON.stringify(out)],{type:'application/json'});const a=el('a');a.href=URL.createObjectURL(blob);const d=new Date();a.download='雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
   $('setDataStatus').textContent='已导出 '+Object.keys(data).length+' 项本地数据'+(photo?'及 1 张日历图片':'')+'，大小约 '+Math.ceil(blob.size/1024)+' KB。文件在手机的「下载」里。'+(inc?'里面有密钥，别发给别人。':'')}catch(err){$('setDataStatus').textContent='导出失败：'+err.message;addLog('导出',err.message)}});
@@ -378,10 +379,21 @@ function build(){
   if(!confirm('导入会用备份覆盖这台手机上的 '+keys.length+' 项内容'+(hasPhoto?'及日历背景图片':'')+'（导出时间 '+(j.exportedAt||'未知').slice(0,10)+'）。确定吗？'))return;
   // Snapshot all destinations before the first write; compensate if either storage write fails.
   const updates=keys.map(k=>({key:k,value:!j.includesKeys&&(SECRET.test(k)||/music-v1$/.test(k))?preserveSecrets(k,j.data[k]):j.data[k]}));
-  const before=new Map(keys.map(k=>[k,localStorage.getItem(k)]));
+  const commKey='little-phone-communications-v1',commStore=window.snowfallCommStore;
+  const before=new Map(keys.filter(k=>k!==commKey).map(k=>[k,localStorage.getItem(k)]));
+  if(keys.includes(commKey)){
+   if(!commStore||typeof commStore.exportRaw!=='function'||typeof commStore.restoreRaw!=='function')throw new Error('通讯存储不可用，未执行任何写入。');
+   before.set(commKey,await commStore.exportRaw());
+   if(commStore.mode()==='blocked')throw new Error('通讯保存已暂停，未执行任何写入。请先导出或备份原始数据。');
+  }
   const photoBefore=hasPhoto?await readCalendarPhoto():null,written=[];
-  try{for(const item of updates){if(item.key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRaw!=='function'||!owner.restoreRaw(item.value))throw new Error('主文字 API 配置恢复失败')}else localStorage.setItem(item.key,item.value);written.push(item.key)}if(hasPhoto)await writeCalendarPhoto(photoBlob)}
-  catch(writeError){const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRawForRollback!=='function'||!owner.restoreRawForRollback(previous))throw new Error('主文字 API 配置回滚失败')}else if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push(key)}}if(hasPhoto){try{await writeCalendarPhoto(photoBefore)}catch{rollbackFailed.push('日历背景图片')}}if(rollbackFailed.length)throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请保留原备份并先导出当前状态。原始错误：'+writeError.message);throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message)}
+  try{for(const item of updates){if(item.key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRaw!=='function'||!owner.restoreRaw(item.value))throw new Error('主文字 API 配置恢复失败')}else if(item.key===commKey){
+   // 全量写入可能已成功，而快照写入失败；也要回滚本次尝试。
+   written.push(item.key);
+   if(!await commStore.restoreRaw(item.value))throw new Error('通讯数据恢复失败');
+   continue;
+  }else localStorage.setItem(item.key,item.value);written.push(item.key)}if(hasPhoto)await writeCalendarPhoto(photoBlob)}
+  catch(writeError){const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRawForRollback!=='function'||!owner.restoreRawForRollback(previous))throw new Error('主文字 API 配置回滚失败')}else if(key===commKey){if(commStore.mode()==='blocked')throw new Error('通讯保存已暂停');if(previous===null)localStorage.removeItem(key);else if(!await commStore.restoreRaw(previous))throw new Error('通讯数据回滚失败')}else if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push(key)}}if(hasPhoto){try{await writeCalendarPhoto(photoBefore)}catch{rollbackFailed.push('日历背景图片')}}if(rollbackFailed.length)throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请保留原备份并先导出当前状态。原始错误：'+writeError.message);throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message)}
   alert('导入完成，马上刷新。');location.reload()}catch(err){$('setDataStatus').textContent='导入失败：'+(err instanceof SyntaxError?'文件已损坏或不是 JSON。':err.message);addLog('导入',err.message)}});
  
 /* ---------- 报错日志 ---------- */

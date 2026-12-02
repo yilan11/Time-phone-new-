@@ -159,15 +159,29 @@ fillStoryConfig();renderStory();
 
 // 通讯：独立角色、会话、个人资料；不提供真实通讯或支付。
 const COMM_KEY='little-phone-communications-v1';
+const COMM_LEGACY_BACKUP_KEY='little-phone-communications-v1-legacy-backup';
+const commIDB=window.snowfallCommIDB;
+const commHasLight=v=>Object.prototype.hasOwnProperty.call(v,'lightSnapshot');
+const commValid=v=>Boolean(v&&Array.isArray(v.contacts)&&v.contacts.length&&v.contacts.every(c=>c&&typeof c.id==='string'&&typeof c.name==='string'&&Array.isArray(c.messages))&&v.profile);
+const commMessageCount=v=>v.contacts.reduce((total,c)=>total+c.messages.length,0);
+
 let comm={contacts:hasSavedDemoSnapshot?[{id:'ayao',name:'阿遥',persona:'温和自然，喜欢旧书店的年轻店主。',messages:state.messages,unread:!state.notices.filter(n=>n.target==='chat').every(n=>n.read)}]:[],profile:{name:'我',account:'local-user',status:''}};
+let commStartupRaw=null,commStartupLight=false,commLegacyAtStartup=null;
 try{
- const raw=localStorage.getItem(COMM_KEY);
- if(raw!==null){
-  const v=JSON.parse(raw);
-  if(v&&Array.isArray(v.contacts)&&v.contacts.length&&v.contacts.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&Array.isArray(c.messages))&&v.profile)comm=v;
-  else commStorageUnreadable=true;
+ commStartupRaw=localStorage.getItem(COMM_KEY);
+ if(commStartupRaw!==null){
+  const v=JSON.parse(commStartupRaw);
+  if(!commValid(v))commStorageUnreadable=true;
+  else{
+   commStartupLight=commHasLight(v);
+   if(!commStartupLight)commLegacyAtStartup=v;
+   // 迁移用的旧对象不得受到同步初始化或后续界面操作的修改。
+   comm=commStartupLight?v:JSON.parse(commStartupRaw);
+   delete comm.lightSnapshot;
+  }
  }
 }catch{commStorageUnreadable=true}
+
 // 清理仅属于默认阿遥演示角色的旧朋友圈种子数据；保留用户自建动态和所有其他联系人数据。
 if(!comm.contacts.some(c=>c.id==='ayao')){
  const seededPostIds=new Set(['daily','story']);
@@ -183,20 +197,250 @@ if(!comm.contacts.some(c=>c.id==='ayao')){
  }
  renderPosts();renderNotices();
 }
+
 // 兼容旧版迁移标记，但不再按角色 ID、名称或来源筛除联系人；导入的角色、群聊及历史记录均保留。
 const kkDefault=()=>({id:'kk',name:'kk小助手',avatar:'❄',persona:'你是kk小助手，耐心、自然地帮助用户使用雪落机。',messages:[{mine:false,text:'你好，我是kk小助手 ❄ 欢迎来到雪落机。',time:Date.now()}],unread:false});
 if(!comm.kkOnlyMigrated)comm.kkOnlyMigrated=true;
 if(!comm.contacts.some(c=>c.id==='kk'))comm.contacts.unshift(kkDefault());
 {const kk=comm.contacts.find(c=>c.id==='kk');if(!/^data:image\//.test(kk.avatar||''))kk.avatar='❄';}
 let commTab='messages',activeContact='kk';
-state.messages=comm.contacts.find(c=>c.id==='kk').messages;
-let commPersistenceBlocked=commStorageUnreadable,commPersistenceWarningShown=false;
-if(!commPersistenceBlocked){try{localStorage.setItem(COMM_KEY,JSON.stringify(comm))}catch{commPersistenceBlocked=true}}
-if(!commStorageUnreadable){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
+state.messages=comm.contacts.find(c=>c.id===activeContact).messages;
 
-function commPersist(){if(commPersistenceBlocked){if(!commPersistenceWarningShown){commPersistenceWarningShown=true;commInfo('通讯数据保护中',commStorageUnreadable?'检测到已有通讯数据无法按当前结构读取。为避免覆盖原始记录，本次页面已暂停通讯保存；请先导出或备份原始数据，再检查兼容格式。':'启动迁移写入失败。为避免覆盖原始记录，本次页面已暂停通讯保存；请先备份原始数据，再重新加载。')}return false}const c=comm.contacts.find(c=>c.id===activeContact);if(c)c.messages=state.messages;try{localStorage.setItem(COMM_KEY,JSON.stringify(comm));return true}catch{commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。');return false}}
-window.commPersist=commPersist;
+let commPersistenceBlocked=commStorageUnreadable,commPersistenceWarningShown=false;
+let commFullLoaded=false,commIDBMode=Boolean(commIDB?.available&&commStartupLight);
+let commStarting=Boolean(commIDB?.available&&!commPersistenceBlocked);
+let commHasSavedLight=commStartupLight,commHistoryUnavailable=false;
+let commDirty=false,commWriteTimer=null,commWriteTail=null,commFlushQueued=false,commRestoring=false;
+
 function commInfo(title,text){$('commDialogTitle').textContent=title;$('commDialogText').textContent=text;if(!$('commDialog').open)$('commDialog').showModal()}
+
+function commWarnBlocked(){
+ if(commPersistenceWarningShown)return;
+ commPersistenceWarningShown=true;
+ commInfo('通讯数据保护中',commHistoryUnavailable
+  ?'无法加载较早的聊天记录。为避免覆盖原始记录，本次页面已暂停通讯保存；请先备份现有数据，再重新加载。'
+  :commStorageUnreadable
+   ?'检测到已有通讯数据无法按当前结构读取。为避免覆盖原始记录，本次页面已暂停通讯保存；请先导出或备份原始数据，再检查兼容格式。'
+   :'启动迁移写入失败。为避免覆盖原始记录，本次页面已暂停通讯保存；请先备份原始数据，再重新加载。');
+}
+
+function commSnapshotRaw(value){
+ return JSON.stringify(commIDBMode?commIDB.buildLight(value,{perContact:60,maxBytes:1500000}):value);
+}
+
+function commWriteStartup(){
+ if(commPersistenceBlocked||commStorageUnreadable)return;
+ try{
+  localStorage.setItem(COMM_KEY,commSnapshotRaw(comm));
+  if(commIDBMode)commHasSavedLight=true;
+ }catch{
+  commPersistenceBlocked=true;
+  return;
+ }
+ // 同步更新已清理的旧版快照。通讯数据受保护时不得写入共享快照。
+ try{
+  const snapshot=JSON.stringify(state);
+  if(localStorage.getItem(KEY)!==snapshot)localStorage.setItem(KEY,snapshot);
+ }catch(e){console.warn('旧版快照保存失败：',e)}
+}
+
+function commFallback(error){
+ if(error)console.warn('通讯数据库不可用：',error);
+ clearTimeout(commWriteTimer);
+ commWriteTimer=null;
+ commIDBMode=false;
+ commStarting=false;
+ if(commPersistenceBlocked||commStorageUnreadable)return;
+ if(commHasSavedLight){
+  commHistoryUnavailable=true;
+  commPersistenceBlocked=true;
+  // 全量未能读取时，旧版 save() 也必须停止写入共享快照。
+  if(!commFullLoaded)commStorageUnreadable=true;
+  commWarnBlocked();
+ }else{
+  commFullLoaded=false;
+  commWriteStartup();
+ }
+}
+
+function commQueueWrite(task){
+ const job=commWriteTail?commWriteTail.then(task):task();
+ const tail=job.catch(()=>{});
+ commWriteTail=tail;
+ tail.then(()=>{if(commWriteTail===tail)commWriteTail=null});
+ return job;
+}
+
+function commFlushFull(){
+ clearTimeout(commWriteTimer);
+ commWriteTimer=null;
+ if(commStorageUnreadable||commPersistenceBlocked||!commIDBMode||!commFullLoaded||!commDirty||commFlushQueued)return;
+ commFlushQueued=true;
+ void commQueueWrite(async()=>{
+  commFlushQueued=false;
+  if(commStorageUnreadable||commPersistenceBlocked||!commIDBMode||!commFullLoaded||!commDirty)return;
+  commDirty=false;
+  try{
+   await commIDB.writeFull(comm);
+  }catch(e){commFallback(e)}
+ });
+}
+
+function commScheduleFull(){
+ clearTimeout(commWriteTimer);
+ commWriteTimer=setTimeout(commFlushFull,300);
+}
+
+function commPersist(){
+ if(commStorageUnreadable||commPersistenceBlocked){commWarnBlocked();return false}
+ if(commRestoring){
+  commInfo('正在恢复通讯数据','请等恢复完成后再保存通讯数据。');
+  return false;
+ }
+ const c=comm.contacts.find(c=>c.id===activeContact);
+ if(c)c.messages=state.messages;
+ try{
+  localStorage.setItem(COMM_KEY,commSnapshotRaw(comm));
+  if(commIDBMode)commHasSavedLight=true;
+ }catch{
+  if(commStarting)commPersistenceBlocked=true;
+  commInfo('保存失败','浏览器无法保存通讯数据，请保留重要内容。');
+  return false;
+ }
+ if(commStarting||commIDBMode)commDirty=true;
+ if(commIDBMode&&commFullLoaded)commScheduleFull();
+ return true;
+}
+window.commPersist=commPersist;
+
+window.addEventListener('pagehide',commFlushFull);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden')commFlushFull();
+});
+
+async function commLoadFull(){
+ if(commStorageUnreadable||commPersistenceBlocked)return;
+ let full;
+ try{
+  full=await commIDB.readFull();
+  if(commStorageUnreadable||commPersistenceBlocked)return;
+  if(full===null){
+   if(commStartupLight)throw new Error('未找到通讯全量记录');
+   // 无旧通讯键时，现有内存数据就是完整数据，包括可能存在的演示快照。
+   const seed=commLegacyAtStartup||JSON.parse(JSON.stringify(comm));
+   await commIDB.writeFull(seed);
+   if(commStorageUnreadable||commPersistenceBlocked)return;
+   full=await commIDB.readFull();
+   if(commStorageUnreadable||commPersistenceBlocked)return;
+   if(!commValid(full)||commHasLight(full)||full.contacts.length!==seed.contacts.length||commMessageCount(full)!==commMessageCount(seed)){
+    throw new Error('通讯全量记录校验失败');
+   }
+  }
+  if(!commValid(full)||commHasLight(full))throw new Error('通讯全量记录结构无效');
+  commIDB.mergeFull(comm,full);
+ }catch(e){commFallback(e);return}
+
+ if(commStorageUnreadable||commPersistenceBlocked)return;
+ if(commLegacyAtStartup){
+  try{
+   if(localStorage.getItem(COMM_LEGACY_BACKUP_KEY)===null)localStorage.setItem(COMM_LEGACY_BACKUP_KEY,commStartupRaw);
+  }catch{}
+ }
+ commFullLoaded=true;
+ commIDBMode=true;
+ commStarting=false;
+ commWriteStartup();
+ if(!commPersistenceBlocked&&commDirty){
+  if(document.visibilityState==='hidden')commFlushFull();
+  else commScheduleFull();
+ }
+ try{if(typeof renderMessages==='function')renderMessages()}catch(e){console.warn('聊天记录刷新失败：',e)}
+ try{if(typeof renderComm==='function')renderComm()}catch(e){console.warn('通讯列表刷新失败：',e)}
+}
+
+if(!commStarting&&!commPersistenceBlocked){
+ if(commStartupLight)commFallback();
+ else commWriteStartup();
+}
+if(!commStorageUnreadable){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
+const commStoreReady=commStarting
+ ?Promise.resolve().then(commLoadFull).finally(()=>{commStarting=false})
+ :Promise.resolve();
+
+function commApplyRestored(value){
+ // 保留 comm 及仍然存在的会话消息数组；移除未包含在备份中的联系人。
+ const existing=new Map(comm.contacts.map(c=>[c.id,c.messages]));
+ for(const c of value.contacts){
+  const messages=existing.get(c.id);
+  if(!messages)continue;
+  messages.length=0;
+  for(const message of c.messages)messages.push(message);
+  c.messages=messages;
+ }
+ for(const key of Object.keys(comm))delete comm[key];
+ for(const key of Object.keys(value)){
+  Object.defineProperty(comm,key,{value:value[key],enumerable:true,configurable:true,writable:true});
+ }
+ const active=comm.contacts.find(c=>c.id===activeContact)||comm.contacts.find(c=>c.id==='kk')||comm.contacts[0];
+ activeContact=active.id;
+ state.messages=active.messages;
+}
+
+window.snowfallCommStore={
+ ready:commStoreReady,
+ async exportRaw(){
+  await commStoreReady;
+  if(commStorageUnreadable||commPersistenceBlocked){
+   try{return localStorage.getItem(COMM_KEY)}catch{return commStartupRaw}
+  }
+  return JSON.stringify(comm);
+ },
+ async restoreRaw(raw){
+  await commStoreReady;
+  if(commStorageUnreadable||commPersistenceBlocked||typeof raw!=='string')return false;
+  let value;
+  try{
+   value=JSON.parse(raw);
+   if(!commValid(value))return false;
+   delete value.lightSnapshot;
+  }catch{return false}
+
+  return commQueueWrite(async()=>{
+   if(commStorageUnreadable||commPersistenceBlocked)return false;
+   commRestoring=true;
+   try{
+    const snapshot=commSnapshotRaw(value);
+    let previousFull;
+    if(commIDBMode){
+     try{
+      previousFull=await commIDB.readFull();
+      if(commStorageUnreadable||commPersistenceBlocked)return false;
+      if(!commValid(previousFull)||commHasLight(previousFull))throw new Error('无法读取导入前的通讯全量记录');
+      await commIDB.writeFull(value);
+     }catch(e){commFallback(e);return false}
+    }
+    if(commStorageUnreadable||commPersistenceBlocked)return false;
+    try{
+     localStorage.setItem(COMM_KEY,snapshot);
+    }catch{
+     // settings.js 只会回滚已返回成功的项目，因此这里负责补偿本次写入。
+     if(commIDBMode&&!commStorageUnreadable&&!commPersistenceBlocked){
+      try{await commIDB.writeFull(previousFull)}catch(e){commFallback(e)}
+     }
+     return false;
+    }
+    if(commIDBMode)commHasSavedLight=true;
+    clearTimeout(commWriteTimer);
+    commWriteTimer=null;
+    commDirty=false;
+    commApplyRestored(value);
+    return true;
+   }catch{return false}
+   finally{commRestoring=false}
+  });
+ },
+ mode(){return commStorageUnreadable||commPersistenceBlocked?'blocked':commIDBMode?'idb':'local'}
+};
 if(commStorageUnreadable)commPersist();
 function commCloseMenu(){$('commMenu').hidden=true;$('commPlus').setAttribute('aria-expanded','false')}
 function commFace(c){const a=el('span','comm-face'+(c.group?' group-face':''));if(c.group){Array.from({length:9},(_,i)=>(c.members||[])[i]||'').forEach(n=>a.append(el('span','',n.slice(0,1))))}else a.textContent=c.avatar||c.name.slice(0,1);return a}
