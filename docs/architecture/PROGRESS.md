@@ -62,4 +62,4 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Keep PR #4 Draft and do not merge until user completes mobile acceptance and explicitly approves the merge.
 - Deferred: theater dual-write behavior changes, photo widget runtime extraction, duplicate asset deletion, course timetable migration, and communications schema redesign.
 
-- 2026-12-02 feature/widget-fit-2026-12-02（未合并）：新增 widget-fit.css（index.html 在 ins.css 后加载 1 行）。小组件字号随容器放大缩小（放宽原 clamp 上限）；照片/拍立得/音乐封面/面板自选头像/外观自定义背景改为完整显示（contain）。只改样式，不改存储与布局逻辑。
+- 2026-12-02 feature/widget-fit-2026-12-02（未合并）：新增 widget-fit.css（index.html 在 ins.css 后加载 1 行）。小组件字号随容器放大缩小（放宽原 clamp 上限）；照片/拍立得/音乐封面/外观自定义背景改为完整显示（contain）；面板头像保持圆形。只改样式，不改存储与布局逻辑。

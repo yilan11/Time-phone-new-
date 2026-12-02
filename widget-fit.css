@@ -2,6 +2,7 @@
    只加不改：本文件在 desktop.css / ins.css 之后加载，覆盖原规则里的「字号上限」和「图片裁切」。
    1. 文字：字号继续跟随组件容器（cqmin/cqw/cqh）放大缩小，原来写死的较小上限放宽，大尺寸小组件里的字不再停在小号。
    2. 图片：组件里的照片、拍立得、封面、自定义背景都完整显示（contain），不再裁切；空白处用原有浅色底。
+   例外：蓝色面板头像保持圆形（用户 2026-12-02 选择），唱片中心封面保持圆形。
    不改存储、不改布局逻辑、不改外观设置里用户自己写的 CSS（行内样式仍然优先）。 */
 
 /* ── 文字 ── */
@@ -65,5 +66,3 @@
  .ins-w .ins-todo-add{display:none}
  .ins-w-head{margin-bottom:2px}
 }
-/* 蓝色面板：自选图片完整显示（不再裁成圆形）；默认纯白圆保持原样 */
-.snow-panel-avatar:not(.is-blank){object-fit:contain;border-radius:0;border:0;background:transparent}
