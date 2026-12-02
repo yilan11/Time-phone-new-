@@ -26,7 +26,7 @@
   let replyMode = saved.mode;
 
   function readMode() {
-    const defaults = { stream: false, keepAlive: false };
+    const defaults = { stream: true, keepAlive: false };
     try {
       const raw = window.localStorage.getItem(MODE_KEY);
       if (raw === null) return { mode: defaults, protected: false };
@@ -72,6 +72,7 @@
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.id = id;
+      checkbox.setAttribute('role', 'switch');
       checkbox.checked = replyMode[field];
       checkbox.disabled = saved.protected;
       const hint = document.createElement('small');
@@ -99,8 +100,8 @@
       });
     }
 
-    addOption('stream', 'replyStream', '流式输出（回复逐字出现）',
-      '部分服务商不支持流式；不支持时会自动改用普通方式。');
+    addOption('stream', 'replyStream', '流式输出',
+      '开：回复逐字出现（默认）；关：等完整回复后一次显示。服务商不支持流式时会自动改用非流式重试一次。');
     addOption('keepAlive', 'replyKeepAlive', '离开页面后继续回复（经本站服务器转发）',
       '开启后，消息和 key 会经本站服务器转给服务商，只在这次请求中使用，不保存、不记录。服务器不可用时自动改为直连。');
     fieldset.append(status);

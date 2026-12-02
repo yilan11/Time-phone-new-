@@ -85,7 +85,7 @@
 - 风险：Chrome 对「没有用户手势时 push 的历史记录」可能在返回时跳过；本方案主要在用户点击时 push，只有 App 内返回后仍需守卫时才在无手势时补一条。真机（小米浏览器 / Chrome）未验证。
 
 ### 2. 流式输出开关（`reply-transport.js`，在 `app.js` 之前加载）
-- 新键 `snowfall-reply-mode-v1` = `{"stream": boolean, "keepAlive": boolean}`。现有代码是非流式，所以默认 `{stream:false, keepAlive:false}`，不改变老用户的行为。
+- 新键 `snowfall-reply-mode-v1` = `{"stream": boolean, "keepAlive": boolean}`。默认 `{stream:true, keepAlive:false}`：流式默认开启（用户要求，2026-12-03）；没有保存值的老用户也是流式；关闭即非流式；服务商拒绝流式时仍自动非流式重试一次。
 - 设置 → 文字 API 底部「回复方式」两个开关，改动立即保存。存储值无法解析时保留原值、不覆盖、开关禁用（与其他域的 fail-closed 规则一致）。
 - 键名以 `snowfall` 开头，会被现有备份自动带上（非密钥，默认的对象校验即可）；不需要改备份代码。
 - 流式：`stream:true` + SSE 逐段显示（临时气泡 `.bubble.streaming`，完成后换成正式消息，只在完成时保存一次，避免频繁写存储）。服务商对 `stream:true` 回 400/415/422/501 时自动改用非流式重试一次并提示；返回 JSON 也能直接解析。

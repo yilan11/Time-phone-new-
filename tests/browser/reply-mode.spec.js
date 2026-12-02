@@ -40,8 +40,7 @@ async function sendChatMessage(page, mode, dialogs = []) {
     dialogs.push({ type: dialog.type(), message: dialog.message() });
     await dialog.accept();
   });
-  await seedStorage(page, {
-    [MODE_KEY]: JSON.stringify(mode),
+  const entries = {
     [API_KEY]: JSON.stringify({
       enabled: true,
       base: API_BASE,
@@ -49,7 +48,9 @@ async function sendChatMessage(page, mode, dialogs = []) {
       key: FIXTURE_SECRET,
       remember: true,
     }),
-  });
+  };
+  if (mode !== null) entries[MODE_KEY] = JSON.stringify(mode);
+  await seedStorage(page, entries);
   await page.goto('/index.html');
   await page.evaluate(async () => {
     await window.snowfallCommStore.ready;
@@ -99,7 +100,7 @@ async function mockAI(page, responseFor) {
   return calls;
 }
 
-test('reply modes default to off and streaming stays enabled after reload', async ({ page }) => {
+test('streaming defaults on, keep-alive off, and turning streaming off persists after reload', async ({ page }) => {
   await page.goto('/index.html');
   await openTextSettings(page);
   const stream = page.locator('#replyStream');
@@ -107,16 +108,18 @@ test('reply modes default to off and streaming stays enabled after reload', asyn
 
   await expect(stream).toBeVisible();
   await expect(keepAlive).toBeVisible();
-  await expect(stream).not.toBeChecked();
+  await expect(stream).toHaveAttribute('role', 'switch');
+  await expect(keepAlive).toHaveAttribute('role', 'switch');
+  await expect(stream).toBeChecked();
   await expect(keepAlive).not.toBeChecked();
 
-  await stream.check();
+  await stream.uncheck();
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)), MODE_KEY))
-    .toEqual({ stream: true, keepAlive: false });
+    .toEqual({ stream: false, keepAlive: false });
 
   await page.reload();
   await openTextSettings(page);
-  await expect(stream).toBeChecked();
+  await expect(stream).not.toBeChecked();
   await expect(keepAlive).not.toBeChecked();
 });
 
@@ -129,6 +132,15 @@ test('malformed reply mode is preserved and both controls are disabled', async (
   await expect(page.locator('#replyStream')).toBeDisabled();
   await expect(page.locator('#replyKeepAlive')).toBeDisabled();
   expect(await page.evaluate(key => localStorage.getItem(key), MODE_KEY)).toBe(raw);
+});
+
+test('with no saved reply mode a chat reply is requested with stream:true', async ({ page }) => {
+  const calls = await mockAI(page, () => aiStream('默认流式回复'));
+
+  await sendChatMessage(page, null);
+
+  await expect(lastReply(page)).toContainText('默认流式回复');
+  expect(calls.map(body => body.stream)).toEqual([true]);
 });
 
 test('streaming assembles SSE deltas and removes the temporary bubble', async ({ page }) => {
