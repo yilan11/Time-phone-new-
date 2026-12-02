@@ -50,6 +50,6 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 | `nwText`, `nwColor` | `widgets/nw.html` |
 
 ## Duplicate binaries
-Byte-identical root/assets copies exist for `accent-marks.png`, four cat sprites, `paw-print.png`, `soft-dot.png`, `sparkle.png`, `star-outline.png`; two avatar assets under `snowfall-assets/` also match. Do not delete until all references/path contracts are traced.
+Resolved 2026-12-02 (branch `cleanup/duplicate-images-2026-12-02`): the nine unreferenced root-level copies and the unused `snowfall-assets/blue-panel-avatar.png` were deleted; all code references already pointed at `snowfall-assets/`. `scripts/check-architecture.mjs` now fails on byte-identical images and on missing local image references.
 
 All non-vendor JS passed individual `node --check`. Root browser automation/build/test/lint tooling is absent. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.

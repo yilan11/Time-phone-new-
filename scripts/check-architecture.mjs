@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [];
@@ -44,5 +45,30 @@ for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
   catch (error) { errors.push(`inline JS syntax error: ${error.message}`); }
 }
 report(`index.html inline scripts checked: ${inlineCount}`);
+
+// Binary assets: no byte-identical duplicates, and every local image path referenced in source exists.
+const imageExt = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const imageFiles = files.filter(p => imageExt.has(extname(p).toLowerCase()));
+const byHash = new Map();
+for (const path of imageFiles) {
+  const hash = createHash('sha256').update(readFileSync(path)).digest('hex');
+  const rel = relative(root, path).replaceAll('\\', '/');
+  byHash.set(hash, [...(byHash.get(hash) || []), rel]);
+}
+for (const group of byHash.values()) if (group.length > 1) errors.push(`byte-identical images: ${group.join(', ')}`);
+report(`images checked for duplicates: ${imageFiles.length} files`);
+const sourceExt = new Set(['.js', '.html', '.css', '.webmanifest']);
+let imageRefCount = 0;
+for (const path of files.filter(p => sourceExt.has(extname(p)) && !relative(root, p).startsWith('vendor'))) {
+  const text = readFileSync(path, 'utf8');
+  for (const m of text.matchAll(/(?<![\w./:-])((?:\.\/)?(?:[\w-]+\/)*[\w-]+\.(?:png|jpe?g|webp|gif))(?![\w])/gi)) {
+    const ref = m[1].replace(/^\.\//, '');
+    const base = dirname(relative(root, path)).replaceAll('\\', '/');
+    const candidates = [ref, base === '.' ? ref : `${base}/${ref}`];
+    imageRefCount++;
+    if (!candidates.some(c => paths.has(c))) errors.push(`image reference missing in ${relative(root, path)}: ${m[1]}`);
+  }
+}
+report(`local image references checked: ${imageRefCount}`);
 if (errors.length) { console.error(`\nFailed (${errors.length}):\n- ${errors.join('\n- ')}`); process.exitCode = 1; }
 else console.log('\nArchitecture checks passed.');

@@ -61,3 +61,14 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Automated GitHub checks are green, but actual Android/mobile behavior has not yet been verified by the user.
 - Keep PR #4 Draft and do not merge until user completes mobile acceptance and explicitly approves the merge.
 - Deferred: theater dual-write behavior changes, photo widget runtime extraction, duplicate asset deletion, course timetable migration, and communications schema redesign.
+
+
+## Duplicate image cleanup — 2026-12-02
+
+- Branch: `cleanup/duplicate-images-2026-12-02`, based on `main` at `3b625bb`.
+- Finding: `DEPENDENCY_INVENTORY.md` and `AGENTS.md` already described this cleanup as done, but `main` still contained ten byte-identical copies. The docs now match the tree.
+- Deleted (all unreferenced; every source reference uses `snowfall-assets/`): root `accent-marks.png`, `cat-crouch.png`, `cat-front.png`, `cat-leap.png`, `cat-pat-reference.png`, `paw-print.png`, `soft-dot.png`, `sparkle.png`, `star-outline.png`, and `snowfall-assets/blue-panel-avatar.png` (identical to the referenced `widget-panel-avatar.png`).
+- Reference audit: searched all `.js`, `.html`, `.css` and `.webmanifest` files on `main` and on open branches `feature/widget-fit-2026-12-02` and `feature/schedule-app-2026-12-02`; none reference the deleted paths.
+- Guardrail: `scripts/check-architecture.mjs` now fails on byte-identical images and on local image references that point to a missing file. Verified the check fails when a duplicate is re-added and when a reference is broken, and passes on this branch.
+- No runtime code, storage key, schema or communications behavior changed.
+- Not run locally: Playwright browser suite (relies on CI).

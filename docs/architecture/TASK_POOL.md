@@ -17,7 +17,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Continue per-domain schema/version/migration ownership audit; current inventory remains a first-pass contract map.
 
 ## P2 — duplicate representations
-- [ ] Trace/canonicalize identical root/assets images after reference audit.
+- [x] Trace/canonicalize identical root/assets images after reference audit (2026-12-02; enforced by static check).
 - [ ] Compare calendar page semantics before deciding to share/delete.
 - [ ] Audit standalone pages/templates for copied implementations without erasing standalone contracts.
 - [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
