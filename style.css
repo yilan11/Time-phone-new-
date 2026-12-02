@@ -53,6 +53,8 @@ header{min-height:66px;padding:8px 20px 12px;display:flex;align-items:center;gap
 .api-form input:not([type=checkbox]):not([type=color]),.api-form textarea,.api-form select{width:100%;padding:12px;border:1px solid #e2e2e2;background:#fafafa;color:#444;border-radius:10px;font-size:16px}
 .api-form textarea{resize:vertical;min-height:80px}
 .api-form .remember{display:block;font-size:12px}
+.api-form .reply-mode{display:flex;flex-direction:column;gap:10px;border:1px solid #e2e2e2;border-radius:12px;padding:10px 12px 12px;margin:0;min-width:0}.api-form .reply-mode legend{font-size:12px;color:#667;padding:0 4px}.api-form .reply-mode label{display:block}.api-form .reply-mode small{display:block;margin-top:3px;color:#999;font-size:11px;line-height:1.5}.api-form .reply-mode p{margin:0}
+.bubble.streaming{opacity:.8}
 .api-form button,.danger{padding:12px;border:0;border-radius:12px;background:#555;color:white;font-size:13px}
 .api-form .secondary{background:#eee;color:#555}
 .hint{font-size:12px;color:#888;line-height:1.8}

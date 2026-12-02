@@ -82,3 +82,13 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Intentionally unchanged: `widget-panel-avatar.png` (its path is compared against saved panel records), the tiny decor sprites, `line-art/*` (referenced by absolute GitHub Pages URLs from standalone widgets), icons, and base64 images inside `calendar*.html`.
 - Deleted with owner approval (2026-12-02): unreferenced `snowfall-assets/default-wallpaper.png` (1.1 MB, replaced 2026-11-25), `snowfall-assets/home-wallpaper-6199253837.png` (1.5 MB, replaced 2026-11-26) and `icon-source.png` (1.1 MB, icon source art). All remain recoverable from git history.
 - Tests: `node scripts/check-architecture.mjs` passed locally. Browser run relies on CI; Android device check pending.
+
+## Swipe-back, streaming toggle, server keep-alive — 2026-12-03
+
+- Branch: `feature/swipe-stream-keepalive-2026-12-03` (from `main` `b26957f`), draft PR; not merged, not deployed.
+- ADR-0006 in `DECISIONS.md` (design, privacy, quotas, unverified platform behaviour).
+- New: `history-nav.js` (system back = in-app back), `reply-transport.js` (reply-mode settings, streaming/non-streaming transport, keep-alive client and recovery), `cloud-functions/api/reply-job.js` + `cloud-functions/_lib/reply-job-core.js` (EdgeOne Cloud Function + Blob), `tests/unit/reply-job-core.test.mjs`, `tests/browser/swipe-back.spec.js`, `tests/browser/reply-mode.spec.js`.
+- Changed: `app.js` chat send (non-MCP branch now calls `window.snowReply.complete`, temporary streaming bubble, idle timeout reset per delta) and new `window.snowfallCommReply.deliver()`; `index.html` script tags; `style.css` (scoped `.reply-mode`, `.bubble.streaming`); architecture workflow runs `node --test tests/unit/*.test.mjs`.
+- Unchanged: communications data shape and keys, `little-phone-api-v1`, encounter/story, MCP chat, translate and memory requests (still non-streaming).
+- Local results: `node scripts/check-architecture.mjs` passed; `node --test tests/unit/*.test.mjs` 13/13 passed. Playwright cannot launch Chromium in this sandbox (missing system libraries) — browser results come from CI only.
+

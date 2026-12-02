@@ -29,6 +29,13 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
 
+## ADR-0006 — swipe-back / streaming toggle / server keep-alive (branch `feature/swipe-stream-keepalive-2026-12-03`, draft PR)
+- [x] ADR-0006 written; client code, cloud function and tests on the feature branch.
+- [ ] CI green on the draft PR (static + unit + Playwright).
+- [ ] User device acceptance on Xiaomi: system edge-swipe walks back chat → 通讯 → desktop, then leaves the page.
+- [ ] Preview deployment of `cloud-functions/` and live verification: function keeps running after the browser disconnects; Blob store works with the chosen deploy method; gate middleware covers `/api/reply-job`.
+- [ ] Decide deploy method for functions (direct-upload zip vs Git-connected project / EdgeOne CLI) — see ADR-0006 unverified points.
+
 ## Deferred — product/architecture decision
 - [ ] Whether root app should migrate to ES modules.
 - [ ] Whether standalone tools remain separate HTML artifacts or become shell modules.
