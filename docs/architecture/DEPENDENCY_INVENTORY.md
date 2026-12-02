@@ -18,7 +18,7 @@ This is a repository-grounded first-pass map of HTML entrypoints, stylesheet att
 
 The stylesheet order is a cascade contract, not an arbitrary list. A selector or token change must be checked against later overrides, especially `desktop.css`, `theme.css` and `ins.css`.
 
-The shell loads 26 deferred local scripts. Their exact order is recorded in `ARCHITECTURE_MAP.md`; it is an implicit runtime contract because these are classic scripts sharing globals.
+The shell loads 27 deferred local scripts. Their exact order is recorded in `ARCHITECTURE_MAP.md`; it is an implicit runtime contract because these are classic scripts sharing globals.
 
 ## 2. Shell-hosted independent pages
 

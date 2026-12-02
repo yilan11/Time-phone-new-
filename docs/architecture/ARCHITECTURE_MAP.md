@@ -4,7 +4,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
-- Main script order: `kk-knowledge`, `settings`, `mcp`, `app`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
+- Main script order: `kk-knowledge`, `settings`, `mcp`, `app`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `schedule-widget`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
 - Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `schedule.html`, `widgets/*.html`.
 - `mcp-proxy/` is a separate Node >=18 service.
 
@@ -42,7 +42,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 | `snowfall-errorlog-v1`, `snowfall-time-v1` | `settings.js` |
 | `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `css-presets.js`, `theme-parts.js` |
 | `little-phone-beauty-v1` | `theme.js`, `theme-parts.js` |
-| `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1`, `snowfall-app-timetable-v1` | respective modules |
+| `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1`, `snowfall-app-timetable-v1` | respective modules (`schedule-widget.js` reads the timetable key read-only) |
 | `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `calendar.html`, `calendar-snow.html`; preferences also read by `desktop.js` |
 | `snowfall-statusbar-v1` | `theme-preview.js` |
 | `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` |

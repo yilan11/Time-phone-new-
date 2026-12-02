@@ -62,3 +62,4 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Keep PR #4 Draft and do not merge until user completes mobile acceptance and explicitly approves the merge.
 - Deferred: theater dual-write behavior changes, photo widget runtime extraction, duplicate asset deletion, course timetable migration, and communications schema redesign.
 - 2026-12-02 课程表 App（feature/schedule-app-2026-12-02）：把旧分支 feature/schedule-app-2026-11-30 的 3 个提交移到当前 main（3b625bb）上。独立 iframe、独立键 `snowfall-app-timetable-v1`、旧 `timetable.v1` 只读导入；自定义背景 Blob 在 IndexedDB `snowfall-schedule-bg-v1`，**未纳入设置备份**（备份归治理工作，待治理方决定）。真机未测。
+- 2026-12-02 课程表 UI：表格里外统一成整页一张背景（新增 prefs.bgAll，旧 bgGrid/bgPage 只读兼容，不删）；星期和时间无底直接浮在图上，课程卡片磨砂玻璃；按背景明暗自动切换文字颜色（tone-dark）。新增桌面「课程表」小组件：`schedule-widget.js` + `schedule-widget.css`，只读 `snowfall-app-timetable-v1`，显示今天未上完的课，轻点打开课程表；`desktop.js` 小组件清单加 1 行定义（公共模块，加性）。真机未测。

@@ -65,8 +65,8 @@ test('week navigation, weekend layout and theme toggle', async ({ page }) => {
   await expect(page.locator('#weekHead .weekday')).toHaveCount(6);
   await page.locator('#weekendToggle').click();
   await expect(page.locator('#weekHead .weekday')).toHaveCount(3);
-  await expect(page.locator('#weekHead')).toContainText('星期六');
-  await expect(page.locator('#weekHead')).toContainText('星期日');
+  await expect(page.locator('#weekHead .weekday[aria-label^="星期六"]')).toHaveCount(1);
+  await expect(page.locator('#weekHead .weekday[aria-label^="星期日"]')).toHaveCount(1);
   await page.locator('#theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();
@@ -128,43 +128,75 @@ test('phone shell opens the schedule app in an iframe', async ({ page }) => {
   await expect(page.locator('#app-schedule .html-app-header b')).toHaveText('课程表');
 });
 
-test('backgrounds: inside grid defaults to sky image, outside page none; each can take its own image; cancel discards', async ({ page }) => {
+test('one background covers the whole timetable: default sky, custom image, none; cancel discards; old split prefs still read', async ({ page }) => {
   await seed(page, {});
   await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('snowfall-schedule-bg-v1'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
   await page.reload();
-  const v = n => page.evaluate(n => document.documentElement.style.getPropertyValue(n), n);
+  const v = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--tt-bg'));
   const html = page.locator('html');
-  await expect(html).toHaveClass(/has-grid-bg/);
-  await expect(html).not.toHaveClass(/(^|\s)has-bg(\s|$)/);
-  expect(await v('--tt-grid-bg')).toContain('snowfall-assets/schedule-bg.jpg');
-  const gridImg = await page.locator('.gridwrap').evaluate(el => getComputedStyle(el).backgroundImage);
-  expect(gridImg).toContain('schedule-bg.jpg');
+  await expect(html).toHaveClass(/(^|\s)has-bg(\s|$)/);
+  await expect.poll(v).toContain('snowfall-assets/schedule-bg.jpg');
+  // the grid itself has no panel of its own
+  expect(await page.locator('.gridwrap').evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none');
   // cancel discards
   await page.locator('#bgBtn').click();
   await page.locator('#bgNone').click();
   await page.locator('#bgCancel').click();
-  await expect(html).toHaveClass(/has-grid-bg/);
+  await expect(html).toHaveClass(/(^|\s)has-bg(\s|$)/);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8Dwn4GBgYGJAQoAAD8xA/2vX5o9AAAAAElFTkSuQmCC', 'base64');
-  // outside page image
   await page.locator('#bgBtn').click();
-  await page.locator('[data-bgtab="page"]').click();
   await page.locator('#bgFile').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png });
   await expect.poll(() => page.locator('#bgPreview').evaluate(el => el.style.backgroundImage)).toContain('blob:');
-  // inside grid image
-  await page.locator('[data-bgtab="grid"]').click();
-  await page.locator('#bgFile').setInputFiles({ name: 'g.png', mimeType: 'image/png', buffer: png });
-  await expect.poll(() => page.locator('#bgPreviewCard').evaluate(el => el.style.backgroundImage)).toContain('blob:');
   await page.locator('#bgSave').click();
-  await expect.poll(async () => { const r = await read(page); return r && JSON.parse(r).prefs.bgGrid + '/' + JSON.parse(r).prefs.bgPage; }).toBe('custom/custom');
+  await expect.poll(async () => { const r = await read(page); return r && JSON.parse(r).prefs.bgAll; }).toBe('custom');
   await page.reload();
-  await expect.poll(() => v('--tt-grid-bg')).toContain('blob:');
-  await expect.poll(() => v('--tt-bg')).toContain('blob:');
-  // none for both
+  await expect.poll(v).toContain('blob:');
   await page.locator('#bgBtn').click();
   await page.locator('#bgNone').click();
-  await page.locator('[data-bgtab="page"]').click();
-  await page.locator('#bgNone').click();
   await page.locator('#bgSave').click();
-  await expect(html).not.toHaveClass(/has-grid-bg/);
   await expect(html).not.toHaveClass(/(^|\s)has-bg(\s|$)/);
+  // records saved by the earlier split version still show: an old custom inside-grid image is used for the whole page
+  const old = { version: 1, courses: [], settings: week(), prefs: { theme: 'light', bgGrid: 'custom', bgPage: 'none' } };
+  await page.evaluate(async ([o, b64]) => {
+    localStorage.setItem('snowfall-app-timetable-v1', JSON.stringify(o));
+    const blob = await (await fetch('data:image/png;base64,' + b64)).blob();
+    await new Promise((res, rej) => { const r = indexedDB.open('snowfall-schedule-bg-v1', 1); r.onupgradeneeded = () => r.result.createObjectStore('images'); r.onsuccess = () => { const t = r.result.transaction('images', 'readwrite'); t.objectStore('images').put(blob, 'grid'); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = rej; }; r.onerror = rej; });
+  }, [old, png.toString('base64')]);
+  await page.reload();
+  await expect.poll(v).toContain('blob:');
+  const after = JSON.parse(await read(page));
+  expect(after.prefs.bgGrid).toBe('custom');
+  expect(after.prefs.bgAll).toBeUndefined();
+});
+
+test('dark background switches the floating text to light colors', async ({ page }) => {
+  await seed(page, {});
+  const dark = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGMUEZNjYGBgYmBgYGBgAAADgABMfZCIRAAAAABJRU5ErkJggg==', 'base64');
+  await page.locator('#bgBtn').click();
+  await page.locator('#bgFile').setInputFiles({ name: 'd.png', mimeType: 'image/png', buffer: dark });
+  await page.locator('#bgSave').click();
+  await expect(page.locator('html')).toHaveClass(/tone-dark/);
+});
+
+test('desktop schedule widget lists today\'s remaining courses read-only and opens the app', async ({ page }) => {
+  await page.goto('/index.html');
+  const d = await page.evaluate(() => (new Date().getDay() + 6) % 7);
+  const settings = Array.from({ length: 7 }, () => [{ start: '00:00', end: '00:01' }, { start: '23:57', end: '23:59' }]);
+  const rec = { version: 1, courses: [{ id: 'a', name: '早课', day: d, period: 0, room: '', note: '', color: '#e5e5e5' }, { id: 'b', name: '晚课', day: d, period: 1, room: '五楼', note: '', color: '#e5e5e5' }], settings, prefs: { theme: 'light' } };
+  await page.evaluate(r => localStorage.setItem('snowfall-app-timetable-v1', JSON.stringify(r)), rec);
+  const before = await read(page);
+  const text = await page.evaluate(() => { const w = window.snowScheduleWidget.create(); document.getElementById('home').append(w.node); return w.node.textContent; });
+  expect(text).toContain('课程表');
+  expect(text).toContain('晚课');
+  expect(text).not.toContain('早课');
+  await page.evaluate(() => document.querySelector('#home .tt-w').click());
+  await expect(page.locator('#app-schedule')).toHaveClass(/active/);
+  expect(await read(page)).toBe(before);
+  // unreadable data: widget only points to the app, writes nothing
+  await page.evaluate(() => localStorage.setItem('snowfall-app-timetable-v1', '{bad'));
+  const bad = await page.evaluate(() => window.snowScheduleWidget.create().node.textContent);
+  expect(bad).toContain('打开课程表');
+  expect(await read(page)).toBe('{bad');
+  // it is in the widget catalog
+  expect(await page.evaluate(() => !!window.snowScheduleWidget)).toBe(true);
 });

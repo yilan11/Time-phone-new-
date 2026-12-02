@@ -63,22 +63,41 @@ textarea{min-height:72px;resize:vertical}
 @media(max-width:420px){.app{padding:8px 6px calc(20px + env(safe-area-inset-bottom))}.btn.small{padding:0 10px;font-size:13px}.weeknav{gap:4px}.timecell{font-size:10px}.course{padding:3px 3px}.course strong{font-size:10px}.course .detail{font-size:9px}.weekday{font-size:9px}.weekday .date{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-/* 背景图：课程表里面（.gridwrap，初始为云和海鸥）/ 课程表外面（整页，初始无） */
+/* 背景：整页一张，表格里外一样。表头和时间直接浮在图上，课程卡片是磨砂玻璃。
+   .tone-dark = 背景偏暗，文字换成浅色。 */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--tt-bg,none) center/cover no-repeat;pointer-events:none}
-:root[data-theme="dark"] body::before{background:linear-gradient(rgba(20,26,33,.78),rgba(20,26,33,.78)),var(--tt-bg,none) center/cover no-repeat}
+:root[data-theme="dark"] body::before{background:linear-gradient(rgba(20,26,33,.62),rgba(20,26,33,.62)),var(--tt-bg,none) center/cover no-repeat}
 :root.has-bg body{background:transparent}
-:root.has-bg .sheet{background:var(--bg)}
-:root.has-bg .btn:not(.primary){background:rgba(255,255,255,.8)}
-:root.has-bg[data-theme="dark"] .btn:not(.primary){background:rgba(33,43,53,.82)}
-:root.has-grid-bg .gridwrap{background:var(--card) var(--tt-grid-bg,none) center/cover no-repeat}
-:root.has-grid-bg[data-theme="dark"] .gridwrap{background:linear-gradient(rgba(20,26,33,.72),rgba(20,26,33,.72)),var(--tt-grid-bg,none) center/cover no-repeat,var(--card)}
-:root.has-grid-bg .coursecell{background:transparent}
-:root.has-grid-bg .weekday,:root.has-grid-bg .timecell{background:rgba(238,243,248,.62)}
-:root.has-grid-bg[data-theme="dark"] .weekday,:root.has-grid-bg[data-theme="dark"] .timecell{background:rgba(27,35,44,.6)}
-.seg{display:flex;gap:6px;margin-bottom:10px}.seg .btn{flex:1}
-.seg .btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
-.bgpreview{height:200px;border:1px solid var(--line);border-radius:14px;background:var(--bg) center/cover no-repeat;display:grid;place-items:center;overflow:hidden;padding:18px}
-.bgpreview-card{width:72%;height:100%;border-radius:10px;border:1px solid var(--line);background:var(--card) center/cover no-repeat;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;align-content:start}
-.bgpreview-card span{height:24px;border-radius:6px;background:rgba(229,229,229,.85)}
-.bgpreview-card span:nth-child(2),.bgpreview-card span:nth-child(6){visibility:hidden}
-[data-bgpart].on{outline:2px solid var(--accent);outline-offset:-2px}
+:root{--glass:rgba(255,255,255,.42);--glass-line:rgba(255,255,255,.72);--glass-shadow:0 6px 18px rgba(47,69,89,.1);--float-shadow:0 1px 2px rgba(255,255,255,.6)}
+:root.tone-dark,:root[data-theme="dark"]{--ink:#f2f6f9;--muted:rgba(232,239,245,.78);--glass:rgba(255,255,255,.14);--glass-line:rgba(255,255,255,.3);--glass-shadow:0 6px 18px rgba(0,0,0,.22);--float-shadow:0 1px 3px rgba(0,0,0,.45)}
+:root.tone-dark .sheet{--ink:#2f4559;--muted:#7d8fa0}
+:root.tone-dark[data-theme="dark"] .sheet{--ink:#e6edf3;--muted:#95a4b2}
+.tt-head .weeklabel{font-size:20px;font-weight:600;letter-spacing:.5px}
+.tt-head,.toolbar,main>.notice{text-shadow:var(--float-shadow)}
+.tt-head .weeklabel,.tt-head .sub{color:var(--ink)}
+.tt-head .sub{color:var(--muted)}
+/* 按键：玻璃胶囊 */
+main .btn:not(.primary){background:var(--glass);border-color:var(--glass-line);color:var(--ink);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);box-shadow:var(--glass-shadow)}
+:root.tone-dark main .btn.primary{background:rgba(242,246,249,.92);color:#2f4559;border-color:transparent}
+/* 表格：没有底板、没有格线 */
+.gridwrap{border:0;border-radius:0;background:transparent;box-shadow:none}
+.weekdayhead{border-bottom:0;margin-bottom:4px}
+.weekday{background:transparent;border-right:0;color:var(--muted);font-size:11px;padding:6px 2px;margin:0 2px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:var(--float-shadow)}
+.weekday .date{font-size:16px;margin-top:0;color:var(--ink);font-weight:600}
+.weekday.today{background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);box-shadow:var(--glass-shadow);text-shadow:none}
+.timecell,.coursecell{border:0;background:transparent}
+.timecell{color:var(--muted);text-shadow:var(--float-shadow);gap:1px;padding:2px}
+.timecell b{font-size:15px;line-height:1.2}.timecell span{font-size:10px;margin-top:0}
+.coursecell.off{opacity:.3}
+.course{margin:3px;padding:7px 6px;border-radius:14px;color:var(--ink);background:var(--glass);background-image:linear-gradient(var(--tint,transparent),var(--tint,transparent));border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);backdrop-filter:blur(14px) saturate(1.35);-webkit-backdrop-filter:blur(14px) saturate(1.35);overflow:hidden}
+.course strong{font-size:12px}.course .detail{opacity:1;color:var(--muted)}
+.course.empty{background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.course.empty:active{background:var(--glass)}
+.datanotice{background:var(--bg)}
+@media(max-width:420px){.course strong{font-size:11px}.course .detail{font-size:9px}.weekday{font-size:10px}.weekday .date{font-size:14px}.timecell b{font-size:13px}}
+/* 背景预览 */
+.bgpreview{height:200px;border:1px solid var(--line);border-radius:14px;background:var(--bg) center/cover no-repeat;display:flex;flex-direction:column;gap:8px;justify-content:center;padding:18px 28px}
+.bgpreview-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bgpreview-row span{height:42px;border-radius:12px;background:rgba(255,255,255,.4);border:1px solid rgba(255,255,255,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.bgpreview-row span.gap{visibility:hidden}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.72)}:root.tone-dark{--glass:rgba(30,38,48,.62)}}

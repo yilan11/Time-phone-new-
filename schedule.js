@@ -16,6 +16,8 @@ const mondayOf=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7))
 const dateStr=d=>`${d.getMonth()+1}/${d.getDate()}`;
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const endOf=c=>c.periodEnd??c.period;
+// 卡片颜色只做一层淡淡的色调，叠在玻璃底上
+const tint=c=>{const m=/^#([0-9a-f]{6})$/i.exec(c||'');if(!m)return 'rgba(229,229,229,.22)';const n=parseInt(m[1],16);return `rgba(${n>>16&255},${n>>8&255},${n&255},.22)`};
 let toastTimer=0;
 function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',2300)}
 
@@ -52,20 +54,20 @@ function render(){
   const start=weekStart(),end=addDays(start,6),viewDays=weekendView?[5,6]:[0,1,2,3,4],todayIdx=weekOffset===0?(new Date().getDay()+6)%7:-1;
   $('weekTitle').textContent=`${start.getFullYear()}年 ${dateStr(start)} — ${dateStr(end)}`;
   document.documentElement.style.setProperty('--daycols',String(viewDays.length));
-  const head=$('weekHead');head.textContent='';const th=document.createElement('div');th.className='weekday';th.textContent='时间';head.append(th);
-  for(const i of viewDays){const d=addDays(start,i),e=document.createElement('div');e.className='weekday'+(i===todayIdx?' today':'');e.append(days[i]);const s=document.createElement('span');s.className='date';s.textContent=dateStr(d);e.append(s);head.append(e)}
+  const head=$('weekHead');head.textContent='';const th=document.createElement('div');th.className='weekday corner';th.setAttribute('aria-hidden','true');head.append(th);
+  for(const i of viewDays){const d=addDays(start,i),e=document.createElement('div');e.className='weekday'+(i===todayIdx?' today':'');e.setAttribute('aria-label',days[i]+' '+dateStr(d));const w=document.createElement('span');w.className='wd';w.textContent=days[i].slice(2);const s=document.createElement('span');s.className='date';s.textContent=i===todayIdx?'今':String(d.getDate());e.append(w,s);head.append(e)}
   const max=Math.max(...settings.map(a=>a.length),1),table=$('table');table.textContent='';
   table.style.gridTemplateRows=`repeat(${max},minmax(68px,auto))`;
   const timeRef=settings[viewDays[0]],visible=courses.filter(c=>viewDays.includes(c.day));
   for(let p=0;p<max;p++){
     const time=document.createElement('div');time.className='timecell';time.style.gridColumn='1';time.style.gridRow=String(p+1);
-    const b=document.createElement('b');b.textContent=`第${p+1}节`;const sp=document.createElement('span');sp.textContent=timeRef[p]?.start||'—';time.append(b,sp);table.append(time);
+    const b=document.createElement('b');b.textContent=String(p+1);b.setAttribute('aria-label',`第${p+1}节`);const sp=document.createElement('span');sp.textContent=timeRef[p]?.start||'—';const ep=document.createElement('span');ep.textContent=timeRef[p]?.end||'';time.append(b,sp,ep);table.append(time);
     for(const d of viewDays){
       const col=String(viewDays.indexOf(d)+2);
-      if(p>=settings[d].length){const cell=document.createElement('div');cell.className='coursecell';cell.style.gridColumn=col;cell.style.gridRow=String(p+1);cell.style.opacity='.35';cell.style.background='var(--panel)';table.append(cell);continue}
+      if(p>=settings[d].length){const cell=document.createElement('div');cell.className='coursecell';cell.style.gridColumn=col;cell.style.gridRow=String(p+1);cell.classList.add('off');table.append(cell);continue}
       const occ=visible.find(c=>c.day===d&&c.period<=p&&endOf(c)>=p);
       if(occ){if(occ.period===p){
-        const card=document.createElement('div');card.className='course';card.style.background=/^#[0-9a-f]{3,8}$/i.test(occ.color||'')?occ.color:'#e5e5e5';
+        const card=document.createElement('div');card.className='course';card.style.setProperty('--tint',tint(occ.color));
         const last=Math.min(endOf(occ),settings[d].length-1);card.style.gridColumn=col;card.style.gridRow=`${p+1} / span ${last-occ.period+1}`;
         card.tabIndex=0;card.setAttribute('role','button');
         const n=document.createElement('strong');n.textContent=occ.name;card.append(n);
@@ -139,44 +141,50 @@ $('saveSettings').onclick=()=>{
   const bs=settings,bc=courses;settings=draft;courses=courses.filter(c=>!dropped.includes(c)).map(c=>endOf(c)>=settings[c.day].length?Object.assign({},c,{periodEnd:settings[c.day].length-1}):c);
   if(!save()){settings=bs;courses=bc;return}draft=null;close('settingsOverlay');render();toast('课节设置已保存')};
 
-// ---------- 背景图：课程表里面（grid，初始为云和海鸥）+ 课程表外面（page，初始无） ----------
-// 自选图片存 IndexedDB（不进 localStorage、不进备份）；模式存 prefs.bgGrid / prefs.bgPage
+// ---------- 背景图：整页一张（课程表里外不再分开） ----------
+// 模式存 prefs.bgAll（default/custom/none），自选图片存 IndexedDB 的 background 记录（不进 localStorage、不进备份）。
+// 旧版分开的 prefs.bgGrid / prefs.bgPage 和对应图片保留不动，只用来推出第一次的显示。
 const BG_DEFAULT='snowfall-assets/schedule-bg.jpg',BG_DB='snowfall-schedule-bg-v1',BG_STORE='images';
-const BG={grid:{key:'grid',pref:'bgGrid',fallback:'default',var:'--tt-grid-bg',cls:'has-grid-bg'},page:{key:'background',pref:'bgPage',fallback:'none',var:'--tt-bg',cls:'has-bg'}};
-const bgUrls={grid:'',page:''};let pend=null,bgTab='grid';const pendUrls=[];
+let bgUrl='',pend=null;const pendUrls=[];
 function idb(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const r=indexedDB.open(BG_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(BG_STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function idbGet(k){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction(BG_STORE).objectStore(BG_STORE).get(k);q.onsuccess=()=>{res(q.result||null);db.close()};q.onerror=()=>{rej(q.error);db.close()}})}
 async function idbPut(k,blob){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction(BG_STORE,'readwrite');t.objectStore(BG_STORE).put(blob,k);t.oncomplete=()=>{db.close();res()};t.onerror=t.onabort=()=>{db.close();rej(t.error)}})}
-function bgMode(w){const v=prefs[BG[w].pref];if(v==='default'||v==='custom'||v==='none')return v;if(w==='page'&&prefs.bg==='custom')return 'custom';return BG[w].fallback}
-function setVar(w,url){const r=document.documentElement,b=BG[w];if(url){r.style.setProperty(b.var,`url("${url}")`);r.classList.add(b.cls)}else{r.style.removeProperty(b.var);r.classList.remove(b.cls)}}
-async function applyOne(w){const mode=bgMode(w);if(bgUrls[w]){URL.revokeObjectURL(bgUrls[w]);bgUrls[w]=''}
-  if(mode==='none'){setVar(w,'');return}
-  if(mode==='custom'){try{const b=await idbGet(BG[w].key);if(b instanceof Blob){bgUrls[w]=URL.createObjectURL(b);setVar(w,bgUrls[w]);return}}catch{}toast('没找到自选背景，先显示初始样子')}
-  setVar(w,w==='grid'||mode==='default'?BG_DEFAULT:'')}
-async function applyBg(){await applyOne('grid');await applyOne('page')}
+const okMode=v=>v==='default'||v==='custom'||v==='none';
+function bgState(){
+  if(okMode(prefs.bgAll))return {mode:prefs.bgAll,key:prefs.bgAllKey==='grid'?'grid':'background'};
+  if(prefs.bgPage==='custom'||prefs.bg==='custom')return {mode:'custom',key:'background'};
+  if(prefs.bgGrid==='custom')return {mode:'custom',key:'grid'};
+  if(prefs.bgGrid==='none'&&(prefs.bgPage===undefined||prefs.bgPage==='none'))return {mode:'none',key:'background'};
+  return {mode:'default',key:'background'}}
+// 看图片整体偏亮还是偏暗，决定文字用深色还是浅色
+function tone(url){return new Promise(res=>{const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(i,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let L=0;for(let k=0;k<d.length;k+=4)L+=.2126*d[k]+.7152*d[k+1]+.0722*d[k+2];res(L/(d.length/4)/255)}catch{res(1)}};i.onerror=()=>res(1);i.src=url})}
+async function setBg(url){const r=document.documentElement;
+  if(!url){r.style.removeProperty('--tt-bg');r.classList.remove('has-bg','tone-dark');return}
+  r.style.setProperty('--tt-bg',`url("${url}")`);r.classList.add('has-bg');r.classList.toggle('tone-dark',(await tone(url))<.55)}
+async function applyBg(){const st=bgState();if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=''}
+  if(st.mode==='none'){await setBg('');return}
+  if(st.mode==='custom'){try{const b=await idbGet(st.key);if(b instanceof Blob){bgUrl=URL.createObjectURL(b);await setBg(bgUrl);return}}catch{}toast('没找到自选背景，先显示初始样子')}
+  await setBg(BG_DEFAULT)}
 async function shrink(file){ // 压缩到长边 1600，减少占用
   const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
     const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
     return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',.85))}finally{URL.revokeObjectURL(url)}}
-function pendUrl(w){const p=pend[w];if(p.mode==='none')return '';if(p.mode==='default')return BG_DEFAULT;if(p.blob){const u=URL.createObjectURL(p.blob);pendUrls.push(u);return u}return bgUrls[w]||(w==='grid'?BG_DEFAULT:'')}
 function showPreview(){while(pendUrls.length)URL.revokeObjectURL(pendUrls.pop());
-  const g=pendUrl('grid'),pg=pendUrl('page');$('bgPreview').style.backgroundImage=pg?`url("${pg}")`:'none';$('bgPreviewCard').style.backgroundImage=g?`url("${g}")`:'none';
-  document.querySelectorAll('[data-bgtab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.bgtab===bgTab)));
-  $('bgDefault').hidden=bgTab==='page';$('bgHint').textContent=bgTab==='grid'?'正在改：课程表里面（表格格子后面）':'正在改：课程表外面（整个页面）';
-  document.querySelectorAll('[data-bgpart]').forEach(el=>el.classList.toggle('on',el.dataset.bgpart===bgTab))}
-document.querySelectorAll('[data-bgtab]').forEach(b=>b.onclick=()=>{bgTab=b.dataset.bgtab;showPreview()});
-$('bgBtn').onclick=()=>{pend={grid:{mode:bgMode('grid'),blob:null},page:{mode:bgMode('page'),blob:null}};bgTab='grid';showPreview();open('bgOverlay')};
+  let u='';if(pend.mode==='default')u=BG_DEFAULT;else if(pend.mode==='custom'){if(pend.blob){u=URL.createObjectURL(pend.blob);pendUrls.push(u)}else u=bgUrl||BG_DEFAULT}
+  $('bgPreview').style.backgroundImage=u?`url("${u}")`:'none';
+  $('bgHint').textContent=pend.mode==='none'?'不用背景：只有底色。':pend.mode==='default'?'初始背景：云和海鸥。':'自己选的图片，铺满整个课程表。'}
+$('bgBtn').onclick=()=>{pend=Object.assign({blob:null},bgState());showPreview();open('bgOverlay')};
 function closeBg(){pend=null;while(pendUrls.length)URL.revokeObjectURL(pendUrls.pop());close('bgOverlay')}
 $('bgCancel').onclick=closeBg;$('bgOverlay').onclick=e=>{if(e.target===$('bgOverlay'))closeBg()};
 $('bgAlbum').onclick=()=>$('bgFile').click();$('bgCamera').onclick=()=>$('bgCam').click();
 const pick=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(!/^image\//.test(f.type)){toast('请选择图片');return}
-  try{pend[bgTab]={mode:'custom',blob:await shrink(f)};showPreview()}catch{toast('这张图片读不出来，换一张试试')}};
+  try{pend={mode:'custom',key:'background',blob:await shrink(f)};showPreview()}catch{toast('这张图片读不出来，换一张试试')}};
 $('bgFile').onchange=pick;$('bgCam').onchange=pick;
-$('bgDefault').onclick=()=>{pend[bgTab]={mode:'default',blob:null};showPreview()};
-$('bgNone').onclick=()=>{pend[bgTab]={mode:'none',blob:null};showPreview()};
+$('bgDefault').onclick=()=>{pend={mode:'default',key:'background',blob:null};showPreview()};
+$('bgNone').onclick=()=>{pend={mode:'none',key:'background',blob:null};showPreview()};
 $('bgSave').onclick=async()=>{if(readOnly){toast('未保存：原数据受保护');return}
-  for(const w of ['grid','page'])if(pend[w].mode==='custom'&&pend[w].blob){try{await idbPut(BG[w].key,pend[w].blob)}catch{toast('保存失败：浏览器存不下这张图片');return}}
-  const before={bgGrid:prefs.bgGrid,bgPage:prefs.bgPage};prefs.bgGrid=pend.grid.mode;prefs.bgPage=pend.page.mode;
+  if(pend.mode==='custom'&&pend.blob){try{await idbPut('background',pend.blob)}catch{toast('保存失败：浏览器存不下这张图片');return}}
+  const before={bgAll:prefs.bgAll,bgAllKey:prefs.bgAllKey};prefs.bgAll=pend.mode;prefs.bgAllKey=pend.mode==='custom'?pend.key:'background';
   if(!save()){Object.assign(prefs,before);return}closeBg();await applyBg();toast('背景已更换')};
 
 // ---------- 损坏数据备份 ----------
