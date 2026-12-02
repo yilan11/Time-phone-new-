@@ -17,7 +17,7 @@ const dateStr=d=>`${d.getMonth()+1}/${d.getDate()}`;
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const endOf=c=>c.periodEnd??c.period;
 // 卡片颜色只做一层淡淡的色调，叠在玻璃底上
-const tint=c=>{const m=/^#([0-9a-f]{6})$/i.exec(c||'');if(!m)return 'rgba(229,229,229,.12)';const n=parseInt(m[1],16);return `rgba(${n>>16&255},${n>>8&255},${n&255},.12)`};
+const tint=c=>{const m=/^#([0-9a-f]{6})$/i.exec(c||'');if(!m)return 'rgba(229,229,229,.08)';const n=parseInt(m[1],16);return `rgba(${n>>16&255},${n>>8&255},${n&255},.08)`};
 let toastTimer=0;
 function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',2300)}
 

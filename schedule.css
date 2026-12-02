@@ -101,3 +101,7 @@ main .btn:not(.primary){background:var(--glass);border-color:var(--glass-line);c
 .bgpreview-row span{height:42px;border-radius:12px;background:rgba(255,255,255,.4);border:1px solid rgba(255,255,255,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .bgpreview-row span.gap{visibility:hidden}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.72)}:root.tone-dark{--glass:rgba(30,38,48,.62)}}
+
+/* 课程卡片：清透普通玻璃（不磨砂），边缘一圈微光 */
+.course:not(.empty){background:linear-gradient(140deg,rgba(255,255,255,.38) 0%,rgba(255,255,255,.06) 32%,rgba(255,255,255,0) 60%,rgba(255,255,255,.16) 100%),linear-gradient(var(--tint,transparent),var(--tint,transparent)),rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 10px rgba(255,255,255,.6),0 0 0 1px rgba(150,172,198,.28),0 0 14px rgba(196,216,240,.75),0 3px 12px rgba(47,69,89,.06);backdrop-filter:none;-webkit-backdrop-filter:none}
+:root.tone-dark .course:not(.empty),:root[data-theme="dark"] .course:not(.empty){background:linear-gradient(140deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.03) 32%,rgba(255,255,255,0) 60%,rgba(255,255,255,.1) 100%),linear-gradient(var(--tint,transparent),var(--tint,transparent)),rgba(255,255,255,.02);border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 8px rgba(255,255,255,.18),0 0 10px rgba(255,255,255,.18),0 3px 12px rgba(0,0,0,.2)}
