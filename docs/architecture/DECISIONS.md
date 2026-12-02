@@ -17,3 +17,54 @@
 - Context: Multiple modules touch desktop layout and theme persistence.
 - Decision: Map schemas, migrations, backup/import/export, readers and writers before consolidation. A canonical owner should expose domain operations; consumers should not mutate another domain's serialized state directly.
 - Consequence: No storage migration until schema tests exist.
+
+## ADR-0005 — 通讯数据（聊天记录）迁移到 IndexedDB
+- Status: Proposed; 2026-12-03。等用户确认后才动代码。
+- 编号说明：ADR-0004（课程表）在 `deploy/snowfall-site` 分支，尚未进 main，所以这里用 0005。
+
+### 背景
+- `little-phone-communications-v1` 由 `app.js` 独占，整个 `comm`（所有联系人 + 所有消息 + 头像 data URL）作为一条 JSON 存在 localStorage。
+- `commPersist()` 每次都 `JSON.stringify(comm)` 整体重写；调用点很多（发消息、`renderMessages` 包装、切换会话、翻译、设置、资料、面具、档案）。聊天越长，每次写入越慢。
+- localStorage 每站约 5MB，同步阻塞主线程，并且和主题、档案、衣橱等其他域共用额度。写满时 `commPersist` 只能弹「保存失败」，新消息会丢。
+- 现有安全机制必须保留：读不懂旧数据时暂停写入、不覆盖原始记录（`communications-data-safety.spec.js`、`communications-data-contract.spec.js`）。
+
+### 约束
+- ADR-0001：classic script 顺序是临时契约，很多模块用 `DOMContentLoaded` / `readyState`；不能把整页改成异步加载。
+- ADR-0002：通讯是受保护域，行为变更必须有独立测试和明确审查。
+- ADR-0003：先有 schema 测试，再迁移；消费方不能直接改别人的序列化数据。
+- 其他模块同步读取全局 `comm`（`comm-read-contract.js`、`settings.js`、`masks.js`、`profiles.js`、`theme-parts.js` 等）。IndexedDB 是异步的，启动时不能让它们拿到空数据。
+
+### 方案对比
+1. **整页等 IndexedDB 再加载脚本**：改动 29 个脚本的加载方式，破坏 `DOMContentLoaded` 时序。否决。
+2. **按会话懒加载消息**：打开聊天时才读该联系人的消息。所有读 `c.messages` 的消费方都要改成异步。改动面太大，作为以后可选的第二阶段。
+3. **（推荐）同步快照 + IndexedDB 全量**：
+   - localStorage 只留「轻量快照」：profile、联系人资料、每个联系人最近 N 条消息（默认 60 条，并设总字节上限，超限时先去掉消息里的大 data URL 再减条数）。启动仍同步读取，界面立刻可用，其他模块行为不变。
+   - IndexedDB `snowfall-comm-v1`，store `kv`，key `comm` 存完整对象（结构与现在的 `comm` 完全一致，加 `savedAt`）。
+   - 启动后异步读 IndexedDB；拿到后把完整消息**原地**合并回 `comm.contacts[i].messages`（用 splice，保持 `state.messages` 等引用不断），再重绘。
+   - 写入：`commPersist()` 签名和同步返回值不变；内部同步写轻量快照，再把全量写入排队（约 300ms 合并一次），`pagehide` / `visibilitychange` 时立即 flush。
+   - **全量加载完成前不写 IndexedDB**，避免用轻量快照覆盖完整历史；期间只排队。
+   - 首次迁移：IndexedDB 为空且 localStorage 有完整旧数据时，先原样写入 IndexedDB 并读回校验，成功后才把 localStorage 缩成轻量快照。旧原始值另存 `little-phone-communications-v1-legacy-backup`，保留 30 天或直到用户导出后清理（需用户同意再删）。
+   - 浏览器不支持或 IndexedDB 打开失败：退回现在的纯 localStorage 行为，并提示一次。
+
+### 备份 / 导入
+- 导出：`settings.js` 从 IndexedDB 读完整 `comm` 写入备份（键名仍是 `little-phone-communications-v1`，旧备份文件格式不变，旧版本也能导入）。
+- 导入：同时写 IndexedDB 全量和 localStorage 快照；纳入现有补偿回滚。
+- 由 `app.js` 暴露 `snowfallCommStore.exportRaw()` / `restoreRaw()`，settings 不直接碰 IndexedDB 细节（与 `snowfallApiConfig.restoreRaw` 同一模式）。
+
+### 测试（先写，再改代码）
+- 旧版纯 localStorage 数据 → 首次启动迁移，消息条数、未知字段、群聊、头像全部保留。
+- 超过 60 条的会话：重载后完整历史仍在；`state.messages` 引用在合并后仍有效。
+- IndexedDB 未加载完成时发消息：不丢消息、不覆盖完整历史。
+- 无法解析的旧数据：仍暂停写入，不迁移、不覆盖。
+- IndexedDB 不可用：退回 localStorage，现有测试全部通过。
+- 备份导出含完整历史；导入旧备份成功；导入失败回滚。
+- 已有 41 个浏览器测试和静态检查全部通过。
+
+### 回滚
+- 只改 `app.js`（通讯存储部分）和 `settings.js` 备份协调；不改数据结构。
+- 回滚版本时：旧代码仍读 localStorage 快照，最近 60 条可见；完整历史在 IndexedDB 和 legacy 备份里，不会被删除，可再次升级恢复。
+
+### 不做
+- 不改消息字段、联系人结构、键名。
+- 不做按会话懒加载（第二阶段再议）。
+- 不碰其他域的存储。
