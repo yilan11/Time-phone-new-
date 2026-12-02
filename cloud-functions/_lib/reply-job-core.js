@@ -1,5 +1,6 @@
 const JOB_ID = /^[0-9a-f]{32}$/;
 const MAX_BODY_BYTES = 2_000_000;
+const MAX_SSE_LINE_CHARS = 1_000_000;
 const MAX_JOB_AGE = 10 * 60 * 1000;
 const RETENTION_MS = 24 * 60 * 60 * 1000;
 const RETRY_STATUSES = new Set([400, 415, 422, 501]);
@@ -22,6 +23,21 @@ function json(status, value) {
 
 function storageUnavailable() {
   return json(503, { error: 'storage-unavailable' });
+}
+
+async function requestOwner(request) {
+  const cookies = request.headers.get('cookie');
+  if (!cookies) return '';
+
+  for (const cookie of cookies.split(';')) {
+    const separator = cookie.indexOf('=');
+    if (separator < 0 || cookie.slice(0, separator).trim() !== 'xl_gate') continue;
+
+    const value = cookie.slice(separator + 1).trim();
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', encoder.encode(value));
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  return '';
 }
 
 function validId(id) {
@@ -218,15 +234,21 @@ async function readSSE(body, signal, append) {
     for (;;) {
       const { done, value } = await abortable(signal, () => reader.read());
       const decoded = done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const pendingLength = buffer.length;
       if (decoded) {
         buffer += skipLF && decoded.startsWith('\n') ? decoded.slice(1) : decoded;
         skipLF = false;
       }
 
       let start = 0;
-      for (let i = 0; i < buffer.length; i++) {
+      for (let i = pendingLength; i < buffer.length; i++) {
         const char = buffer[i];
-        if (char !== '\r' && char !== '\n') continue;
+        if (char !== '\r' && char !== '\n') {
+          if (i - start >= MAX_SSE_LINE_CHARS) {
+            throw new ReplyError('上游接口返回格式无效', 502);
+          }
+          continue;
+        }
         signal.throwIfAborted();
         await line(buffer.slice(start, i));
         if (char === '\r') {
@@ -255,7 +277,8 @@ export async function handleReplyJob(context, {
   now = Date.now,
   maxMs = 110000,
   flushMs = 2000,
-  cleanupChance = 0.1
+  cleanupChance = 0.1,
+  maxTextChars = 200000
 }) {
   const { request } = context;
   const { method } = request;
@@ -267,13 +290,18 @@ export async function handleReplyJob(context, {
 
     try {
       const store = await getStore();
+      const record = await store.get(key, { type: 'json' });
+      const owned = record != null &&
+        (Object.hasOwn(record, 'owner') ? record.owner : '') === await requestOwner(request);
+
       if (method === 'DELETE') {
-        await store.delete(key);
+        if (owned) await store.delete(key);
         return new Response(null, { status: 204, headers: BASE_HEADERS });
       }
 
-      const record = await store.get(key, { type: 'json' });
-      return record == null ? json(404, { status: 'missing' }) : json(200, record);
+      if (!owned) return json(404, { status: 'missing' });
+      const { status, text, error, upstreamStatus, createdAt, updatedAt } = record;
+      return json(200, { status, text, error, upstreamStatus, createdAt, updatedAt });
     } catch {
       return storageUnavailable();
     }
@@ -310,16 +338,17 @@ export async function handleReplyJob(context, {
   }
 
   const blobKey = `jobs/${jobId}.json`;
-  const record = {
-    v: 1,
-    status: 'running',
-    text: '',
-    createdAt,
-    updatedAt: createdAt
-  };
-
+  let record;
   let store;
   try {
+    record = {
+      v: 1,
+      owner: await requestOwner(request),
+      status: 'running',
+      text: '',
+      createdAt,
+      updatedAt: createdAt
+    };
     store = await getStore();
     if (!await reserve(store, blobKey, record)) {
       return json(409, { error: 'job-exists' });
@@ -351,14 +380,24 @@ export async function handleReplyJob(context, {
   async function run() {
     let text = '';
     let lastFlush = now();
+    const upstreamAbort = new AbortController();
     let signal;
     let final = { status: 'done' };
     let event;
 
     async function append(chunk) {
       signal.throwIfAborted();
-      text += chunk;
-      emit({ type: 'delta', text: chunk });
+      const remaining = maxTextChars - text.length;
+      const tooLong = chunk.length > remaining;
+      const delta = tooLong ? chunk.slice(0, remaining) : chunk;
+      text += delta;
+      if (delta) emit({ type: 'delta', text: delta });
+
+      if (tooLong) {
+        const error = new ReplyError('回复过长，已截断', 413);
+        upstreamAbort.abort(error);
+        throw error;
+      }
 
       const updatedAt = now();
       if (updatedAt - lastFlush >= flushMs) {
@@ -373,7 +412,7 @@ export async function handleReplyJob(context, {
     }
 
     try {
-      signal = AbortSignal.timeout(maxMs);
+      signal = AbortSignal.any([AbortSignal.timeout(maxMs), upstreamAbort.signal]);
       const cleanMessages = messages.map(({ role, content }) => ({ role, content }));
       const send = stream => abortable(signal, () => fetchImpl(endpoint, {
         method: 'POST',
@@ -413,22 +452,28 @@ export async function handleReplyJob(context, {
       if (!text.trim()) throw new ReplyError('上游接口没有返回可显示的文字', 502);
       event = { type: 'done', text };
     } catch (error) {
-      const timedOut = signal?.aborted || error?.name === 'TimeoutError';
-      const knownError = error instanceof ReplyError;
-      const message = timedOut ? '上游接口超时' :
-        knownError ? error.message : '上游接口请求失败';
-      final = {
-        status: text ? 'partial' : 'error',
-        error: timedOut ? 'timeout' : message
-      };
-      if (!timedOut && knownError && error.upstreamStatus !== undefined) {
-        final.upstreamStatus = error.upstreamStatus;
+      if (upstreamAbort.signal.aborted) {
+        const { status, message } = upstreamAbort.signal.reason;
+        final = { status: 'partial', error: 'too-long' };
+        event = { type: 'error', status, message };
+      } else {
+        const timedOut = signal?.aborted || error?.name === 'TimeoutError';
+        const knownError = error instanceof ReplyError;
+        const message = timedOut ? '上游接口超时' :
+          knownError ? error.message : '上游接口请求失败';
+        final = {
+          status: text ? 'partial' : 'error',
+          error: timedOut ? 'timeout' : message
+        };
+        if (!timedOut && knownError && error.upstreamStatus !== undefined) {
+          final.upstreamStatus = error.upstreamStatus;
+        }
+        event = {
+          type: 'error',
+          status: timedOut ? 504 : knownError ? error.status : 502,
+          message
+        };
       }
-      event = {
-        type: 'error',
-        status: timedOut ? 504 : knownError ? error.status : 502,
-        message
-      };
     }
 
     try {

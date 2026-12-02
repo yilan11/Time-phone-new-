@@ -120,3 +120,31 @@ test('preview mode leaves browser history unchanged', async ({ page }) => {
   expect(await page.evaluate(() => history.length)).toBe(initialLength);
   expect(await page.evaluate(() => typeof window.snowHistoryNav)).toBe('undefined');
 });
+
+test('browser Forward after Back does not trigger another back step', async ({ page }) => {
+  await openHome(page);
+  await waitForCommStore(page);
+  await openCommunications(page);
+  await commRows(page).first().click();
+  await expect(page.locator('#chat.active')).toBeVisible();
+  await expectDepth(page, 2);
+
+  await page.goBack();
+  await expect(page.locator('#communications.active')).toBeVisible();
+
+  await page.goForward();
+  await expect(page.locator('#communications.active')).toBeVisible();
+  await expect(page.locator('#home')).not.toHaveClass(/\bactive\b/);
+});
+
+test('reload inside an app unwinds history to home', async ({ page }) => {
+  await openHome(page);
+  await openCommunications(page);
+  await expectDepth(page, 1);
+
+  await page.reload();
+
+  await expect(page.locator('#home.active')).toBeVisible();
+  await expectDepth(page, 0);
+  await expect(page).toHaveURL(/\/index\.html$/);
+});

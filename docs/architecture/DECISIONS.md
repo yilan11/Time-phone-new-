@@ -51,6 +51,8 @@
 - 导入：同时写 IndexedDB 全量和 localStorage 快照；纳入现有补偿回滚。
 - 由 `app.js` 暴露 `snowfallCommStore.exportRaw()` / `restoreRaw()`，settings 不直接碰 IndexedDB 细节（与 `snowfallApiConfig.restoreRaw` 同一模式）。
 
+- 起草说明：代码、测试和本节「未验证 / 部署前批准」初稿由用户的鹊桥 GPT 起草（gpt-6.2-sol / gpt-5.6-sol / gpt-6-astra / gpt-6.2-astra），集成与修改后由 Hark 审核、实际运行测试。
+
 ### 测试（先写，再改代码）
 - 旧版纯 localStorage 数据 → 首次启动迁移，消息条数、未知字段、群聊、头像全部保留。
 - 超过 60 条的会话：重载后完整历史仍在；`state.messages` 引用在合并后仍有效。
@@ -92,8 +94,8 @@
 - 流程：浏览器生成 jobId（12 位十六进制时间戳 + 20 位随机），在 IndexedDB `snowfall-reply-jobs-v1` 记下「待取回」→ `POST /api/reply-job`（同源，带进入码 cookie）→ 云函数用**流式**请求上游（避免网关超时），一边把增量用 SSE 转给浏览器，一边每约 2 秒把已生成文字写入存储 → 完成后写最终记录。
 - 浏览器在线：直接收到 SSE，显示并保存，然后 `DELETE` 记录。浏览器断开（切走、锁屏、关页）：云函数只把「客户端已断开」记下来，继续读上游、继续写存储。用户回来（启动、`visibilitychange`、`pageshow`）时，浏览器按待取回列表 `GET /api/reply-job?id=`，取到 `done` 就把回复插回对应联系人的聊天（不在当前聊天则标未读），再删除服务器记录。
 - 回退：开关关闭、服务器 404/405/501/503、返回的不是本函数（没有 `X-Snow-Reply-Job: 1`，例如进入码拦截页或静态站）、存储不可用时，自动改为现在的浏览器直连，并在本次页面内记住「服务器不可用」。
-- 隐私：key、接口地址、模型名、聊天内容只在这次请求中使用，不写存储、不写日志；存储里只有 `status / text / createdAt / updatedAt / error / upstreamStatus`。记录 24 小时后清理（随机触发的清理 + 取回后立即删除）。jobId 128 位里 80 位随机，用作取回凭证；`/api` 仍在进入码中间件之后。
-- 防滥用：只接受 https、路径以 `/chat/completions` 结尾、非 localhost / 内网 IPv4 / IPv6 字面量地址，`redirect:'error'`，请求体 ≤ 2 MB，消息 ≤ 400 条；jobId 时间戳与服务器时间相差超过 10 分钟拒绝。不做 DNS 级别的内网防护（DNS rebinding 未覆盖）。
+- 隐私：key、接口地址、模型名、聊天内容只在这次请求中使用，不写存储、不写日志；存储里只有 `status / text / createdAt / updatedAt / error / upstreamStatus`。记录 24 小时后清理（随机触发的清理 + 取回后立即删除）。jobId 128 位里 80 位随机；记录另存进入码 cookie 的 SHA-256（不存 cookie 本身），取回 / 删除时必须匹配；GET 只返回状态、文字、时间和错误字段；`/api` 仍在进入码中间件之后。
+- 防滥用：只接受 https、路径以 `/chat/completions` 结尾、非 localhost / 内网 IPv4 / IPv6 字面量地址，`redirect:'error'`，请求体 ≤ 2 MB，消息 ≤ 400 条，单条 SSE 行 ≤ 100 万字符，回复 ≤ 20 万字（超出截断并标 `too-long`）；jobId 时间戳与服务器时间相差超过 10 分钟拒绝。不做 DNS 级别的内网防护（DNS rebinding 未覆盖）。
 
 #### 存储选择（据官方文档，2026-12-03 查阅）
 - KV：**只能在 Edge Functions 用**，并且要在控制台开通、建命名空间、绑定项目（本账号之前显示「未开通」）。https://pages.edgeone.ai/document/storage-overview
@@ -102,15 +104,26 @@
 - 结论：用 **Cloud Function + Blob**。函数内上游超时 110 秒；超过平台上限被杀时，存储里已有每 2 秒一次的部分文字，取回时标「（后台回复中断）」。
 
 #### 未验证 / 需要用户确认
-1. **断开后函数是否继续运行**：Cloud Functions 文档没有 `waitUntil`，也没写客户端断开后的行为。代码让工作在独立的 Promise 里跑、不依赖响应流，并在存在时调用 `context.waitUntil`，但平台可能在客户端断开或返回响应后冻结 / 结束实例。必须上线到预览环境实测。
-2. **直接上传（zip）部署能否用这个函数**：文档说直接上传支持 `cloud-functions` 目录，但「不执行 npm install」，并且 `edgeone.json` 只支持 redirects / rewrites / headers——所以 `maxDuration` 在直接上传下可能无效（默认 30 秒），`@edgeone/pages-blob` 也可能无法解析。SDK 运行时凭证来自构建时替换的占位符 `{{PAGES_BLOB_DEPLOY_CREDENTIAL}}` 或环境变量 `PAGES_BLOB_DEPLOY_CREDENTIAL`，手动带上的 SDK 拿不拿得到凭证未知。可能需要改用 Git 连接的项目（直接上传项目不能切换成 Git，需新建项目）或 EdgeOne CLI 部署。https://pages.edgeone.ai/document/direct-upload
-3. 进入码中间件是否也作用于 Cloud Functions 路由（预期是；被拦时浏览器会看到非本函数响应并回退直连）。
-4. Cloud Functions 是否把 `ReadableStream` 响应逐段推给浏览器（若被缓冲，浏览器只是等到最后一次性收到，功能仍可用）。
-5. 免费额度：Cloud Functions 每月 100 万次执行、50 万 GB-s；每次回复 1 次 POST + 若干 GET 轮询（每 2.5 秒）+ 1 次 DELETE，自用和少量朋友远低于额度。不需要付费套餐；如果以后要 Pro（例如改函数地域），另行确认。
+
+- **验证范围**：草稿未合并、未部署。单测使用模拟存储，浏览器测试模拟接口；`page.goBack()` 不等于真机侧滑。小米浏览器 / Android Chrome 能否在 App 内只退一步、回桌面后再退才离站，未验证。
+- **断开与超时**：独立 Promise 和可选的 `context.waitUntil` 不保证实例存活；锁屏、关页后能否继续写入 Blob，未验证。仅在文字有变化时限频写入，并非每 2 秒必有快照。平台强杀不会自动写入 `partial`；取回端把超过 90 秒未更新的 `running` 当作中断，慢首字或非流式重试也可能被误判。
+- **部署与流式响应**：zip 不执行 `npm install`；`@edgeone/pages-blob@0.0.20` 能否加载、运行时能否取得凭证、`maxDuration` 是否生效，均未验证。110 秒是代码的上游超时，不是平台承诺。向上游请求流式不保证避开网关超时；函数响应是否逐段到达浏览器，须在预览环境实测。
+- **鉴权与外连**：须验证无进入码 cookie 时 `POST / GET / DELETE` 均被拦截；前端因缺少标记头而回退，不是鉴权证明。记录按进入码 cookie（`xl_gate`）的 SHA-256 绑定：别的进入码即使拿到 jobId 也只会看到「不存在」；同一进入码的多台设备共享。上游地址校验不覆盖 DNS 解析到内网；规格未列出按用户限流。
+- **隐私与保留**：应用不把 key、接口地址、模型名或输入消息作为字段落盘；Blob 会保存生成中的文字、最终回复及错误信息，回复可能复述输入。平台日志是否采集请求内容或含 jobId 的 URL，未验证。取回后会请求删除；超过 24 小时由请求概率触发清理，不是到点必删。
+- **回退与取回**：POST 未收到响应时先 GET 探测；探测未确认任务不代表服务端未执行，改走直连可能重复请求、产生两次上游用量。IndexedDB 不可用时仅在内存记待取回项，关页后无法据此恢复。多个标签页同时取回是否重复入聊，未验证。
+- **额度**：每次任务除 POST 外，还可能有探测、可见期间每 2.5 秒一次的恢复轮询、DELETE，以及 Blob 分段写入和清理。当前账号额度、实际用量及超额处理未验证，不能据此断言无需付费。
+
+#### 部署前需要用户批准 / 开通的事项
+
+- **先批预览，不直接上线**：请批准在受进入码保护的预览环境部署，使用测试 key 和非敏感消息，实测三种方法的门禁、逐段输出、断开后取回及超时处理。门禁未验证前不开放转发接口。
+- **计算与存储**：请批准使用 Node 20 Cloud Function、固定版本 Blob SDK 和 `snowfall-reply-jobs` 命名空间，并核对账号权限、凭证和额度。本方案不用 KV，无需为此开通 KV；Blob 在当前项目能否自动建库未验证。
+- **部署方式变更另批**：先验证现有 zip 路径的依赖、凭证和执行时限。若不满足要求，改用 CLI、另建 Git 项目或切换生产入口，须另行批准；不默认迁移或升级套餐。
+- **正式上线另批**：请确认可接受服务端经手 key 和输入消息、暂存回复、按 jobId 取回、概率清理及外连风险；两个开关保持默认关闭，由用户自行开启。付费、扩额或变更地域另行确认。
+- **回滚范围**：还原前端不能下线已部署的函数，也不会清空 Blob。上线前请确认停止新任务、处理待取回回复、撤下路由及清理残留记录的顺序；不默认删除尚未取回的回复。
 
 ### 测试
-- `tests/unit/reply-job-core.test.mjs`（`node --test`，CI 的 Architecture checks 里运行）：校验、存储不可用、流式转发与落盘、断开后仍完成、上游错误、非流式降级、超时部分保存、GET/DELETE、重复 jobId、写入节流、记录里不含 key。
-- `tests/browser/swipe-back.spec.js`、`tests/browser/reply-mode.spec.js`（Playwright，`page.goBack()` 触发 `popstate`；AI 接口和 `/api/reply-job` 用 `page.route` 模拟）。
+- `tests/unit/reply-job-core.test.mjs`、`reply-job-core.owner.test.mjs`（`node --test`，CI 的 Architecture checks 里运行）：进入码绑定、回复长度上限、校验、存储不可用、流式转发与落盘、断开后仍完成、上游错误、非流式降级、超时部分保存、GET/DELETE、重复 jobId、写入节流、记录里不含 key。
+- `tests/browser/swipe-back.spec.js`（含前进不触发返回、App 内刷新后回到桌面）、`tests/browser/reply-mode.spec.js`（Playwright，`page.goBack()` 触发 `popstate`；AI 接口和 `/api/reply-job` 用 `page.route` 模拟）。
 
 ### 回滚
 - 删掉 `index.html` 里的两个脚本引用并还原 `app.js` 的发送分支即可；`snowfall-reply-mode-v1` 和 `snowfall-reply-jobs-v1` 是新增的独立数据，旧代码不读，不影响任何已有数据。

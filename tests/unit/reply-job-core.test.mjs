@@ -234,7 +234,7 @@ test('POST streams split SSE deltas, persists done, and never stores request cre
   await h.background[0];
 
   assert.deepEqual(h.record(), {
-    v: 1, status: 'done', text: '你好，雪！', createdAt: NOW, updatedAt: NOW
+    v: 1, owner: '', status: 'done', text: '你好，雪！', createdAt: NOW, updatedAt: NOW
   });
   for (const raw of [...h.store.values.values(), ...h.store.writes.map(record => JSON.stringify(record))]) {
     assert.equal(raw.includes(KEY), false);
@@ -294,6 +294,7 @@ test('upstream 401 emits an error and stores the status without provider details
   assert.equal(h.calls.length, 1);
   assert.deepEqual(h.record(), {
     v: 1,
+    owner: '',
     status: 'error',
     upstreamStatus: 401,
     error: '上游接口返回 HTTP 401',
@@ -387,7 +388,7 @@ test('GET returns a record or 404; DELETE removes it', async () => {
 
   await events(await h.post());
   await h.background[0];
-  await assertJSON(await h.request('GET', jobId()), 200, h.record());
+  { const { v, owner, ...publicFields } = h.record(); await assertJSON(await h.request('GET', jobId()), 200, publicFields); }
 
   const deleted = await h.request('DELETE', jobId());
   assert.equal(deleted.status, 204);

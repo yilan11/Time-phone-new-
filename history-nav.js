@@ -5,29 +5,30 @@
 
   if (/[?&]preview=/.test(location.search)) return;
 
-  history.replaceState({ ...history.state, snowNav: 0 }, '');
-
   const activeScreen = () => document.querySelector('section.screen.active');
   let previousActiveId = activeScreen()?.id;
   let handling = false;
   let settleTimer;
-  let ignorePops = 0;
-  let ignoreTimer;
+  let unwinding = false;
+  let unwindTimer;
 
   function depth() {
     const value = history.state?.snowNav;
     return Number.isInteger(value) && value >= 0 ? value : 0;
   }
 
+  let lastDepth = depth();
+
   function push() {
-    history.pushState({ snowNav: depth() + 1 }, '');
+    history.pushState({ ...(history.state || {}), snowNav: depth() + 1 }, '');
+    lastDepth = depth();
   }
 
   function unwind(steps) {
-    ignorePops++;
-    clearTimeout(ignoreTimer);
-    ignoreTimer = setTimeout(() => {
-      ignorePops = 0;
+    if (unwinding) return;
+    unwinding = true;
+    unwindTimer = setTimeout(() => {
+      unwinding = false;
     }, 1500);
     history.go(-steps);
   }
@@ -73,7 +74,7 @@
       }
     }
 
-    go('home');
+    if (typeof go === 'function') go('home');
   }
 
   function back() {
@@ -129,12 +130,31 @@
   }, true);
 
   window.addEventListener('popstate', () => {
-    if (ignorePops > 0) {
-      if (--ignorePops === 0) clearTimeout(ignoreTimer);
+    const currentDepth = depth();
+
+    if (unwinding && currentDepth === 0) {
+      unwinding = false;
+      clearTimeout(unwindTimer);
+      lastDepth = 0;
       return;
     }
+
+    if (currentDepth > lastDepth) {
+      lastDepth = currentDepth;
+      return;
+    }
+
+    lastDepth = currentDepth;
     back();
   });
+
+  const restoredDepth = depth();
+  if (restoredDepth > 0) {
+    unwind(restoredDepth);
+  } else {
+    history.replaceState({ ...history.state, snowNav: 0 }, '');
+    lastDepth = depth();
+  }
 
   window.snowHistoryNav = { depth, back };
 })();

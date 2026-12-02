@@ -517,12 +517,16 @@ $('contactAvatarClear').onclick=()=>{contactAvatarData='';contactAvatarShow()};
 window.snowfallCommReply={deliver(contactId,text){
  if(typeof text!=='string'||!text.trim())return false;
  const c=comm.contacts.find(x=>x.id===contactId);if(!c)return false;
- if(c.id===activeContact&&c.messages===state.messages){message(text.trim(),false);if(!document.querySelector('#chat.active')){c.unread=true;commPersist()}}
- else{c.messages.push({mine:false,text:text.trim(),time:Date.now()});c.unread=true;if(!commPersist())return false}
+ const entry={mine:false,text:text.trim(),time:Date.now()},oldUnread=c.unread,viewing=c.id===activeContact&&!!document.querySelector('#chat.active');
+ c.messages.push(entry);if(!viewing)c.unread=true;
+ // 保存失败时撤回，交给取回逻辑稍后重试，避免重复追加或丢失。
+ if(!commPersist()){const i=c.messages.lastIndexOf(entry);if(i>=0)c.messages.splice(i,1);c.unread=oldUnread;return false}
+ if(c.messages===state.messages){save();try{renderMessages()}catch{}}
  try{renderComm()}catch{}
  try{window.snowMemory&&window.snowMemory.after(c.id,'通讯',c.messages)}catch(e){console.warn(e)}
  return true;
 }};
+window.snowReplyNotice=t=>{try{apiStatus(t)}catch{}};
 // 给小剧场等内嵌 App 读取接口配置与通讯角色（同源 iframe）。
 window.snowApi=()=>apiConfig;
 try{Object.defineProperty(window,"comm",{get:()=>comm,configurable:true})}catch{}

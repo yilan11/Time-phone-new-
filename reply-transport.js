@@ -16,6 +16,7 @@
   const pendingMemory = new Map();
   const deletedMemory = new Set();
   const active = new Set();
+  const acknowledged = new Set();
   let dbPromise;
   let serverUsable = true;
   let pollTimer = null;
@@ -536,7 +537,8 @@
         throw httpError(response.status);
       }
 
-      const result = await readJobStream(response, opts);
+      const result = await readJobStream(response, { ...opts, onDelta: stream ? opts.onDelta : undefined });
+      if (!result.error) acknowledged.add(jobId);
       await removePending(jobId);
       deleteRemote(jobId);
       if (result.error) throw result.error;
@@ -557,7 +559,7 @@
   }
 
   function interruptedNotice() {
-    const text = '后台回复中断。';
+    const text = '后台回复中断，未能取回完整内容。';
     if (typeof window.snowReplyNotice === 'function') {
       notify(window.snowReplyNotice, text);
     } else {
@@ -604,11 +606,8 @@
     } else if (job?.status === 'error' || job?.status === 'partial' ||
                (job?.status === 'running' && Date.now() - job.updatedAt > 90000)) {
       if (typeof job.text === 'string' && job.text.length) {
-        try {
-          await deliver(contactId, job.text + '\n（后台回复中断）');
-        } catch {
-          // Interrupted jobs are cleared even if the contact cannot be reached.
-        }
+        const delivered = await deliver(contactId, job.text + '\n（后台回复中断）');
+        if (!delivered && window.comm?.contacts?.some?.(c => c.id === contactId) !== false) return true;
       }
       interruptedNotice();
     } else {
@@ -629,7 +628,7 @@
     const liveAtStart = new Set(active);
     let needsPoll = false;
     for (const record of await listPending()) {
-      if (liveAtStart.has(record.jobId) || active.has(record.jobId)) continue;
+      if (liveAtStart.has(record.jobId) || active.has(record.jobId) || acknowledged.has(record.jobId)) continue;
       try {
         if (await recoverJob(record)) needsPoll = true;
       } catch {
