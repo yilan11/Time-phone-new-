@@ -72,3 +72,13 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Guardrail: `scripts/check-architecture.mjs` now fails on byte-identical images and on local image references that point to a missing file. Verified the check fails when a duplicate is re-added and when a reference is broken, and passes on this branch.
 - No runtime code, storage key, schema or communications behavior changed.
 - Not run locally: Playwright browser suite (relies on CI).
+
+## Image compression — 2026-12-02
+
+- Branch: `cleanup/image-compression-2026-12-02`, stacked on `cleanup/duplicate-images-2026-12-02` (PR #49).
+- Converted seven referenced PNGs to WebP (quality 95, method 6, alpha kept, same pixel dimensions): `home-wallpaper-snowline` 1012→57 KB, `home-wallpaper-snowline-white` 465→47 KB, `cat-front` 174→21 KB, `cat-pat-reference` 210→23 KB, `cat-leap` 69→10 KB, `cat-crouch` 44→7 KB, `paw-print` 35→3 KB. Total about 2.0 MB → 172 KB.
+- References updated in `index.html` (splash sprites), `style.css` (home wallpaper variables) and `desktop-widgets.js` (`photoDefault`). Cache-bust versions bumped: `style.css?v=world-2`, `desktop-widgets.js?v=tap-2`.
+- Persistence check: `photoDefault` is never persisted (`photoValid` accepts only JPEG data URLs); custom wallpapers are user data and unaffected.
+- Intentionally unchanged: `widget-panel-avatar.png` (its path is compared against saved panel records), the tiny decor sprites, `line-art/*` (referenced by absolute GitHub Pages URLs from standalone widgets), icons, and base64 images inside `calendar*.html`.
+- Not referenced by any source file and left for an owner decision: `snowfall-assets/default-wallpaper.png` (1.1 MB), `snowfall-assets/home-wallpaper-6199253837.png` (1.5 MB), `icon-source.png` (1.1 MB).
+- Tests: `node scripts/check-architecture.mjs` passed locally. Browser run relies on CI; Android device check pending.
