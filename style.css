@@ -1,5 +1,5 @@
 /* 默认壁纸与可自定义的桌面外观。 */
-:root{--home-bg:#fdfdfd;--home-wallpaper:url("snowfall-assets/home-wallpaper-snowline.png");--icon-bg:rgba(255,255,255,.45);--reading-size:16px;--ink:#2c3a4a;--muted:#6b7d8e;--ice-50:#f0f5fa;--ice-100:#dce8f2;--ice-200:#b8d0e4;--ice-300:#8fb5d2;--ice-glass:rgba(230,240,250,.55);--ice-border:rgba(200,220,238,.45);--ice-text:#2f4559;--ice-muted:#6a8298;--ice-dock:rgba(220,233,245,.5)}
+:root{--home-bg:#fdfdfd;--home-wallpaper:url("snowfall-assets/home-wallpaper-snowline.webp");--icon-bg:rgba(255,255,255,.45);--reading-size:16px;--ink:#2c3a4a;--muted:#6b7d8e;--ice-50:#f0f5fa;--ice-100:#dce8f2;--ice-200:#b8d0e4;--ice-300:#8fb5d2;--ice-glass:rgba(230,240,250,.55);--ice-border:rgba(200,220,238,.45);--ice-text:#2f4559;--ice-muted:#6a8298;--ice-dock:rgba(220,233,245,.5)}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,'Noto Sans SC',sans-serif;color:var(--ink)}body{background:#ededed;display:grid;place-items:center}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #888;outline-offset:3px}[hidden]{display:none!important}
 .phone{width:min(100vw,440px);height:100vh;height:100dvh;min-height:400px;position:relative;overflow:hidden;background:#fff;box-shadow:0 20px 80px #0000000d}
 .status{height:38px;position:absolute;z-index:3;top:env(safe-area-inset-top,0px);width:100%;padding:12px 25px 0;display:flex;justify-content:space-between;font-size:11px;font-weight:600;pointer-events:none;color:var(--ice-text)}
@@ -9,7 +9,7 @@
 #home[data-home-background="solid"]{background-image:none}
 #home::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(224,237,248,.72) 0%,rgba(224,237,248,.35) 28%,transparent 55%,rgba(30,55,80,.18) 100%);pointer-events:none}
 /* 白色天空已写入壁纸；默认壁纸不再叠加染色滤层。纯色模式保持原样。 */
-#home:not([data-home-background="solid"]){--home-bg:#fff;--home-wallpaper:url("snowfall-assets/home-wallpaper-snowline-white.png")}
+#home:not([data-home-background="solid"]){--home-bg:#fff;--home-wallpaper:url("snowfall-assets/home-wallpaper-snowline-white.webp")}
 #home:not([data-home-background="solid"])::before{background:none}
 #home>*{position:relative;z-index:1}
 .eyebrow{font-size:9px!important;letter-spacing:3px;color:var(--ice-muted)}

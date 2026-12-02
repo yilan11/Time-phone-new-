@@ -4,7 +4,7 @@ window.snowfallWidgetUI=(()=>{
  // 尺寸预设：宽（列）× 高（行）。其他网格内的尺寸使用自定义输入。
 
  const sizes=[[2,2],[1,2],[1,4],[2,4],[3,5]];
- const photoDefault='snowfall-assets/cat-front.png';
+ const photoDefault='snowfall-assets/cat-front.webp';
  const photoValid=value=>typeof value==='string'&&value.length<=500000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
  const text=(tag,className,value)=>{const n=document.createElement(tag);if(className)n.className=className;if(value!==undefined)n.textContent=value;return n;};
  const button=(label,fn)=>{const b=text('button','',label);b.type='button';b.addEventListener('click',fn);return b;};
