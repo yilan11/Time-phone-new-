@@ -210,7 +210,7 @@ let commPersistenceBlocked=commStorageUnreadable,commPersistenceWarningShown=fal
 let commFullLoaded=false,commIDBMode=Boolean(commIDB?.available&&commStartupLight);
 let commStarting=Boolean(commIDB?.available&&!commPersistenceBlocked);
 let commHasSavedLight=commStartupLight,commHistoryUnavailable=false;
-let commDirty=false,commWriteTimer=null,commWriteTail=null,commFlushQueued=false,commRestoring=false;
+let commLastLocalRaw=commStartupRaw,commDirty=false,commWriteTimer=null,commWriteTail=null,commFlushQueued=false,commRestoring=false;
 
 function commInfo(title,text){$('commDialogTitle').textContent=title;$('commDialogText').textContent=text;if(!$('commDialog').open)$('commDialog').showModal()}
 
@@ -231,7 +231,8 @@ function commSnapshotRaw(value){
 function commWriteStartup(){
  if(commPersistenceBlocked||commStorageUnreadable)return;
  try{
-  localStorage.setItem(COMM_KEY,commSnapshotRaw(comm));
+  const raw=commSnapshotRaw(comm);
+  localStorage.setItem(COMM_KEY,raw);commLastLocalRaw=raw;
   if(commIDBMode)commHasSavedLight=true;
  }catch{
   commPersistenceBlocked=true;
@@ -300,7 +301,8 @@ function commPersist(){
  const c=comm.contacts.find(c=>c.id===activeContact);
  if(c)c.messages=state.messages;
  try{
-  localStorage.setItem(COMM_KEY,commSnapshotRaw(comm));
+  const raw=commSnapshotRaw(comm);
+  localStorage.setItem(COMM_KEY,raw);commLastLocalRaw=raw;
   if(commIDBMode)commHasSavedLight=true;
  }catch{
   if(commStarting)commPersistenceBlocked=true;
@@ -342,6 +344,9 @@ async function commLoadFull(){
  }catch(e){commFallback(e);return}
 
  if(commStorageUnreadable||commPersistenceBlocked)return;
+ // 数据库读写期间若其他页面改写了 localStorage，不用本页内容覆盖；下次启动按新内容处理。
+ let commCurrentLocal;try{commCurrentLocal=localStorage.getItem(COMM_KEY)}catch{commCurrentLocal=undefined}
+ if(commCurrentLocal!==commLastLocalRaw){commIDBMode=false;commStarting=false;commFullLoaded=false;return}
  if(commLegacyAtStartup){
   try{
    if(localStorage.getItem(COMM_LEGACY_BACKUP_KEY)===null)localStorage.setItem(COMM_LEGACY_BACKUP_KEY,commStartupRaw);
@@ -362,6 +367,9 @@ async function commLoadFull(){
 if(!commStarting&&!commPersistenceBlocked){
  if(commStartupLight)commFallback();
  else commWriteStartup();
+}else if(commStarting&&!commStartupLight){
+ // 首次运行或旧版完整数据：与旧版一样立即同步写入完整数据，再异步迁移。
+ commWriteStartup();
 }
 if(!commStorageUnreadable){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
 const commStoreReady=commStarting
@@ -404,7 +412,7 @@ window.snowfallCommStore={
   if(commStorageUnreadable||commPersistenceBlocked||!commValid(value)){
    // 与旧版一致：原样写回 localStorage，本页停止保存，重载后按启动规则处理（可读的完整数据会重新迁移）。
    return commQueueWrite(async()=>{
-    try{localStorage.setItem(COMM_KEY,raw)}catch{return false}
+    try{localStorage.setItem(COMM_KEY,raw);commLastLocalRaw=raw}catch{return false}
     clearTimeout(commWriteTimer);commWriteTimer=null;commDirty=false;
     commPersistenceBlocked=true;commPersistenceWarningShown=true;
     return true;
@@ -428,7 +436,7 @@ window.snowfallCommStore={
     }
     if(commStorageUnreadable||commPersistenceBlocked)return false;
     try{
-     localStorage.setItem(COMM_KEY,snapshot);
+     localStorage.setItem(COMM_KEY,snapshot);commLastLocalRaw=snapshot;
     }catch{
      // settings.js 只会回滚已返回成功的项目，因此这里负责补偿本次写入。
      if(commIDBMode&&!commStorageUnreadable&&!commPersistenceBlocked){
