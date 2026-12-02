@@ -497,6 +497,7 @@
             messages: opts.messages
           }),
           credentials: 'same-origin',
+          redirect: 'error',
           signal: opts.signal
         });
       } catch (error) {
@@ -604,7 +605,7 @@
         if (exists !== false) return true;
       }
     } else if (job?.status === 'error' || job?.status === 'partial' ||
-               (job?.status === 'running' && Date.now() - job.updatedAt > 90000)) {
+               (job?.status === 'running' && Date.now() - job.updatedAt > 150000)) {
       if (typeof job.text === 'string' && job.text.length) {
         const delivered = await deliver(contactId, job.text + '\n（后台回复中断）');
         if (!delivered && window.comm?.contacts?.some?.(c => c.id === contactId) !== false) return true;
