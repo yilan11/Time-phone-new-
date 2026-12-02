@@ -80,5 +80,5 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - References updated in `index.html` (splash sprites), `style.css` (home wallpaper variables) and `desktop-widgets.js` (`photoDefault`). Cache-bust versions bumped: `style.css?v=world-2`, `desktop-widgets.js?v=tap-2`.
 - Persistence check: `photoDefault` is never persisted (`photoValid` accepts only JPEG data URLs); custom wallpapers are user data and unaffected.
 - Intentionally unchanged: `widget-panel-avatar.png` (its path is compared against saved panel records), the tiny decor sprites, `line-art/*` (referenced by absolute GitHub Pages URLs from standalone widgets), icons, and base64 images inside `calendar*.html`.
-- Not referenced by any source file and left for an owner decision: `snowfall-assets/default-wallpaper.png` (1.1 MB), `snowfall-assets/home-wallpaper-6199253837.png` (1.5 MB), `icon-source.png` (1.1 MB).
+- Deleted with owner approval (2026-12-02): unreferenced `snowfall-assets/default-wallpaper.png` (1.1 MB, replaced 2026-11-25), `snowfall-assets/home-wallpaper-6199253837.png` (1.5 MB, replaced 2026-11-26) and `icon-source.png` (1.1 MB, icon source art). All remain recoverable from git history.
 - Tests: `node scripts/check-architecture.mjs` passed locally. Browser run relies on CI; Android device check pending.
