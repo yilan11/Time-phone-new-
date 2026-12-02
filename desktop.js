@@ -18,6 +18,7 @@ const widgetDefs=[
   {id:'panel',category:'记录与装饰',card:true,name:'蓝色面板',icon:'◈',description:'用自选头像、文字和底色装饰桌面',w:2,h:2,optional:true},
   {id:'todo',category:'记录与装饰',create:()=>window.snowInsWidgets?.todo(),name:'清单',icon:'☑',description:'今天要做的几件小事，轻点圆圈打勾',w:2,h:2,optional:true},
   {id:'polaroid',category:'记录与装饰',create:()=>window.snowInsWidgets?.polaroid(),name:'拍立得',icon:'▢',description:'一张带手写小字的照片，轻点换图、改字',w:2,h:2,optional:true},
+  {id:'schedule',category:'时间与日期',create:()=>window.snowScheduleWidget?.create(),name:'课程表',icon:'▦',description:'今天还没上完的课，轻点打开课程表',w:2,h:2,optional:true},
   {id:'music',category:'影音',create:()=>window.snowfallMusic?.createWidget(),name:'音乐',icon:'♪',description:'正在播放的歌，可直接暂停、切歌；连接网易云',w:2,h:2,optional:true}
 ];
 const home=document.getElementById('home'),inbox=home.querySelector('.app-grid');

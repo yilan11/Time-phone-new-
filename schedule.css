@@ -1,0 +1,107 @@
+/* 课程表：雪落机内部 App（iframe）。浅色为冰蓝中性色，深色为夜色。 */
+:root{--bg:#f7f9fc;--ink:#2f4559;--muted:#7d8fa0;--line:#e1e8ef;--panel:#eef3f8;--card:#fff;--accent:#2f4559;--on-accent:#fff;--danger:#b4505a;color-scheme:light}
+:root[data-theme="dark"]{--bg:#141a21;--ink:#e6edf3;--muted:#95a4b2;--line:#2b3540;--panel:#1b232c;--card:#212b35;--accent:#d6e4f0;--on-accent:#18222c;--danger:#e3868f;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans SC",sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+.app{max-width:620px;margin:auto;padding:10px 10px calc(24px + env(safe-area-inset-bottom))}
+.tt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.tt-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tt-tools{display:flex;gap:6px;flex:none}
+.sub{font-size:12px;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;padding:0 14px;border-radius:999px;font:inherit;font-size:14px;font-weight:400;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.btn.danger{color:var(--danger);border-color:var(--danger);background:transparent}
+.btn.small{padding:0 12px}
+.btn.icon{width:44px;padding:0;display:grid;place-items:center}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.weeklabel{font-size:14px;font-weight:600}
+.weeknav{display:flex;gap:6px}
+.gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 4px 16px rgba(47,69,89,.05);-webkit-overflow-scrolling:touch}
+.weekdayhead,.timetable{display:grid;grid-template-columns:40px repeat(var(--daycols,5),minmax(52px,1fr));min-width:calc(40px + var(--daycols,5) * 52px)}
+.weekdayhead{border-bottom:1px solid var(--line)}
+.weekday{padding:7px 1px;text-align:center;background:var(--panel);border-right:1px solid var(--line);font-size:10px;color:var(--muted)}
+.weekday:last-child{border-right:0}
+.weekday.today{color:var(--ink);font-weight:600}
+.weekday .date{display:block;font-size:12px;color:var(--ink);font-weight:600;margin-top:3px}
+.timetable{grid-auto-flow:row}
+.timecell,.coursecell{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:68px;position:relative}
+.timecell{background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font-size:11px;text-align:center;padding:3px}
+.timecell b{color:var(--ink);font-weight:600}.timecell span{font-size:10px;margin-top:4px}
+.coursecell{padding:2px;background:var(--card)}
+.course{border-radius:10px;margin:2px;padding:6px 4px;font-size:10px;line-height:1.35;overflow:auto;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:#303030;background:#e5e5e5;z-index:2;align-self:stretch;min-width:0}
+.course strong{font-size:11px;font-weight:600;overflow-wrap:anywhere}.course .detail{opacity:.75;overflow-wrap:anywhere}
+.course.empty{background:transparent;margin:0;padding:0;border-radius:0;height:100%;min-height:64px;z-index:0}
+.course.empty:active{background:var(--panel)}
+.footeractions{display:flex;gap:8px;margin-top:14px}.footeractions .btn{flex:1}
+.notice{color:var(--muted);font-size:12px;line-height:1.6;margin:8px 0}
+.datanotice{border:1px solid var(--danger);border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.5}
+.datanotice p{margin:0 0 8px}
+.overlay{position:fixed;inset:0;background:rgba(20,28,36,.38);display:none;align-items:flex-end;justify-content:center;z-index:10;padding:10px 10px 0}
+.overlay.open{display:flex}
+.sheet{background:var(--bg);border:1px solid var(--line);color:var(--ink);width:100%;max-width:560px;max-height:calc(100dvh - 24px);max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;padding:17px 17px calc(17px + env(safe-area-inset-bottom))}
+@supports(height:100dvh){.sheet{max-height:calc(100dvh - 24px)}}
+.sheet h2{font-size:18px;font-weight:600;margin:0 0 10px}
+label{display:block;color:var(--muted);font-size:12px;margin:12px 0 5px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{min-height:72px;resize:vertical}
+.formrow{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.actions{display:flex;gap:8px;margin-top:15px}.actions button{flex:1}
+.actions.sticky{position:sticky;bottom:calc(-17px - env(safe-area-inset-bottom));background:var(--bg);padding:10px 0 4px;margin-bottom:0}
+.settingday{border:1px solid var(--line);border-radius:14px;margin:9px 0;padding:11px;background:var(--panel)}
+.settingday h3{font-size:14px;font-weight:600;margin:0 0 9px}
+.periodrow{display:grid;grid-template-columns:44px 1fr 1fr;gap:6px;align-items:center;margin:6px 0}
+.periodrow span{font-size:12px;color:var(--muted);text-align:center}
+.periodrow input{padding:8px 6px}
+.periodpicker{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0}
+.periodpick{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:44px;padding:0 12px;margin:0;font-size:13px;color:var(--ink);cursor:pointer}
+.periodpick input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--accent)}
+.periodpick:has(input:checked){border-color:var(--accent);font-weight:600}
+.toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);padding:10px 16px;border-radius:999px;font-size:13px;display:none;z-index:30;max-width:90%;text-align:center}
+@media(max-width:420px){.app{padding:8px 6px calc(20px + env(safe-area-inset-bottom))}.btn.small{padding:0 10px;font-size:13px}.weeknav{gap:4px}.timecell{font-size:10px}.course{padding:3px 3px}.course strong{font-size:10px}.course .detail{font-size:9px}.weekday{font-size:9px}.weekday .date{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* 背景：整页一张，表格里外一样。表头和时间直接浮在图上，课程卡片是磨砂玻璃。
+   .tone-dark = 背景偏暗，文字换成浅色。 */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--tt-bg,none) center/cover no-repeat;pointer-events:none}
+:root[data-theme="dark"] body::before{background:linear-gradient(rgba(20,26,33,.62),rgba(20,26,33,.62)),var(--tt-bg,none) center/cover no-repeat}
+:root.has-bg body{background:transparent}
+:root{--course-glass:rgba(255,255,255,.14);--course-blur:blur(2.5px) saturate(1.15);--glass:rgba(255,255,255,.42);--glass-line:rgba(255,255,255,.72);--glass-shadow:0 6px 18px rgba(47,69,89,.1);--float-shadow:0 1px 2px rgba(255,255,255,.6)}
+:root.tone-dark,:root[data-theme="dark"]{--course-glass:rgba(255,255,255,.06);--ink:#f2f6f9;--muted:rgba(232,239,245,.78);--glass:rgba(255,255,255,.14);--glass-line:rgba(255,255,255,.3);--glass-shadow:0 6px 18px rgba(0,0,0,.22);--float-shadow:0 1px 3px rgba(0,0,0,.45)}
+:root.tone-dark .sheet{--ink:#2f4559;--muted:#7d8fa0}
+:root.tone-dark[data-theme="dark"] .sheet{--ink:#e6edf3;--muted:#95a4b2}
+.tt-head .weeklabel{font-size:20px;font-weight:600;letter-spacing:.5px}
+.tt-head,.toolbar,main>.notice{text-shadow:var(--float-shadow)}
+.tt-head .weeklabel,.tt-head .sub{color:var(--ink)}
+.tt-head .sub{color:var(--muted)}
+/* 按键：玻璃胶囊 */
+main .btn:not(.primary){background:var(--glass);border-color:var(--glass-line);color:var(--ink);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);box-shadow:var(--glass-shadow)}
+:root.tone-dark main .btn.primary{background:rgba(242,246,249,.92);color:#2f4559;border-color:transparent}
+/* 表格：没有底板、没有格线 */
+.gridwrap{border:0;border-radius:0;background:transparent;box-shadow:none}
+.weekdayhead{border-bottom:0;margin-bottom:4px}
+.weekday{background:transparent;border-right:0;color:var(--muted);font-size:11px;padding:6px 2px;margin:0 2px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:var(--float-shadow)}
+.weekday .date{font-size:16px;margin-top:0;color:var(--ink);font-weight:600}
+.weekday.today{background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);box-shadow:var(--glass-shadow);text-shadow:none}
+.timecell,.coursecell{border:0;background:transparent}
+.timecell{color:var(--muted);text-shadow:var(--float-shadow);gap:1px;padding:2px}
+.timecell b{font-size:15px;line-height:1.2}.timecell span{font-size:10px;margin-top:0}
+.coursecell.off{opacity:.3}
+.course{margin:3px;padding:7px 6px;border-radius:14px;color:var(--ink);background:var(--course-glass);background-image:linear-gradient(var(--tint,transparent),var(--tint,transparent));border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);backdrop-filter:var(--course-blur);-webkit-backdrop-filter:var(--course-blur);overflow:hidden}
+.course{text-shadow:var(--float-shadow)}.course strong{font-size:12px}.course .detail{opacity:1;color:var(--muted)}
+.course.empty{background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.course.empty:active{background:var(--glass)}
+.datanotice{background:var(--bg)}
+@media(max-width:420px){.course strong{font-size:11px}.course .detail{font-size:9px}.weekday{font-size:10px}.weekday .date{font-size:14px}.timecell b{font-size:13px}}
+/* 背景预览 */
+.bgpreview{height:200px;border:1px solid var(--line);border-radius:14px;background:var(--bg) center/cover no-repeat;display:flex;flex-direction:column;gap:8px;justify-content:center;padding:18px 28px}
+.bgpreview-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bgpreview-row span{height:42px;border-radius:12px;background:rgba(255,255,255,.4);border:1px solid rgba(255,255,255,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.bgpreview-row span.gap{visibility:hidden}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.72)}:root.tone-dark{--glass:rgba(30,38,48,.62)}}
+
+/* 课程卡片：清透普通玻璃（不磨砂），边缘一圈微光 */
+.course:not(.empty){background:linear-gradient(140deg,rgba(255,255,255,.38) 0%,rgba(255,255,255,.06) 32%,rgba(255,255,255,0) 60%,rgba(255,255,255,.16) 100%),linear-gradient(var(--tint,transparent),var(--tint,transparent)),rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 10px rgba(255,255,255,.6),0 0 0 1px rgba(150,172,198,.28),0 0 14px rgba(196,216,240,.75),0 3px 12px rgba(47,69,89,.06);backdrop-filter:none;-webkit-backdrop-filter:none}
+:root.tone-dark .course:not(.empty),:root[data-theme="dark"] .course:not(.empty){background:linear-gradient(140deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.03) 32%,rgba(255,255,255,0) 60%,rgba(255,255,255,.1) 100%),linear-gradient(var(--tint,transparent),var(--tint,transparent)),rgba(255,255,255,.02);border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 8px rgba(255,255,255,.18),0 0 10px rgba(255,255,255,.18),0 3px 12px rgba(0,0,0,.2)}
