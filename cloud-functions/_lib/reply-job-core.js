@@ -95,27 +95,64 @@ async function readRequest(request) {
   if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) {
     return { tooLarge: true };
   }
-  if (!request.body) return { text: '' };
+  const { body } = request;
+  if (!body) return { text: '' };
 
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let text = '';
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return { text: text + decoder.decode() };
+  if (typeof body.getReader === 'function') {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let text = '';
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return { text: text + decoder.decode() };
 
+        bytes += value.byteLength;
+        if (bytes > MAX_BODY_BYTES) {
+          cancelQuietly(reader);
+          return { tooLarge: true };
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  if (typeof body[Symbol.asyncIterator] === 'function') {
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let text = '';
+    for await (const chunk of body) {
+      const value = typeof chunk === 'string' ? encoder.encode(chunk) : chunk;
       bytes += value.byteLength;
       if (bytes > MAX_BODY_BYTES) {
-        cancelQuietly(reader);
+        if (typeof body.destroy === 'function') {
+          try {
+            body.destroy();
+          } catch {
+            // The body may already be closed.
+          }
+        } else {
+          cancelQuietly(body);
+        }
         return { tooLarge: true };
       }
       text += decoder.decode(value, { stream: true });
     }
-  } finally {
-    reader.releaseLock();
+    return { text: text + decoder.decode() };
   }
+
+  if (typeof request.arrayBuffer === 'function') {
+    const buf = await request.arrayBuffer();
+    if (buf.byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+    return { text: new TextDecoder().decode(buf) };
+  }
+
+  const text = await request.text();
+  if (encoder.encode(text).byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+  return { text };
 }
 
 async function reserve(store, key, record) {

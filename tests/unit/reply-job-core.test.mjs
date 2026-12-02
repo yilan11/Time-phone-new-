@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 import { handleReplyJob } from '../../cloud-functions/_lib/reply-job-core.js';
 
 const URL_BASE = 'https://app.example.com/api/reply-job';
@@ -108,21 +109,47 @@ function harness({
     }, deps);
   }
 
+  function payload(fields) {
+    return JSON.stringify({
+      jobId: jobId(),
+      endpoint: ENDPOINT,
+      key: KEY,
+      model: MODEL,
+      messages: [{ role: 'user', content: MESSAGE }],
+      ...fields
+    });
+  }
+
+  function raw(fields, makeBody) {
+    const {
+      body,
+      text = async () => assert.fail('request.text() must not be called'),
+      arrayBuffer = async () => assert.fail('request.arrayBuffer() must not be called')
+    } = makeBody(payload(fields));
+    return handleReplyJob({
+      request: {
+        method: 'POST',
+        url: URL_BASE,
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        body,
+        text,
+        arrayBuffer
+      },
+      waitUntil(promise) {
+        background.push(promise);
+      }
+    }, deps);
+  }
+
   return {
     store,
     calls,
     background,
     request,
     post(fields = {}) {
-      return request('POST', undefined, JSON.stringify({
-        jobId: jobId(),
-        endpoint: ENDPOINT,
-        key: KEY,
-        model: MODEL,
-        messages: [{ role: 'user', content: MESSAGE }],
-        ...fields
-      }), { 'Content-Type': 'application/json' });
+      return request('POST', undefined, payload(fields), { 'Content-Type': 'application/json' });
     },
+    raw,
     record() {
       const raw = store.values.get(`jobs/${jobId()}.json`);
       return raw === undefined ? undefined : JSON.parse(raw);
@@ -196,6 +223,48 @@ test('POST rejects malformed JSON and oversized request bytes', async () => {
   }), 413, { error: 'body-too-large' });
   await assertJSON(await h.request('POST', undefined, JSON.stringify('雪'.repeat(700000))),
     413, { error: 'body-too-large' });
+});
+
+test('POST accepts a Node-style async-iterable request body (EdgeOne runtime)', async () => {
+  const h = harness();
+  const messages = [{ role: 'user', content: `${MESSAGE}雪` }];
+  const response = await h.raw({ messages }, json => {
+    const bytes = Buffer.from(json);
+    const split = bytes.indexOf(Buffer.from('雪')) + 1;
+    return { body: Readable.from([bytes.subarray(0, split), bytes.subarray(split)]) };
+  });
+
+  assert.deepEqual(await events(response), [
+    { type: 'delta', text: '好' },
+    { type: 'done', text: '好' }
+  ]);
+  assert.equal(h.record().status, 'done');
+  assert.deepEqual(JSON.parse(h.calls[0][1].body).messages, messages);
+});
+
+test('POST accepts a body without getReader or async iterator via arrayBuffer()', async () => {
+  const h = harness();
+  const response = await h.raw({}, json => ({
+    body: {},
+    async arrayBuffer() {
+      return encoder.encode(json).buffer;
+    }
+  }));
+
+  assert.deepEqual(await events(response), [
+    { type: 'delta', text: '好' },
+    { type: 'done', text: '好' }
+  ]);
+  assert.equal(h.record().status, 'done');
+});
+
+test('POST rejects an oversized async-iterable body', async () => {
+  const h = harness({ getStore: () => assert.fail('storage must not be opened') });
+  const body = Readable.from([Buffer.alloc(1_000_000), Buffer.alloc(999_998), '雪']);
+
+  await assertJSON(await h.raw({}, () => ({ body })), 413, { error: 'body-too-large' });
+  assert.equal(body.destroyed, true);
+  assert.equal(h.calls.length, 0);
 });
 
 test('POST returns 503 if getStore or the initial write throws', async () => {
