@@ -158,3 +158,19 @@ test('without IndexedDB, communications keep their full history in localStorage'
   expect(await page.evaluate(() => comm.contacts.find(contact => contact.id === 'kk').messages))
     .toEqual(expectedMessages);
 });
+
+test('a full localStorage record written after migration replaces the older IndexedDB history', async ({ page }) => {
+  await openLegacy(page);
+  const replacement = {
+    ...legacy,
+    contacts: [{ ...legacy.contacts[0], messages: [{ text: '导入后的唯一消息', mine: true, time: 1800000000000 }] }]
+  };
+  // A legacy-format (no lightSnapshot) value is what restore writes while saving is paused.
+  await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: COMM_KEY, raw: JSON.stringify(replacement) });
+  await page.reload();
+  await waitForComm(page);
+
+  expect(await page.evaluate(() => window.snowfallCommStore.mode())).toBe('idb');
+  expect(await page.evaluate(() => comm.contacts.find(c => c.id === 'kk').messages)).toEqual(replacement.contacts[0].messages);
+  expect(await readFullMessages(page)).toEqual(replacement.contacts[0].messages);
+});

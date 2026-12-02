@@ -322,7 +322,8 @@ async function commLoadFull(){
  if(commStorageUnreadable||commPersistenceBlocked)return;
  let full;
  try{
-  full=await commIDB.readFull();
+  // 启动时是旧版完整数据（首次迁移，或导入/恢复后）：以它为准，覆盖数据库中的旧记录。
+  full=commLegacyAtStartup?null:await commIDB.readFull();
   if(commStorageUnreadable||commPersistenceBlocked)return;
   if(full===null){
    if(commStartupLight)throw new Error('未找到通讯全量记录');
@@ -397,13 +398,19 @@ window.snowfallCommStore={
  },
  async restoreRaw(raw){
   await commStoreReady;
-  if(commStorageUnreadable||commPersistenceBlocked||typeof raw!=='string')return false;
-  let value;
-  try{
-   value=JSON.parse(raw);
-   if(!commValid(value))return false;
-   delete value.lightSnapshot;
-  }catch{return false}
+  if(typeof raw!=='string')return false;
+  let value=null;
+  try{value=JSON.parse(raw)}catch{}
+  if(commStorageUnreadable||commPersistenceBlocked||!commValid(value)){
+   // 与旧版一致：原样写回 localStorage，本页停止保存，重载后按启动规则处理（可读的完整数据会重新迁移）。
+   return commQueueWrite(async()=>{
+    try{localStorage.setItem(COMM_KEY,raw)}catch{return false}
+    clearTimeout(commWriteTimer);commWriteTimer=null;commDirty=false;
+    commPersistenceBlocked=true;commPersistenceWarningShown=true;
+    return true;
+   });
+  }
+  delete value.lightSnapshot;
 
   return commQueueWrite(async()=>{
    if(commStorageUnreadable||commPersistenceBlocked)return false;

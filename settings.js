@@ -384,7 +384,6 @@ function build(){
   if(keys.includes(commKey)){
    if(!commStore||typeof commStore.exportRaw!=='function'||typeof commStore.restoreRaw!=='function')throw new Error('通讯存储不可用，未执行任何写入。');
    before.set(commKey,await commStore.exportRaw());
-   if(commStore.mode()==='blocked')throw new Error('通讯保存已暂停，未执行任何写入。请先导出或备份原始数据。');
   }
   const photoBefore=hasPhoto?await readCalendarPhoto():null,written=[];
   try{for(const item of updates){if(item.key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRaw!=='function'||!owner.restoreRaw(item.value))throw new Error('主文字 API 配置恢复失败')}else if(item.key===commKey){
@@ -393,7 +392,7 @@ function build(){
    if(!await commStore.restoreRaw(item.value))throw new Error('通讯数据恢复失败');
    continue;
   }else localStorage.setItem(item.key,item.value);written.push(item.key)}if(hasPhoto)await writeCalendarPhoto(photoBlob)}
-  catch(writeError){const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRawForRollback!=='function'||!owner.restoreRawForRollback(previous))throw new Error('主文字 API 配置回滚失败')}else if(key===commKey){if(commStore.mode()==='blocked')throw new Error('通讯保存已暂停');if(previous===null)localStorage.removeItem(key);else if(!await commStore.restoreRaw(previous))throw new Error('通讯数据回滚失败')}else if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push(key)}}if(hasPhoto){try{await writeCalendarPhoto(photoBefore)}catch{rollbackFailed.push('日历背景图片')}}if(rollbackFailed.length)throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请保留原备份并先导出当前状态。原始错误：'+writeError.message);throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message)}
+  catch(writeError){const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRawForRollback!=='function'||!owner.restoreRawForRollback(previous))throw new Error('主文字 API 配置回滚失败')}else if(key===commKey){if(previous===null)localStorage.removeItem(key);else if(!await commStore.restoreRaw(previous))throw new Error('通讯数据回滚失败')}else if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push(key)}}if(hasPhoto){try{await writeCalendarPhoto(photoBefore)}catch{rollbackFailed.push('日历背景图片')}}if(rollbackFailed.length)throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请保留原备份并先导出当前状态。原始错误：'+writeError.message);throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message)}
   alert('导入完成，马上刷新。');location.reload()}catch(err){$('setDataStatus').textContent='导入失败：'+(err instanceof SyntaxError?'文件已损坏或不是 JSON。':err.message);addLog('导入',err.message)}});
  
 /* ---------- 报错日志 ---------- */

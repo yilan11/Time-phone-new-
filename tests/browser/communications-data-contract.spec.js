@@ -277,6 +277,8 @@ test('failed communications restore compensates the earlier communications write
 
   await expect(page.locator('#setDataStatus')).toContainText('导入失败');
   const afterFailure = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), COMM_KEY);
+  // ADR-0005: localStorage now holds a light snapshot marker; the data itself must be the previous data.
+  delete afterFailure.lightSnapshot;
   expect(afterFailure).toEqual(previous);
 });
 
