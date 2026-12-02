@@ -145,7 +145,7 @@ test('one background covers the whole timetable: default sky, custom image, none
   await expect(html).toHaveClass(/(^|\s)has-bg(\s|$)/);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8Dwn4GBgYGJAQoAAD8xA/2vX5o9AAAAAElFTkSuQmCC', 'base64');
   await page.locator('#bgBtn').click();
-  await page.locator('#bgFile').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png });
+  await page.locator('#bgFile').setInputFiles({ name: 'upload-light' + '.png', mimeType: 'image/png', buffer: png });
   await expect.poll(() => page.locator('#bgPreview').evaluate(el => el.style.backgroundImage)).toContain('blob:');
   await page.locator('#bgSave').click();
   await expect.poll(async () => { const r = await read(page); return r && JSON.parse(r).prefs.bgAll; }).toBe('custom');
@@ -173,7 +173,7 @@ test('dark background switches the floating text to light colors', async ({ page
   await seed(page, {});
   const dark = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGMUEZNjYGBgYmBgYGBgAAADgABMfZCIRAAAAABJRU5ErkJggg==', 'base64');
   await page.locator('#bgBtn').click();
-  await page.locator('#bgFile').setInputFiles({ name: 'd.png', mimeType: 'image/png', buffer: dark });
+  await page.locator('#bgFile').setInputFiles({ name: 'upload-dark' + '.png', mimeType: 'image/png', buffer: dark });
   await page.locator('#bgSave').click();
   await expect(page.locator('html')).toHaveClass(/tone-dark/);
 });
