@@ -120,6 +120,21 @@ async function readRequest(request) {
     }
   }
 
+  // EdgeOne Makers Node runtime (observed 2026-12-03): request.body has no getReader(),
+  // and iterating it can race with the platform's own buffering (empty body). Its
+  // request.arrayBuffer()/text() return the full body reliably, so prefer them.
+  if (typeof request.arrayBuffer === 'function') {
+    const buf = await request.arrayBuffer();
+    if (buf.byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+    return { text: new TextDecoder().decode(buf) };
+  }
+
+  if (typeof request.text === 'function') {
+    const text = await request.text();
+    if (encoder.encode(text).byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+    return { text };
+  }
+
   if (typeof body[Symbol.asyncIterator] === 'function') {
     const decoder = new TextDecoder();
     let bytes = 0;
@@ -144,15 +159,7 @@ async function readRequest(request) {
     return { text: text + decoder.decode() };
   }
 
-  if (typeof request.arrayBuffer === 'function') {
-    const buf = await request.arrayBuffer();
-    if (buf.byteLength > MAX_BODY_BYTES) return { tooLarge: true };
-    return { text: new TextDecoder().decode(buf) };
-  }
-
-  const text = await request.text();
-  if (encoder.encode(text).byteLength > MAX_BODY_BYTES) return { tooLarge: true };
-  return { text };
+  return { text: '' };
 }
 
 async function reserve(store, key, record) {

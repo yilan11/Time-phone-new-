@@ -123,8 +123,8 @@ function harness({
   function raw(fields, makeBody) {
     const {
       body,
-      text = async () => assert.fail('request.text() must not be called'),
-      arrayBuffer = async () => assert.fail('request.arrayBuffer() must not be called')
+      text,
+      arrayBuffer
     } = makeBody(payload(fields));
     return handleReplyJob({
       request: {
@@ -248,6 +248,22 @@ test('POST accepts a body without getReader or async iterator via arrayBuffer()'
     body: {},
     async arrayBuffer() {
       return encoder.encode(json).buffer;
+    }
+  }));
+
+  assert.deepEqual(await events(response), [
+    { type: 'delta', text: '好' },
+    { type: 'done', text: '好' }
+  ]);
+  assert.equal(h.record().status, 'done');
+});
+
+test('POST prefers text() over an already-drained Node-style body (EdgeOne race)', async () => {
+  const h = harness();
+  const response = await h.raw({}, json => ({
+    body: Readable.from([]),
+    async text() {
+      return json;
     }
   }));
 
