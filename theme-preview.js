@@ -29,7 +29,7 @@ function deskDraft(){
 }
 function push(g){
   const f=frames[g];if(!f||!f.contentWindow)return;
-  let status=true;try{status=(JSON.parse(localStorage.getItem('snowfall-statusbar-v1'))||{show:true}).show!==false}catch{}
+  const status=window.snowStatusBar?.isShown()??true;
   const parts=window.snowThemeParts?window.snowThemeParts.draft(g):{};
   f.contentWindow.postMessage({type:'snow-theme-preview',desk:g==='desk'?deskDraft():null,parts,status},location.origin);
 }

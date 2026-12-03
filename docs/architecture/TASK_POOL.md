@@ -66,3 +66,5 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## Phase 1 final acceptance
 - [x] #55/#58/#59/#60/#61 merged; final main `7bb1dbd` static 47138705036 and browser 47138704801 (182/182) passed. No production deployment or physical Android verification.
+
+- [ ] Desktop/theme/settings boundary audit: verified factory and preview dependencies; candidate migrates statusbar preview read to settings owner and adds load-order/owner guards. Review follow-up pins existing classic script execution modes (not just tag order) and strengthens statusbar API guard. Fresh CI/review/adoption pending. Audit mutable theme-parts references and remaining dynamic dependencies separately.

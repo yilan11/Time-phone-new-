@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('../../scripts/check-architecture.mjs', import.meta.url));
-const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'settings.js', 'schedule-widget.js'];
+const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'settings.js', 'schedule-widget.js', 'desktop-widgets.js', 'widgets-ins.js', 'desktop.js', 'theme.js', 'theme-parts.js', 'theme-preview.js'];
 const shell = scripts => scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
 function runFixture(changes = {}) {
   const root = mkdtempSync(join(tmpdir(), 'phone-architecture-'));
@@ -17,13 +17,15 @@ function runFixture(changes = {}) {
     'styles.css': '/* url(missing.svg) */ @import "nested.css"; .x { background: url(asset.svg); }',
     'nested.css': '', 'asset.svg': '<svg/>',
     'app.js': 'const API_CONFIG_KEY="little-phone-api-v1"; window.snowfallApiConfig={restoreRaw(){},restoreRawForRollback(){}};',
-    'settings.js': 'window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({});',
+    'settings.js': 'window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY="snowfall-statusbar-v1"; window.snowStatusBar=Object.freeze({isShown:()=>true});',
     'apps/schedule/record.js': 'window.snowfallTimetableRecord={key:"snowfall-app-timetable-v1"};',
     'schedule.html': shell(['apps/schedule/record.js','schedule.js']),
     'schedule.js': 'const KEY=window.snowfallTimetableRecord.key;',
     'schedule-widget.js': 'window.snowfallTimetableRecord.validRecord({});',
     'desktop.js': 'const KEY="snowfall-desktop-layout-v4";',
     'theme.js': 'const KEY="little-phone-beauty-v1";',
+    'desktop-widgets.js':'', 'widgets-ins.js':'', 'theme-parts.js':'',
+    'theme-preview.js':'window.snowStatusBar.isShown();',
     'comm-idb.js': '', 'comm-read-contract.js': '',
     'worldbook.js': 'window.snowfallCommRead.contacts();',
     'memory.js': 'window.snowfallCommRead.contacts();',
@@ -147,4 +149,44 @@ test('calendar variants use the canonical runtime and cannot restore an inline c
   });
   assert.equal(r.status,1,r.output);
   for(const message of ['calendar core keys must remain in canonical runtime: calendar.html','calendar page must load canonical runtime exactly once: calendar-snow.html','schedule.reminded.date belongs to apps/calendar/runtime.js']) assert.ok(r.output.includes(message),r.output);
+});
+
+test('desktop factories and theme preview load in owner order; statusbar reads use settings contract',()=>{
+  const r=runFixture({
+    'index.html':shell(order.filter(p=>!['desktop-widgets.js','theme-parts.js'].includes(p)).concat('desktop-widgets.js','theme-parts.js')),
+    'theme-preview.js':'localStorage.getItem("snowfall-statusbar-v1");',
+    'other.js':'localStorage.setItem("snowfall-statusbar-v1","{}");'
+  });
+  assert.equal(r.status,1,r.output);
+  for(const message of ['script order must be desktop-widgets.js -> desktop.js','script order must be theme-parts.js -> theme-preview.js','snowfall-statusbar-v1 belongs to settings.js','theme-preview.js must use the settings-owned snowStatusBar read contract']) assert.ok(r.output.includes(message),r.output);
+});
+
+test('correct tag order does not allow incompatible execution modes',()=>{
+  const r=runFixture({
+    'index.html':shell(order)
+      .replace('<script defer src="desktop-widgets.js','<script defer async="false" src="desktop-widgets.js')
+      .replace('<script defer src="desktop.js','<script src="desktop.js')
+      .replace('<script defer src="theme-parts.js','<script defer type="module" src="theme-parts.js')
+      .replace('<script defer src="theme-preview.js','<script defer nomodule src="theme-preview.js')
+      .replace('<script defer src="settings.js','<script defer type="application/json" type="text/javascript" src="settings.js'),
+    'schedule.html':shell(['apps/schedule/record.js','schedule.js']).replace('<script defer src="schedule.js','<script src="schedule.js'),
+    'calendar.html':'<script defer src="apps/calendar/runtime.js"></script>',
+    'widgets/pl.html':'<script async src="photo-widget-runtime.js" data-photo-widget="pl"></script>'
+  });
+  assert.equal(r.status,1,r.output);
+  for(const [page,mode,script] of [
+    ['index.html','defer','desktop-widgets.js'],['index.html','defer','desktop.js'],
+    ['index.html','defer','theme-parts.js'],['index.html','defer','theme-preview.js'],
+    ['index.html','defer','settings.js'],['schedule.html','defer','schedule.js'],
+    ['calendar.html','sync','apps/calendar/runtime.js'],['widgets/pl.html','sync','widgets/photo-widget-runtime.js']
+  ]) assert.ok(r.output.includes('script execution mode in '+page+' must be classic '+mode+': '+script),r.output);
+});
+
+test('statusbar contract needs an actual method call and frozen owner declaration, not a name alone',()=>{
+  const r=runFixture({
+    'theme-preview.js':'const snowStatusBar=true;',
+    'settings.js':'window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY="snowfall-statusbar-v1"; window.snowStatusBar={isShown:()=>true};'
+  });
+  assert.equal(r.status,1,r.output);
+  assert.ok(r.output.includes('theme-preview.js must use the settings-owned snowStatusBar read contract'),r.output);
 });

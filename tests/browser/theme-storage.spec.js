@@ -157,3 +157,34 @@ test('invalid theme bundle section is rejected before any section is written', a
   expect(await page.evaluate(() => localStorage.getItem('snowfall-desktop-parts-v1'))).toBe(oldDesk);
   expect(await page.evaluate(() => localStorage.getItem('snowfall-comm-parts-v1'))).toBe(oldComm);
 });
+
+for (const [label,raw,shown] of [
+  ['hidden',JSON.stringify({show:false,futureField:'keep'}),false],
+  ['visible',JSON.stringify({show:true}),true],
+  ['invalid','{damaged-statusbar',true],
+  ['absent',null,true]
+]) {
+  test('statusbar settings and live theme preview share owner read: '+label,async({page})=>{
+    await page.addInitScript(()=>{
+      window.addEventListener('message',e=>{
+        if(e.origin===location.origin&&e.data?.type==='snow-theme-preview')document.documentElement.dataset.testPreviewStatus=String(e.data.status);
+      });
+    });
+    await page.goto('/index.html');
+    await page.evaluate(raw=>{
+      if(raw===null)localStorage.removeItem('snowfall-statusbar-v1');
+      else localStorage.setItem('snowfall-statusbar-v1',raw);
+    },raw);
+    await page.reload();
+    expect(await page.evaluate(()=>({shown:window.snowStatusBar.isShown(),frozen:Object.isFrozen(window.snowStatusBar)}))).toEqual({shown,frozen:true});
+    const root=page.locator('html');
+    if(shown)await expect(root).not.toHaveClass(/\bno-statusbar\b/);
+    else await expect(root).toHaveClass(/\bno-statusbar\b/);
+    await page.locator('[data-go="beauty"]').first().click();
+    const preview=page.frameLocator('#themeDesktop .theme-live iframe').locator('html');
+    await expect(preview).toHaveAttribute('data-test-preview-status',String(shown));
+    if(shown)await expect(preview).not.toHaveClass(/\bno-statusbar\b/);
+    else await expect(preview).toHaveClass(/\bno-statusbar\b/);
+    expect(await page.evaluate(()=>localStorage.getItem('snowfall-statusbar-v1'))).toBe(raw);
+  });
+}

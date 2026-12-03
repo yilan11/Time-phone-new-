@@ -97,3 +97,6 @@
 ## Calendar common core extraction (candidate)
 - Decision: extract the two byte-identical inline calendar cores unchanged into one domain runtime. Preserve distinct entrypoints, markup, CSS, photo-storage and photo-contrast behavior; no product convergence.
 - Consequence: no storage/schema/global or adapter changes. Enforce canonical runtime reference and three core key literals/owners with fixtures. Test inter-entrypoint event creation/editing and existing photo/storage contracts. Revert candidate to restore previous exact inline scripts if necessary.
+
+## Status-bar preview owner boundary (candidate)
+- Use existing settings statusShown read semantics via a frozen single-method boolean API. Theme preview does not parse or write the key. Preserve fallback, UI and persisted schema. Enforce literal owner and actual selected shell script order; no broader API redesign. Revert isolated candidate to roll back; no user-data migration.
