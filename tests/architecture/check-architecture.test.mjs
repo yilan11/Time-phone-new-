@@ -28,6 +28,10 @@ function runFixture(changes = {}) {
     'worldbook.js': 'window.snowfallCommRead.contacts();',
     'memory.js': 'window.snowfallCommRead.contacts();',
     'wardrobe.js': 'window.snowfallCommRead.contacts();',
+    'widgets/pw.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="pw"></script>',
+    'widgets/pl.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="pl"></script>',
+    'widgets/dc.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="dc"></script>',
+    'widgets/photo-widget-runtime.js': 'const keys=["pwImg1","pwImg2","pwName1","pwName2","plImg1","plImg2","plTxt","dcImg1","dcImg2"];',
     ...changes
   };
   try {
@@ -96,4 +100,17 @@ test('retired widget-fit override layer cannot be reintroduced',()=>{
   const r=runFixture({'widget-fit.css':'.snow-num{font-size:1px}'});
   assert.equal(r.status,1,r.output);
   assert.ok(r.output.includes('retired widget-fit.css must not return'),r.output);
+});
+
+test('photo widget runtime is canonical and page-local writes have a single owner',()=>{
+  const r=runFixture({
+    'widgets/pw.html':'<script src="photo-widget-runtime.js" data-photo-widget="pl"></script><script>const duplicate=1;</script>',
+    'widgets/pl.html':'<div>missing runtime</div>',
+    'widgets/dc.html':null,
+    'other.js':'localStorage.setItem("pwImg1","x"); localStorage.removeItem("plTxt");'
+  });
+  assert.equal(r.status,1,r.output);
+  for(const message of ['photo widget must use its canonical runtime and page variant in widgets/pw.html','photo widget must have exactly one executable script in widgets/pw.html','photo widget must have exactly one executable script in widgets/pl.html','missing photo widget entrypoint: widgets/dc.html','pwImg1 belongs to widgets/photo-widget-runtime.js','plTxt belongs to widgets/photo-widget-runtime.js']){
+    assert.ok(r.output.includes(message),r.output);
+  }
 });

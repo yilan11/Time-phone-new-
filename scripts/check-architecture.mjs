@@ -71,6 +71,8 @@ function attributes(source) {
   return attrs;
 }
 let htmlCount = 0, htmlRefCount = 0, cssCount = 0, inlineCount = 0;
+const photoPages = new Map(['pw','pl','dc'].map(id => ['widgets/'+id+'.html', id]));
+const photoRuntime = 'widgets/photo-widget-runtime.js';
 const scriptsByPage = new Map();
 let shellScripts = [];
 for (const file of files) {
@@ -83,12 +85,21 @@ for (const file of files) {
   if (ext !== '.html' && ext !== '.htm') continue;
   htmlCount++;
   const source = readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  let photoScriptCount = 0;
   // Strip script/style bodies before inspecting markup; strings inside JavaScript
   // are not literal HTML resources. Dynamic templates remain a browser concern.
   const markup = source
     .replace(/(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi, (_, tag, body) => {
       const attrs = attributes(tag.slice(7, -1));
       const type = (attrs.get('type') || '').trim().toLowerCase();
+      if (photoPages.has(from) && jsTypes.has(type)) {
+        photoScriptCount++;
+        let target = null;
+        try { target = localTarget(attrs.get('src') || '', from); } catch {}
+        if (target !== photoRuntime || attrs.get('data-photo-widget') !== photoPages.get(from) || body.trim() || type === 'module') {
+          errors.push('photo widget must use its canonical runtime and page variant in ' + from);
+        }
+      }
       if (!attrs.has('src') && jsTypes.has(type)) {
         inlineCount++;
         try {
@@ -123,10 +134,12 @@ for (const file of files) {
     }
     if (attrs.has('style')) checkCss(attrs.get('style'), from);
   }
+  if (photoPages.has(from) && photoScriptCount !== 1) errors.push('photo widget must have exactly one executable script in ' + from);
   if (new Set(pageScripts).size !== pageScripts.length) errors.push('duplicate script reference in ' + from);
   scriptsByPage.set(from, pageScripts);
   if (from === 'index.html') shellScripts = pageScripts;
 }
+for (const page of photoPages.keys()) if (!paths.has(page)) errors.push('missing photo widget entrypoint: ' + page);
 report('HTML documents checked: ' + htmlCount + '; resource attributes checked: ' + htmlRefCount);
 report('CSS files checked: ' + cssCount + '; CSS references checked: ' + cssRefCount);
 
@@ -147,7 +160,8 @@ const owners = new Map([
   ['snowfall-desktop-layout-v4', 'desktop.js'],
   ['little-phone-beauty-v1', 'theme.js'],
   ['little-phone-api-v1', 'app.js'],
-  [timetableKey, 'schedule.js']
+  [timetableKey, 'schedule.js'],
+  ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
 ]);
 for (const file of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
   const from = relativePath(file);

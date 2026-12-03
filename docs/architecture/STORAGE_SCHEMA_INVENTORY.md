@@ -71,9 +71,9 @@ The communications runtime and its persisted data remain a high-risk compatibili
 
 | Widget | Key(s) | Owner | Representation | Version / notes | Settings backup |
 |---|---|---|---|---|---|
-| Photo widget | `pwImg1`, `pwImg2`, `pwName1`, `pwName2` | `pw.html` inline script | Raw text values and image data URLs | Page owns distinct keys; shared runtime is not adopted | Included |
-| Polaroid widget | `plImg1`, `plImg2`, `plTxt` | `pl.html` + shared photo runtime | Raw text values and image data URLs | Shared mechanics only; page owns distinct keys | Included |
-| Photo collage widget | `dcImg1`, `dcImg2` | `dc.html` + shared photo runtime | Image data URLs | Shared mechanics only; page owns distinct keys | **Not included** |
+| Photo widget | `pwImg1`, `pwImg2`, `pwName1`, `pwName2` | `widgets/photo-widget-runtime.js` (page-specific variant) | Raw text values and image data URLs | Distinct legacy keys; shared mechanics; no schema change | Included (verified round-trip at candidate baseline) |
+| Polaroid widget | `plImg1`, `plImg2`, `plTxt` | `widgets/photo-widget-runtime.js` (page-specific variant) | Raw text values and image data URLs | Distinct legacy keys; shared mechanics; no schema change | Included (verified round-trip at candidate baseline) |
+| Photo collage widget | `dcImg1`, `dcImg2` | `widgets/photo-widget-runtime.js` (page-specific variant) | Image data URLs | Distinct legacy keys; shared mechanics; no schema change | Included (verified round-trip at candidate baseline) |
 | Note widget | `ntText` | `nt.html` | Raw text | No version | **Not included** |
 | Vertical text panel | `nwText`, `nwColor` | `nw.html` | Raw text and CSS hex color | No version | **Not included** |
 | Weekly check-in | `wkTitle`, dynamic `wkDone-YYYY-M-D` | `wk.html` | Raw title text; seven-character `0/1` completion string keyed by Monday date | Dynamic per-week namespace; old week keys are not automatically pruned | **Not included** |
@@ -177,3 +177,5 @@ Before adding persistence, record the exact key or dynamic key pattern, owner pa
 Timetable candidate update: shared pure record validation extracted from the deployed owner unchanged in acceptance semantics (including versionless data, unknown fields, optional course id); desktop and backup import now reject records the owner rejects, rather than partially displaying or importing them. Export remains raw; no change to background Blob exclusion or cross-store save behavior. Candidate not yet adopted.
 
 Background failure-handling candidate: write the selected Blob in an abortable IndexedDB transaction, perform the synchronous preference save from the request success callback, abort on failed preferences; if the transaction aborts after preferences were written, compensate the exact prior localStorage value unless another document has changed it. Surface failed compensation and enter read-only protection. This is not crash-safe cross-store atomicity or cross-tab serialization. Same keys, same legacy records and unchanged backup scope. Regression tests cover old/absent Blob and post-preference IDB abort; pending CI.
+
+Photo runtime candidate moves nine established raw keys to one canonical implementation without changing keys, reset order or accepted on-page image syntax. Settings backup predicate remains stricter than page validation; do not silently broaden backup acceptance during migration. Exact ordinary backup round-trip verified at `18b784e`; malformed/noncanonical raw variants, partial reset failure and delayed upload races need separate focused tests if changed. No destructive migration.

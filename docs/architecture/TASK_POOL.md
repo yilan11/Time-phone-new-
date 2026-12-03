@@ -12,7 +12,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Fast-forward deployment source branch to exact reported production SHA `5f03b3c`; no production upload in this bookkeeping operation.
 - [x] Scan both fixed source trees for literal URLs targeting existing hosting domains (66 distinct runtime text blobs; no matches). Dynamic URLs, vendor code, user settings and external consumers are not covered.
 - [x] Reconcile deployment-specific course timetable app/widget: #59 merged at `68f53bb` after canonical record, background compensation, lifecycle and P1 stale-write protection; exact P1 fix passed 157/157 and retargeted candidate passed both checks. Background Blob backup scope remains separately deferred.
-- [ ] Reconcile widget-fit CSS separately: exact deployed overlay baseline `c7ee48a` passed 155/155; migrated responsive declarations into desktop.css/ins.css, deleted overlay and link, added checker regression fixture. Identical baseline tests and fresh CI pending on consolidated candidate; no permanent override layer.
+- [x] Reconcile widget-fit CSS: #60 merged at `84dd1ec2` after 167/167 browser tests; CSS owner consolidation and retired-overlay guard adopted.
 - [ ] Review platform-specific gate adapter and publishing workflow without exposing private deployment configuration; retain exact SHA release artifact verification and rollback safeguards.
 - [x] Resolve PR #55 documentation inconsistencies and publish only non-sensitive deployment records; merged at `a6754bab`.
 - [ ] Audit external consumers and platform configuration before separately authorized public preview decommissioning.
@@ -60,3 +60,6 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Android/mobile acceptance: current device behavior not independently verified in this checkpoint.
 - [ ] Add protected communications hydration/backup regression fixtures for review candidates in STORAGE_SCHEMA_INVENTORY.md before changing runtime; coordinate with draft PR #53.
 - [ ] Review each new branch and obtain explicit merge approval. Architecture adoption is explicitly authorized after the agreed gates; no direct main commit.
+
+### Photo-widget rebaseline checkpoint
+- [ ] Reuse saved `28330f4` tests on current protected main; correct confirmed UTF-8 direct/iframe decoding failure using explicit charset; add fail-closed write-failure coverage. Baseline `18b784e` passed 135/135; migrated all three pages and deleted old inline scripts on this candidate, added checker rules and negative fixture. Migration `a13c9a0` passed static 47073427794 and browser 47073427677. Added local upload generation/epoch guards and three focused regressions (out-of-order reads, post-reset stale upload, large image compression); fresh CI and independent review before adoption. Do not merge stale #1 implementation. Existing task above remains open until full migration and guardrails.

@@ -70,6 +70,8 @@ This document is the operational architecture contract for humans and AI agents 
 
 课程表整合候选另加入第四个字面写入所有权约束（snowfall-app-timetable-v1 → schedule.js）与两个入口的领域契约加载顺序、三个调用方的接口引用检查。备份协调者仍是特权写入方，实际数据校验由课程表契约统一承担。候选通过 CI 并归入 main 后方可视为正式门禁。
 
+照片组件归一候选在现有检查器中增加 pw/pl/dc 的唯一外部运行时、页面 variant 和九个字面存储键所有权检查；不要恢复各页独立脚本或合并不同页面的数据键。候选经最新 CI、审查和 main 合并后才成为正式门禁。
+
 这些是有限的文本规则，不是完整 AST 或数据流分析。动态 URL/srcset、DOM 选择器、计算键、别名、备份通用写入、完整依赖图/循环、目录归属、CSS 作用域仍需契约测试与审查。所有新增功能必须遵守这些人工规范，不能因 CI 未覆盖就绕开。逐步将已验证的规则机器化，必须保留正反例测试，不降低已有检查。
 
 ## 1. Product and runtime shape
