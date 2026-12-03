@@ -19,6 +19,7 @@ function walk(dir) {
 }
 const files = walk(root);
 const paths = new Set(files.map((p) => relative(root, p).replaceAll('\\', '/')));
+if (paths.has('widget-fit.css')) errors.push('retired widget-fit.css must not return; edit desktop.css or ins.css owners');
 const relativePath = path => relative(root, path).replaceAll('\\', '/');
 const textOf = path => readFileSync(join(root, path), 'utf8');
 const isDynamic = value => value.includes(String.fromCharCode(36, 123)) || value.includes('{{') || /^var\(/i.test(value);

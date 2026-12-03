@@ -40,3 +40,7 @@ The existing functional/browser tests continue to run at their established 390 Ã
 ## Change policy
 
 Prefer the smallest local CSS correction that preserves current product structure. Do not redesign the home grid, dock, or app navigation as part of generic viewport support. Every responsive fix must run both the existing browser suite and the responsive viewport suite before it is considered ready.
+
+### Widget style ownership (consolidation candidate)
+
+Desktop card sizing, looks and common image-fit declarations belong in desktop.css. Ins list, polaroid and vinyl-specific presentation belong in ins.css. Timetable list internals belong in schedule-widget.css; it reuses the Ins header. Do not add widget-fit.css as another permanent override layer. Preserve home/live-preview scope, intentional small-card behavior and user inline look precedence; verify computed styles with responsive-layout.spec.js across the existing viewport matrix. The existing memo background container-unit basis differs from text basis; the baseline preserves it rather than silently changing product appearance. Candidate becomes adopted policy only after review and merge.

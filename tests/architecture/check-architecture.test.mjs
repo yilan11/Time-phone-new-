@@ -91,3 +91,9 @@ test('timetable literal write ownership, canonical consumers and both entrypoint
     assert.ok(r.output.includes(message),r.output);
   }
 });
+
+test('retired widget-fit override layer cannot be reintroduced',()=>{
+  const r=runFixture({'widget-fit.css':'.snow-num{font-size:1px}'});
+  assert.equal(r.status,1,r.output);
+  assert.ok(r.output.includes('retired widget-fit.css must not return'),r.output);
+});
