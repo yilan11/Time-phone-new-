@@ -102,3 +102,10 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Architecture workflow `47035437537` succeeded; checked 15 HTML documents / 67 resource attributes, 10 CSS files / 6 CSS references, 46 JS files / 16 inline scripts, 23 images / 18 literal image references, and the selected ownership/order rules. All 4 checker regression fixtures passed, 0 failed. The preceding documentation-only commit `4536992` also passed browser smoke (`47034681218`).
 - Browser smoke for `ad220d5` was not yet confirmed successful at this checkpoint.
 - Next: review this candidate before adoption; avoid a second checker or wholesale merge of stale PR #1/#9. Then re-audit three standalone photo widgets against current fail-closed behavior and separately establish protected hydration/backup fixtures. No local worktree, independent reviewer or Android verification.
+
+## Photo-widget equivalence baseline — 2026-12-03
+
+- Previous head `67d45fe`: architecture CI `47035566107` and browser CI `47035566101` both succeeded. PR #54 remains Draft.
+- Before extraction, add 8 browser cases covering all 9 legacy keys, both image controls on all three pages, editable text, reload, cancelled/accepted reset isolation, preview iframes and exact backup round-trip. Existing fail-closed and malformed backup tests remain. No runtime files changed in this baseline batch.
+- Keep per-page warning copy, warning classes/attribute, reset key order/defaults, markup, CSS, file size/compression thresholds and dynamic data-k behavior. Existing backup generic prefix match, rollback limits, concurrent cross-tab writes and partial reset on failed removal are not redesigned. Large-image compression and storage exception paths still need targeted tests or explicit risk review before claiming exhaustive equivalence.
+- Gate: do not extract runtime until the baseline commit's full CI succeeds. Remote branch only; no local Git worktree.
