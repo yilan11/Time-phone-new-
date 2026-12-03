@@ -16,6 +16,11 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 - Do not deploy production or merge into `main` as an incidental part of a task.
 - Do not claim a test, build, browser run or deployment succeeded unless it was actually executed and its result observed.
 
+## Mandatory placement and merge policy
+- Follow the new-feature directory, module interface, storage registration and CSS rules in `docs/architecture/AGENT_GUIDE.md` before writing code; existing functionality remains with its canonical owner in `ARCHITECTURE_MAP.md`.
+- Do not bypass static-architecture-check or browser-smoke. Both checks must pass for the latest PR head before authorized merge. GitHub required-check protection is a separate repository setting; never claim it is enabled without evidence.
+- Dynamic storage/backup writes and dependency/selector gaps still require tests and review.
+
 ## Architecture principles
 - Establish one authoritative owner for each business rule, persisted state and configuration.
 - Prefer canonical implementations and narrow domain APIs over duplicated logic and cross-domain mutation.
@@ -34,7 +39,7 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 7. Update `TASK_POOL.md` and `PROGRESS.md` with evidence, commit the work, and leave `main` untouched unless explicitly requested.
 
 ## Current high-priority work
-Follow `docs/architecture/TASK_POOL.md` and `PROGRESS.md`; do not invent a parallel backlog. On main at `b26957f2`, the desktop-layout and theme storage ownership migrations, read-only communications consumer boundary, profiles/masks deferred load order, duplicate image cleanup, memory/wardrobe read migrations and API-config backup apply/rollback owner integration are adopted. PR #48 adopted the fail-closed storage sweep and PR #52 adopted communications IndexedDB. The photo-widget runtime extraction is not adopted; do not assume PR #1 is main. Consult the current task pool before creating competing changes; review existing PR #9 for all-page dependency checks and existing PR #1 for unadopted guardrails. Read `DEPENDENCY_INVENTORY.md` and `STORAGE_SCHEMA_INVENTORY.md` before selecting a task. The storage inventory records current data shapes, owners, startup migrations, backup inclusion gaps and high-risk seams; do not change a persisted contract from the inventory alone.
+Follow `docs/architecture/TASK_POOL.md` and `PROGRESS.md`; do not invent a parallel backlog. On main at `b26957f2`, the desktop-layout and theme storage ownership migrations, read-only communications consumer boundary, profiles/masks deferred load order, duplicate image cleanup, memory/wardrobe read migrations and API-config backup apply/rollback owner integration are adopted. PR #48 adopted the fail-closed storage sweep and PR #52 adopted communications IndexedDB. The photo-widget runtime extraction is not adopted; do not assume PR #1 is main. Consult the current task pool before creating competing changes; PR #54 incorporates the relevant PR #9/#1 guardrail candidates; use the current checker and verify adoption rather than merging stale alternatives. Photo-widget work is separate. Read `DEPENDENCY_INVENTORY.md` and `STORAGE_SCHEMA_INVENTORY.md` before selecting a task. The storage inventory records current data shapes, owners, startup migrations, backup inclusion gaps and high-risk seams; do not change a persisted contract from the inventory alone.
 
 ## Completion report
 For each task, report: branch and commit, files changed, behavior changed, tests actually run and results, tests not run and why, migration/rollback risks, and remaining tasks.

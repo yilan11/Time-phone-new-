@@ -2,6 +2,11 @@
 
 A task is complete only after callers migrate, replaced code is removed where safe, and regression checks are added.
 
+## P0 — main adoption first
+- [ ] Merge architecture-only PR #54 after latest static/browser CI and review; photo tests do not block it.
+- [ ] Enable and verify required static-architecture-check and browser-smoke checks in GitHub main branch protection/ruleset; integration cannot edit admin settings.
+- [ ] Verify all-branch push and PR workflows after adoption.
+
 ## P0 — evidence and guardrails
 - [x] Map runtime, entrypoints, script order, global APIs, initial storage keys and protected boundary.
 - [x] Add static validation for primary-shell references and JS syntax.
@@ -20,7 +25,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 ## P2 — duplicate representations
 - [x] Trace/canonicalize identical root/assets images after reference audit (2026-12-02; enforced by static check).
 - [ ] Compare calendar page semantics before deciding to share/delete.
-- [ ] Audit standalone pages/templates for copied implementations without erasing standalone contracts; photo-widget extraction from PR #1 was not adopted and must be re-evaluated after PR #48.
+- [ ] Audit standalone pages/templates for copied implementations without erasing standalone contracts; photo-widget extraction from PR #1 was not adopted and must be re-evaluated after PR #48. Saved tests at 28330f4 on test/photo-widget-baseline-2026-12-03; repair failing baseline, then atomically migrate pw/pl/dc HTML to one runtime and remove all three inline scripts in a separate PR based on adopted main.
 - [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
 
 ## P3 — enforce boundaries
@@ -44,4 +49,4 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Reconcile historical open PRs #1, #2, #7, #8, #9 and storage-domain PRs integrated through #48 before parallel work. Do not close or merge automatically.
 - [ ] Android/mobile acceptance: current device behavior not independently verified in this checkpoint.
 - [ ] Add protected communications hydration/backup regression fixtures for review candidates in STORAGE_SCHEMA_INVENTORY.md before changing runtime; coordinate with draft PR #53.
-- [ ] Review each new branch and obtain explicit merge approval. Main remains untouched by this reconciliation.
+- [ ] Review each new branch and obtain explicit merge approval. Architecture adoption is explicitly authorized after the agreed gates; no direct main commit.

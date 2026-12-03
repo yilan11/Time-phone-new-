@@ -304,3 +304,7 @@ This pass did not inspect every data transformation or validate every standalone
 ### All-page guardrail candidate — 2026-12-03
 
 This branch integrates the applicable PR #9 reference/inline syntax checks and PR #1 selected owner/bridge checks into the existing checker, retaining main's image checks. The checker resolves literal resource attributes and CSS references relative to their containing file, ignores external/dynamic URLs, and checks every HTML page's inline JS. It checks literal localStorage writes for three established keys, not general data flow. Generic backup writes, aliases, computed keys, srcset and dynamic selectors remain outside its proof. CI also runs negative/positive fixture tests. Adoption and test results are pending review; no runtime behavior changes.
+
+## Main adoption boundary
+
+Normative new-code placement and dependency direction are in AGENT_GUIDE.md; this inventory remains evidence, not an alternate policy. PR #54 includes the all-page literal reference and narrow owner/consumer guardrails; photo-widget migration and complete AST/global/selector dependency analysis remain separate. Verify current main and the actual checker before relying on any rule.

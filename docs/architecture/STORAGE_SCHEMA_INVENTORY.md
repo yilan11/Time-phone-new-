@@ -164,3 +164,7 @@ A consistent fail-closed policy would preserve the exact raw value, block writes
 - Exercise a light snapshot with stripped message image data, no matching suffix, and a full history longer than the snapshot: `mergeFull()` compares `time`, `text`, `mine` and skips unmatched history. Establish a regression fixture and recovery behavior before any protected runtime change.
 - Exercise messages appended before hydration such that live length reaches/exceeds full history length, and backup export in protected state. Verify no older history is silently lost or represented as a complete backup.
 - Re-audit cross-store rollback when the communications local key was absent before import; settings currently removes that key directly in that branch. Do not change this protected seam without end-to-end evidence.
+
+## Registration rule for new features
+
+Before adding persistence, record the exact key or dynamic key pattern, owner path, value schema/version, readers and writers, validation/failure behavior, migration/rollback and backup inclusion. Confirm no collision with the broad existing backup prefix matcher; do not assume a new key is included. This inventory is the canonical register; do not add an independent registry for the same facts without an approved migration. Existing shared/legacy exceptions are not authorization for new cross-domain writes. The current static checker only covers selected literal writes; test dynamic keys and backup behavior.

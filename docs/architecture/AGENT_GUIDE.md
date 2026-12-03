@@ -2,6 +2,74 @@
 
 This document is the operational architecture contract for humans and AI agents contributing to this repository.
 
+
+## 新增功能的强制归属规范（v1）
+
+适用于所有人类开发者及 AI Agent。下列新增目录是经用户批准的目标约定，不是要求移动现有文件；只有真正有代码时才创建目录。已有功能仍由原模块维护。以实际代码与测试描述现状，以本指南及已接受的 ADR 约束新增开发；发生冲突时记录差异，不得自行解除约束。
+
+| 路径 | 职责 |
+|---|---|
+| `index.html` | 主壳、导航容器、资源加载；只放必要集成 |
+| `modules/<feature>/` | 新增主壳业务模块；通常以 index.js、styles.css 为入口 |
+| `apps/<app>/` | 新增可独立运行的 HTML 应用及其私有资源 |
+| `shared/` | 已有多个真实调用方、职责稳定的公共基础设施 |
+| `widgets/` | 独立小组件页面、预览和共享组件运行时 |
+| `snowfall-assets/` | 公共静态素材；模块私有素材留在模块内部 |
+| `app-templates/` | 应用开发模板 |
+| `vendor/` | 第三方代码，不混入业务实现 |
+| `mcp-proxy/` | 独立后端代理 |
+| `tests/browser/` | 行为、存储、兼容性回归测试 |
+| `tests/architecture/` | 架构检查器的正反例测试 |
+| `scripts/` | 开发工具与唯一架构检查入口 |
+| `docs/architecture/` | 本规范、现状清单、ADR、任务池与进度 |
+| `.github/workflows/` | CI |
+
+现有功能归属见 [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md)；存储键完整清单及既有例外见 [STORAGE_SCHEMA_INVENTORY.md](STORAGE_SCHEMA_INVENTORY.md)。例如新增天气独立 App 应在 apps/weather/ 实现，主壳只接入口；已有记忆功能应在 memory.js 修改，不能另建 memory-v2。避免提前建立空目录、通用基类或无调用方接口。
+
+### 依赖方向与公开契约
+
+主壳通过业务公开接口使用模块；模块内部可使用基础设施；基础设施不得反向依赖具体业务 UI。UI 调用领域操作，而非修改其他模块内部对象。跨域调用应单向、有明确所有者，不新增未经批准的循环依赖或共享可变全局状态。现有 classic script 加载顺序是兼容契约；不得随意改为 ES modules 或异步加载。独立应用保留独立 URL、嵌入契约及用户行为。
+
+新增经典脚本使用闭包封装，只有真实跨模块调用方才暴露窄接口，优先返回隔离快照并冻结接口对象，业务操作由所有者校验和执行；禁止暴露可变内部状态。不要为形式统一包装已有稳定接口。新增公开接口记录所有者、调用者、参数/返回值、错误语义和加载顺序。现有权威接口包括 snowfallCommRead（只读）、snowfallCommStore（备份）、snowfallApiConfig（配置恢复及回滚）和 snowfallTheme（主题所有者）。通讯行为、状态、持久化均是受保护边界。
+
+示例（仅示意，不是现有接口）：
+
+```js
+(() => {
+  'use strict';
+  let count = 0;
+  function getSnapshot() { return Object.freeze({ count }); }
+  function increment() { count += 1; return getSnapshot(); }
+  window.snowfallExample = Object.freeze({ getSnapshot, increment });
+})();
+```
+
+### 持久化与样式
+
+每个新键必须在存储清单登记：所有者、精确键名/动态模式、值结构、正常读写方、迁移、异常保护、备份覆盖。不得直接改写其他域的序列化状态；settings.js 是现有特权备份协调者，保留预检和补偿回滚，不能借此新增未经验证的跨域写入。损坏数据不得用默认值覆盖；重命名、删除、格式变化需兼容计划和测试。历史日历双入口等例外不能被默认为新增功能的模板。
+
+新增 CSS 限定在模块根类名或命名空间；不得用宽泛全局选择器影响其他功能。先复用已有设计规范和主题变量；公共 CSS 改动需验证受影响页面和响应式尺寸。具体视口契约见 RESPONSIVE_DESIGN.md。禁止仅为目录整齐而搬动历史 CSS。
+
+### 新功能交付 checklist
+
+- [ ] 读 AGENTS.md、此指南、相关现状清单、ADR；核对 main 和现有 PR。
+- [ ] 查找同语义实现，明确功能归属、允许改动路径、非目标与依赖方向。
+- [ ] 隔离 worktree + 任务分支；若环境无法建立 worktree，报告限制、使用隔离远端分支，避免高风险修改。
+- [ ] 明确公开接口、数据/状态所有者；新增键登记并验证备份与旧数据兼容性。
+- [ ] 实现最小完整变更；不碰其他业务域，不增加无调用方抽象。
+- [ ] 新功能补测试；重构先建立行为基线，迁移全部调用方并删除被替代实现。
+- [ ] 执行静态检查、检查器测试与相关浏览器测试；审查差异、动态引用、跨域写入与回滚。
+- [ ] 更新相关架构文档和进度，提交独立可回滚 commit。
+- [ ] 合并前确认最新 head 的静态及浏览器 CI 全绿、审查通过、无重大未处理风险；不得禁用检查或降低标准绕过门禁。只按明确授权通过 PR 合并。
+
+### 机器化约束与未覆盖范围
+
+统一命令：node scripts/check-architecture.mjs；检查器自测：node --test tests/architecture/check-architecture.test.mjs。两个工作流覆盖所有分支 push、PR 和手动执行。合并门禁使用作业名 static-architecture-check 与 browser-smoke，必须在 GitHub main 分支保护或 ruleset 中设置为必需检查；工作流自动运行本身不等于强制阻止合并。管理员需配置并核验设置。
+
+目前检查器拒绝：缺失的字面本地 HTML 资源、CSS url()/@import、重复本地脚本引用、JS/内联脚本语法错误、字节相同图片及已覆盖的缺失图片引用；非所有者对三个指定键（桌面 v4、主题、主 API）的字面 localStorage setItem/removeItem 写入；三个只读通讯消费者绕过指定接口；通讯脚本加载顺序错误、缺失已检查的 API 恢复/回滚约定。
+
+这些是有限的文本规则，不是完整 AST 或数据流分析。动态 URL/srcset、DOM 选择器、计算键、别名、备份通用写入、完整依赖图/循环、目录归属、CSS 作用域仍需契约测试与审查。所有新增功能必须遵守这些人工规范，不能因 CI 未覆盖就绕开。逐步将已验证的规则机器化，必须保留正反例测试，不降低已有检查。
+
 ## 1. Product and runtime shape
 
 雪落机 is a mobile-first, local-first phone-style web application. The primary shell is `index.html`, which loads classic scripts in a meaningful order and exposes a number of global interfaces. Several tools are intentionally independent HTML applications. `mcp-proxy/` is a separate Node service.
@@ -15,7 +83,7 @@ When sources disagree, use this order and resolve the discrepancy in a documente
 2. Accepted decisions in `DECISIONS.md`.
 3. The architecture inventory in `ARCHITECTURE_MAP.md`.
 4. Current priorities and verified state in `TASK_POOL.md` and `PROGRESS.md`.
-5. README and agent instructions as navigation/working policy.
+5. README and AGENTS.md as navigation; this guide is the normative development policy, not a description of historical runtime.
 
 The architecture map is an evidence-based snapshot, not an aspirational design. Re-verify its observations before relying on them.
 
@@ -59,7 +127,7 @@ Before changing a module, identify:
 A module must not directly mutate another domain's serialized state. Consumers should call a narrow owner-provided operation. Do not consolidate storage until historical data and migration behavior are covered by tests.
 
 Known risks from the current baseline include:
-`desktop.js` is the sole owner of `snowfall-desktop-layout-v4`; `widgets-ins.js` owns only `snowfall-inswidgets-v1`.
+- `desktop.js` is the sole owner of `snowfall-desktop-layout-v4`; `widgets-ins.js` owns only `snowfall-inswidgets-v1`.
 - `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses its owner API for global CSS import/export.
 - `worldbook.js`, `memory.js` and `wardrobe.js` consume frozen read-only snapshots from `comm-read-contract.js`; `app.js` remains the protected communications owner.
 - `profiles.js`/`masks.js` deferred-script timing is covered by a browser contract. Explicit profile-to-communications write integration remains a protected seam.
@@ -93,7 +161,7 @@ Keep these separate in reports:
 - **Browser smoke/e2e:** real page loading, DOM behavior, navigation, interaction and persisted user flows.
 - **Deployment validation:** the deployed artifact and its runtime behavior.
 
-Passing one level does not imply passing another. In particular, the existing architecture checker does not prove browser interaction correctness. Initial Playwright tests live in `tests/browser/`; run them with `npm install --no-save --package-lock=false @playwright/test@1.58.2`, `npx playwright install chromium`, then `npx playwright test --config=tests/browser/playwright.config.js`. The workflow is `.github/workflows/browser-smoke.yml`. It currently covers mobile-sized page loading for the main shell and standalone tools; notes persistence and malformed-record preservation; desktop v3-to-v4 migration and retired-widget cleanup; theme owner updates and theme JSON import/export; immutable communications read snapshots; profiles/masks deferred load order; calendar variant distinctions; photo-widget image/text persistence, cross-domain boot fixture preservation, profile commId backfill idempotency, malformed profile and unsupported wallet preservation, calendar event/preferences and IndexedDB retention, Tarot, Theater recovery, and nt/nw/wk widget persistence (41 browser tests passed, including the calendar reminder adapter dual-write contract). Expand coverage by domain only after documenting behavior and fixtures.
+Passing one level does not imply passing another. In particular, the existing architecture checker does not prove browser interaction correctness. Initial Playwright tests live in `tests/browser/`; run them with `npm install --no-save --package-lock=false @playwright/test@1.58.2`, `npx playwright install chromium`, then `npx playwright test --config=tests/browser/playwright.config.js`. The workflow is `.github/workflows/browser-smoke.yml`. It currently covers mobile-sized page loading for the main shell and standalone tools; notes persistence and malformed-record preservation; desktop v3-to-v4 migration and retired-widget cleanup; theme owner updates and theme JSON import/export; immutable communications read snapshots; profiles/masks deferred load order; calendar variant distinctions; photo-widget image/text persistence, cross-domain boot fixture preservation, profile commId backfill idempotency, malformed profile and unsupported wallet preservation, calendar event/preferences and IndexedDB retention, Tarot, Theater recovery, and nt/nw/wk widget persistence (historical coverage description; use PROGRESS.md and current CI for exact test results). Expand coverage by domain only after documenting behavior and fixtures.
 
 ## 8. Parallel agent coordination
 
@@ -108,11 +176,12 @@ Do not allow multiple agents to independently change the same storage owner, pub
 ## 9. Current execution order
 
 Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
-1. Complete generated inventories for HTML script/style/iframe/local-asset references, storage read/write sites, global providers/consumers, and selectors/templates/CSS. `DEPENDENCY_INVENTORY.md` is a verified first-pass map, not yet exhaustive.
-2. Establish schema, migration, malformed-data, API-config and backup import/export contract tests before changing persisted-state boundaries.
-3. Resolve remaining generic backup restore seams (the main API owner apply/rollback integration is already adopted) through owner APIs and explicit compatibility tests.
-4. Continue duplicate implementation audits only where evidence shows identical behavior; preserve standalone contracts and delete replaced code only after caller migration.
-5. Add enforceable reference, storage-owner, global-interface and selector rules to CI only after their inventories are validated.
+1. Adopt this guide and existing tested CI guardrails into main before independent feature work; enforce required checks in repository settings.
+2. Complete generated inventories for HTML script/style/iframe/local-asset references, storage read/write sites, global providers/consumers, and selectors/templates/CSS. `DEPENDENCY_INVENTORY.md` is a verified first-pass map, not yet exhaustive.
+3. Establish schema, migration, malformed-data, API-config and backup import/export contract tests before changing persisted-state boundaries.
+4. Resolve remaining generic backup restore seams (the main API owner apply/rollback integration is already adopted) through owner APIs and explicit compatibility tests.
+5. Continue duplicate implementation audits only where evidence shows identical behavior; preserve standalone contracts and delete replaced code only after caller migration.
+6. Add enforceable reference, storage-owner, global-interface and selector rules to CI only after their inventories are validated.
 
 Do not skip ahead to a storage rewrite because the duplication looks obvious.
 

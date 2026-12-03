@@ -73,3 +73,9 @@
 - Status: Proposed on architecture reconciliation branch, 2026-12-03.
 - Reuse `scripts/check-architecture.mjs`; no parallel checker or root build dependency. Integrate current-main image checks with all-page literal references and established owner/bridge constraints from PR #9/#1.
 - Keep enforcement narrow and test both valid fixtures and intentional failures. Regex-based literal checks do not establish full dependency or storage data-flow correctness; extend with AST only when actual gaps justify the tooling.
+
+## ADR — New feature placement and main-first adoption
+- Status: Accepted by user, 2026-12-03; implementation/adoption tracked separately in TASK_POOL.md.
+- Existing owners stay in place. New shell features use modules/<feature>/, independent apps use apps/<app>/, genuinely shared infrastructure uses shared/. Do not create empty scaffolding or move existing modules solely for uniformity.
+- AGENT_GUIDE.md is the normative guide; AGENTS.md and Copilot instructions direct agents to it. Existing inventories retain factual ownership and compatibility information.
+- Adopt the validated single checker and both all-branch workflows independently of photo-widget tests. Required GitHub status checks are an administrative setting, not established by YAML alone. Preserve photos test checkpoint and follow up in a separate PR. No runtime/data changes in adoption.

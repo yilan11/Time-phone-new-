@@ -9,10 +9,17 @@ Original baseline: `fix/first-round-bugfix-2026-11-29` / `b708386`. Reconciled m
 - `mcp-proxy/` is a separate Node >=18 service.
 
 ## Responsibility boundaries
+
+New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table maps existing owners, not proposed file moves.
 | Area | Files |
 |---|---|
 | Shell/communications (protected) | `index.html`, `app.js`, `comm-idb.js`, `comm-read-contract.js` |
-| Settings/API/MCP/logging | `settings.js`, `mcp.js`, `kk-knowledge.js` |
+| Main API configuration | `app.js` (owner), `settings.js` (UI/restore coordination) |
+| Settings/backup/logging | `settings.js` |
+| MCP/knowledge | `mcp.js`, `kk-knowledge.js` |
+| Standalone calendar | `calendar.html`, `calendar-snow.html` (intentional distinct entrypoints) |
+| Standalone tarot/theater/notes | `tarot.html`, `theater.html`, `notes-demo.*` |
+| Standalone widgets | `widgets/*.html` and `widgets/index.html` preview |
 | Shared document parsing | `docx-reader.js` |
 | Character/prompt data | `profiles.js`, `masks.js`, `wardrobe.js`, `worldbook.js`, `memory.js` |
 | Navigation/chat helpers | `nav.js`, `chat-tools.js` |
@@ -54,4 +61,4 @@ Original baseline: `fix/first-round-bugfix-2026-11-29` / `b708386`. Reconciled m
 ## Duplicate binaries
 Resolved 2026-12-02 (branch `cleanup/duplicate-images-2026-12-02`): the nine unreferenced root-level copies and the unused `snowfall-assets/blue-panel-avatar.png` were deleted; all code references already pointed at `snowfall-assets/`. `scripts/check-architecture.mjs` now fails on byte-identical images and on missing local image references.
 
-The original baseline passed individual JS syntax checks. Current main has Playwright browser tests and two CI workflows; there is still no root package/build/lint configuration. See PROGRESS.md for commit-specific CI evidence. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.
+The original baseline passed individual JS syntax checks. Current main has Playwright browser tests and two CI workflows; there is still no root package/build/lint configuration. See PROGRESS.md for commit-specific CI evidence. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Architecture-only changes may enter main through an explicitly authorized and validated PR.
