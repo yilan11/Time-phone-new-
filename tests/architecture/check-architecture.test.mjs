@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const checker = fileURLToPath(new URL('../../scripts/check-architecture.mjs', import.meta.url));
+const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js'];
+const shell = scripts => scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
+function runFixture(changes = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'phone-architecture-'));
+  const files = {
+    'index.html': shell(order) + '<iframe src="pages/tool.html"></iframe>',
+    'pages/tool.html': '<link rel="stylesheet" href="../styles.css"><div style="background:url(../asset.svg)"></div><script>const value = 1;</script>',
+    'styles.css': '/* url(missing.svg) */ @import "nested.css"; .x { background: url(asset.svg); }',
+    'nested.css': '', 'asset.svg': '<svg/>',
+    'app.js': 'const API_CONFIG_KEY="little-phone-api-v1"; window.snowfallApiConfig={restoreRaw(){},restoreRawForRollback(){}};',
+    'settings.js': 'window.snowfallApiConfig.restoreRawForRollback(null);',
+    'desktop.js': 'const KEY="snowfall-desktop-layout-v4";',
+    'theme.js': 'const KEY="little-phone-beauty-v1";',
+    'comm-idb.js': '', 'comm-read-contract.js': '',
+    'worldbook.js': 'window.snowfallCommRead.contacts();',
+    'memory.js': 'window.snowfallCommRead.contacts();',
+    'wardrobe.js': 'window.snowfallCommRead.contacts();',
+    ...changes
+  };
+  try {
+    for (const [path, content] of Object.entries(files)) {
+      if (content === null) continue;
+      const target = join(root, path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, content);
+    }
+    mkdirSync(join(root, 'scripts'));
+    const target = join(root, 'scripts/check-architecture.mjs');
+    copyFileSync(checker, target);
+    const result = spawnSync(process.execPath, [target], { encoding: 'utf8' });
+    assert.ifError(result.error);
+    return { status: result.status, output: result.stdout + result.stderr };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+test('valid nested references and established owner contracts pass', () => {
+  const r = runFixture();
+  assert.equal(r.status, 0, r.output);
+});
+test('missing iframe, CSS import, inline style and invalid inline JS fail', () => {
+  const r = runFixture({
+    'index.html': shell(order) + '<iframe src="missing.html"></iframe>',
+    'pages/tool.html': '<div style="background:url(../missing.svg)"></div><script>const = 1;</script>',
+    'styles.css': '@import "missing.css";'
+  });
+  assert.equal(r.status, 1, r.output);
+  for (const message of ['HTML iframe src reference missing', 'CSS @import reference missing', 'CSS url() reference missing', 'inline JS syntax error']) {
+    assert.ok(r.output.includes(message), r.output);
+  }
+});
+test('literal cross-owner writes, raw comm consumers and wrong load order fail', () => {
+  const r = runFixture({
+    'index.html': shell(['app.js', 'comm-idb.js', 'worldbook.js', 'comm-read-contract.js', 'memory.js', 'wardrobe.js']) + '<script src="app.js?v=3"></script>',
+    'worldbook.js': 'window.comm.contacts;',
+    'other.js': 'localStorage.setItem("snowfall-desktop-layout-v4", "{}"); localStorage.removeItem("little-phone-api-v1");'
+  });
+  assert.equal(r.status, 1, r.output);
+  for (const message of ['storage owner violation', 'little-phone-api-v1 belongs to app.js', 'read-only snowfallCommRead', 'script order must be comm-idb.js -> app.js', 'duplicate script reference']) {
+    assert.ok(r.output.includes(message), r.output);
+  }
+});
+test('existing duplicate and missing image rules remain active', () => {
+  const r = runFixture({ 'a.png': 'same bytes', 'b.png': 'same bytes', 'other.js': 'const image = "missing.png";' });
+  assert.equal(r.status, 1, r.output);
+  assert.ok(r.output.includes('byte-identical images'), r.output);
+  assert.ok(r.output.includes('image reference missing'), r.output);
+});

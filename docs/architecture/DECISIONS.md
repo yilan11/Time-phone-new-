@@ -19,7 +19,7 @@
 - Consequence: No storage migration until schema tests exist.
 
 ## ADR-0005 — 通讯数据（聊天记录）迁移到 IndexedDB
-- Status: Proposed; 2026-12-03。等用户确认后才动代码。
+- Status: Implemented on main via PR #52 (`b26957f2`); 2026-12-03. 以下为原始方案及约束，不代表所有细节均已实现；实际行为以代码、测试及 STORAGE_SCHEMA_INVENTORY.md 为准。
 - 编号说明：ADR-0004（课程表）在 `deploy/snowfall-site` 分支，尚未进 main，所以这里用 0005。
 
 ### 背景
@@ -68,3 +68,14 @@
 - 不改消息字段、联系人结构、键名。
 - 不做按会话懒加载（第二阶段再议）。
 - 不碰其他域的存储。
+
+## ADR — Incremental static architecture enforcement (candidate)
+- Status: Proposed on architecture reconciliation branch, 2026-12-03.
+- Reuse `scripts/check-architecture.mjs`; no parallel checker or root build dependency. Integrate current-main image checks with all-page literal references and established owner/bridge constraints from PR #9/#1.
+- Keep enforcement narrow and test both valid fixtures and intentional failures. Regex-based literal checks do not establish full dependency or storage data-flow correctness; extend with AST only when actual gaps justify the tooling.
+
+## ADR — New feature placement and main-first adoption
+- Status: Accepted by user, 2026-12-03; implementation/adoption tracked separately in TASK_POOL.md.
+- Existing owners stay in place. New shell features use modules/<feature>/, independent apps use apps/<app>/, genuinely shared infrastructure uses shared/. Do not create empty scaffolding or move existing modules solely for uniformity.
+- AGENT_GUIDE.md is the normative guide; AGENTS.md and Copilot instructions direct agents to it. Existing inventories retain factual ownership and compatibility information.
+- Adopt the validated single checker and both all-branch workflows independently of photo-widget tests. Required GitHub status checks are an administrative setting, not established by YAML alone. Preserve photos test checkpoint and follow up in a separate PR. No runtime/data changes in adoption.
