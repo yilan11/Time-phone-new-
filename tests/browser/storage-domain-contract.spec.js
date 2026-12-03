@@ -320,6 +320,20 @@ test('note, vertical text and weekly check-in widgets persist their page-owned k
 });
 
 
+test('polaroid widget preserves invalid photo data until explicit reset', async ({ page }) => {
+  const damaged = 'not-an-image-data-url';
+  await page.addInitScript(value => localStorage.setItem('plImg2', value), damaged);
+  await page.goto('/widgets/pl.html');
+  await expect(page.locator('.pl-storage-warning')).toBeVisible();
+  await expect(page.locator('.photo input').first()).toBeDisabled();
+  await expect(page.locator('.cap')).not.toHaveAttribute('contenteditable', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('plImg2'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('.pl-storage-warning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('plImg2'))).toBeNull();
+});
+
 test('calendar reminder marker keeps the existing adapter plus localStorage dual-write contract', async ({ page }) => {
   await page.addInitScript(() => {
     const now = new Date();
