@@ -30,12 +30,13 @@
     var root = me.previousElementSibling && me.previousElementSibling.previousElementSibling;
     if (!root || !root.classList.contains(kind)) root = document.querySelector('.' + kind);
     if (!root) return;
-    var storageReadable = true, warning = null;
+    var storageReadable = true, warning = null, uploadEpoch = 0;
     function validImage(value) {
       return typeof value === 'string' && value.length <= 3 * 1024 * 1024 &&
         /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]+$/i.test(value);
     }
     function showWarning() {
+      uploadEpoch++; // Invalidate pending uploads when storage becomes unsafe.
       if (!warning) {
         warning = document.createElement('div'); warning.className = kind + '-storage-warning';
         if (kind === 'dc') warning.setAttribute('data-widget-storage-warning', '');
@@ -44,6 +45,7 @@
         var reset = document.createElement('button'); reset.type = 'button'; reset.textContent = config.reset;
         reset.addEventListener('click', function () {
           if (!confirm(config.confirm)) return;
+          uploadEpoch++; // An accepted reset must not resurrect an earlier selection.
           try {
             config.keys.forEach(function (key) { localStorage.removeItem(key); });
             storageReadable = true;
@@ -89,17 +91,21 @@
     root.querySelectorAll('.photo').forEach(function (ph) {
       var input = ph.querySelector('input'), key = ph.dataset.k, saved = read(key, true);
       if (saved) ph.style.backgroundImage = 'url(' + saved + ')';
-      function show(url) { if (save(key, url)) ph.style.backgroundImage = 'url(' + url + ')'; }
+      var selection = 0;
       input.addEventListener('change', function () {
         if (!storageReadable) return;
         var file = input.files && input.files[0];
         if (!file) return;
+        var ticket = ++selection, epoch = uploadEpoch;
+        function current() { return storageReadable && epoch === uploadEpoch && ticket === selection; }
+        function show(url) { if (current() && save(key, url)) ph.style.backgroundImage = 'url(' + url + ')'; }
         var reader = new FileReader();
         reader.onload = function () {
-          if (!storageReadable) return;
+          if (!current()) return;
           if (file.size <= 1024 * 1024) { show(reader.result); return; }
           var img = new Image();
           img.onload = function () {
+            if (!current()) return;
             var scale = Math.min(1, 1200 / Math.max(img.width, img.height));
             var canvas = document.createElement('canvas');
             canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);

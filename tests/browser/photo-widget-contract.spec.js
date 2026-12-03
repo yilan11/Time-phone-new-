@@ -150,3 +150,90 @@ for(const w of widgets){
     for(const k of w.images)await expect(page.locator(keySelector(k)+' input')).toBeDisabled();
   });
 }
+
+// Control completion order without depending on real disk/decoder timing.
+async function deferPhotoReads(page) {
+  await page.evaluate(() => {
+    const pending = [];
+    FileReader.prototype.readAsDataURL = function () { pending.push(this); };
+    window.__photoPending = () => pending.length;
+    window.__releasePhoto = (index, value) => {
+      const reader = pending[index];
+      Object.defineProperty(reader, 'result', { value, configurable: true });
+      reader.onload();
+    };
+  });
+}
+async function queuePhoto(page, key, name) {
+  await page.locator(keySelector(key) + ' input').setInputFiles({
+    name, mimeType:'image/png', buffer:Buffer.from(png,'base64')
+  });
+}
+async function otherPhoto(page) {
+  return page.evaluate(() => {
+    const c=document.createElement('canvas'); c.width=c.height=2;
+    c.getContext('2d').fillRect(0,0,2,2); return c.toDataURL('image/png');
+  });
+}
+test('latest selection wins even if an older file read finishes last', async ({page}) => {
+  await seed(page,allValues);
+  await page.goto('/widgets/pw.html');
+  await deferPhotoReads(page);
+  const next=await otherPhoto(page);
+  await queuePhoto(page,'pwImg1','old.png');
+  await queuePhoto(page,'pwImg1','new.png');
+  expect(await page.evaluate(()=>window.__photoPending())).toBe(2);
+  await page.evaluate(v=>window.__releasePhoto(1,v),next);
+  await page.evaluate(v=>window.__releasePhoto(0,v),image);
+  expect(await read(page,Object.keys(allValues))).toEqual({...allValues,pwImg1:next});
+  expect(await page.locator(keySelector('pwImg1')).evaluate(el=>el.style.backgroundImage)).toContain(next);
+});
+test('accepted reset invalidates pending upload after another photo fails to save', async ({page}) => {
+  await seed(page,allValues);
+  await page.goto('/widgets/pl.html');
+  await deferPhotoReads(page);
+  await queuePhoto(page,'plImg1','pending.png');
+  await queuePhoto(page,'plImg2','fails.png');
+  const next=await otherPhoto(page);
+  await page.evaluate(v=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,value){if(k==='plImg2')throw new DOMException('fixture quota','QuotaExceededError');return set.call(this,k,value)};
+    try { window.__releasePhoto(1,v); } finally { Storage.prototype.setItem=set; }
+  },next);
+  const warning=page.locator('.pl-storage-warning');
+  await expect(warning).toBeVisible();
+  page.once('dialog',d=>d.accept());
+  await warning.locator('button').click();
+  await expect(warning).toHaveCount(0);
+  await page.evaluate(v=>window.__releasePhoto(0,v),next);
+  expect(await read(page,Object.keys(allValues))).toEqual({...allValues,plImg1:null,plImg2:null,plTxt:null});
+  expect(await page.locator(keySelector('plImg1')).evaluate(el=>el.style.backgroundImage)).toBe('');
+});
+test('large image is compressed by shared runtime and survives reload', async ({page}) => {
+  await seed(page,allValues);
+  await page.goto('/widgets/dc.html');
+  const b64=await page.evaluate(()=>{
+    const c=document.createElement('canvas'); c.width=1600;c.height=800;
+    const ctx=c.getContext('2d'), data=ctx.createImageData(c.width,c.height);
+    let n=12345;
+    for(let i=0;i<data.data.length;i+=4){
+      for(let j=0;j<3;j++){n=(Math.imul(n,1664525)+1013904223)>>>0;data.data[i+j]=n>>>24}
+      data.data[i+3]=255;
+    }
+    ctx.putImageData(data,0,0); return c.toDataURL('image/png').split(',')[1];
+  });
+  const buffer=Buffer.from(b64,'base64');
+  expect(buffer.length).toBeGreaterThan(1024*1024);
+  await page.locator(keySelector('dcImg1')+' input').setInputFiles({name:'large.png',mimeType:'image/png',buffer});
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('dcImg1'))).toMatch(/^data:image\/jpeg;base64,/);
+  const saved=await page.evaluate(()=>localStorage.getItem('dcImg1'));
+  expect(saved.length).toBeLessThanOrEqual(3*1024*1024);
+  const dimensions=await page.evaluate(v=>new Promise((resolve,reject)=>{
+    const img=new Image();img.onload=()=>resolve([img.naturalWidth,img.naturalHeight]);img.onerror=reject;img.src=v;
+  }),saved);
+  expect(dimensions).toEqual([1200,600]);
+  expect(await read(page,Object.keys(allValues))).toEqual({...allValues,dcImg1:saved});
+  await page.reload();
+  await expect(page.locator(keySelector('dcImg1'))).toHaveAttribute('style',/data:image\/jpeg;base64/);
+  expect(await read(page,Object.keys(allValues))).toEqual({...allValues,dcImg1:saved});
+});
