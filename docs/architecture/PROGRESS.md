@@ -141,3 +141,9 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 ### Record-contract CI correction
 
 Previous head `0da42a8` browser PR run 47069197248 finished with 135 passed / 1 failed: new multi-scenario test timed out because the startup splash intercepted Settings clicks. Split the scenarios into isolated tests, use supported reduced-motion path plus actual Settings navigation, and assert preservation of a seeded unrelated record and no confirmation before invalid backup rejection. Valid import now starts from an absent timetable key. No production runtime change in this test correction, no weakened contract assertions. Fresh CI required.
+
+## Timetable lifecycle and enforceability batch — 2026-12-03
+
+- Verified `ab40c5c` PR and push static/browser CI all green; PR browser 47070081687 logged 144 passed. This includes canonical record preflight and background failure tests. Main untouched.
+- Audited desktop factory, render/remove/failed-persist paths and editor preview replacement. Replaced strong draw callback Set with WeakMap association plus connected-node refresh. Hidden desktop pages remain connected; discarded previews and unregistered clones do not refresh; reattachment remains supported. Added regression test for storage event/explicit refresh and no writes. No desktop layout or communications runtime change.
+- Extended the existing single checker (not a second checker): timetable literal-key owner, canonical record interface references, both entrypoint load orders, negative fixture. Existing owner and communication guards remain. Fresh CI pending. Background backup coverage and crash/cross-tab limits remain separate. No local worktree/full browser run or independent review; #59 remains draft, no deploy.

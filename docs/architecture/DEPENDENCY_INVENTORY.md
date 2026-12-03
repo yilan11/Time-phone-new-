@@ -320,3 +320,7 @@ Source: deployed `5f03b3c`; main integration based on the protected post-release
 ### Timetable record boundary candidate
 
 `apps/schedule/record.js` owns the pure deployed-v1 record validation, time syntax and key/version constants; no storage or UI access. Loaded before `settings.js` and `schedule-widget.js` in the shell and before `schedule.js` in the standalone page. The page, read-only widget and privileged backup preflight use the frozen `snowfallTimetableRecord` contract. Deleted original page validator definitions and widget's partial record predicate. The page remains sole normal writer; backup coordinator remains privileged. No background persistence or backup format change in this batch. Candidate pending CI/review.
+
+### Timetable widget lifecycle and guardrail candidate
+
+Desktop `items` owns mounted instances including hidden pages; `desktop-widgets.js` owns the temporary live previews and removes/replaces their containers. The schedule widget now associates nodes with draw callbacks using a WeakMap and refreshes only connected original nodes; removed/abandoned previews and drag clones are not scheduled, and reattached instances remain eligible. No separate strong instance registry. Direct draw API remains unchanged. Existing checker adds timetable literal-write ownership and canonical consumer/order checks for both entrypoints; generic backup writes, aliases and dynamic keys are not statically proven. Positive/negative fixtures and browser lifecycle coverage added; candidate CI pending.

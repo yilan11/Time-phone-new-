@@ -21,8 +21,15 @@ function today(){
     return {name:c.name,room:typeof c.room==='string'?c.room:'',start,end}}).filter(c=>c.start).sort((a,b)=>a.start.localeCompare(b.start));
   return {d,all:list.length,left:list.filter(c=>!c.end||toM(c.end)>mins),now:list.find(c=>c.end&&toM(c.start)<=mins&&toM(c.end)>mins)};
 }
-const lives=new Set();
-const redraw=()=>lives.forEach(f=>{try{f()}catch{}});
+// Desktop items and editor previews already own their DOM nodes. Only refresh
+// attached instances; a weak association cannot retain discarded previews.
+const draws=new WeakMap();
+function redraw(){
+  for(const node of document.querySelectorAll('.tt-w')){
+    const draw=draws.get(node);
+    if(draw)try{draw()}catch{}
+  }
+}
 function create(){
   const node=h('div','ins-w tt-w');
   const head=h('div','ins-w-head');const title=h('span','ins-w-title','课程表');const wd=h('span','ins-w-count');head.append(title,wd);
@@ -35,7 +42,7 @@ function create(){
     if(!t.left.length){list.append(h('li','tt-w-empty','今天的课都上完啦'));return}
     t.left.slice(0,3).forEach(c=>{const li=h('li','tt-w-item'+(c===t.now?' is-now':''));const tm=h('span','tt-w-time',c.start);const nm=h('span','tt-w-name',c.name);li.append(tm,nm);if(c.room)li.append(h('span','tt-w-room',c.room));list.append(li)});
     if(t.left.length>3)list.append(h('li','tt-w-more',`还有 ${t.left.length-3} 节`))};
-  lives.add(draw);draw();return {node,draw};
+  draws.set(node,draw);draw();return {node,draw};
 }
 window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)redraw()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)redraw()});

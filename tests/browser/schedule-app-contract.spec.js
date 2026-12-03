@@ -326,3 +326,36 @@ test('IDB abort after preference write compensates the exact original JSON and p
   expect(await backgroundRecords(page)).toEqual(before);
   expect(await page.evaluate(()=>window.__snowTimetable.get().prefs)).toEqual({theme:'light',bgAll:'none'});
 });
+
+test('schedule refresh follows connected instances without retaining discarded previews',async({page})=>{
+  await page.clock.setFixedTime(new Date(2026,11,3,12,0));
+  await page.goto('/index.html');
+  const result=await page.evaluate(()=>{
+    const key=window.snowfallTimetableRecord.key,d=(new Date().getDay()+6)%7;
+    const settings=Array.from({length:7},()=>[{start:'13:00',end:'14:00'}]);
+    const write=name=>localStorage.setItem(key,JSON.stringify({version:1,courses:[{id:'a',name,day:d,period:0}],settings}));
+    write('initial course');
+    const a=window.snowScheduleWidget.create(),b=window.snowScheduleWidget.create();
+    const discarded=window.snowScheduleWidget.create(),neverAttached=window.snowScheduleWidget.create();
+    const host=document.createElement('div');document.body.append(host);
+    host.append(a.node,b.node,discarded.node);discarded.node.remove();
+    b.node.hidden=true; // hidden desktop pages are still mounted.
+    const clone=a.node.cloneNode(true);host.append(clone); // a drag clone is not an instance.
+    const contents=()=>[a,b,discarded,neverAttached].map(c=>c.node.textContent);
+    write('updated course');const before=localStorage.getItem(key);
+    window.dispatchEvent(new StorageEvent('storage',{key}));
+    const afterEvent=contents(),cloneText=clone.textContent,afterRead=localStorage.getItem(key);
+    host.append(discarded.node);
+    window.snowScheduleWidget.refresh();
+    const afterAttach=contents();
+    return {afterEvent,cloneText,afterAttach,before,afterRead};
+  });
+  expect(result.afterEvent[0]).toContain('updated course');
+  expect(result.afterEvent[1]).toContain('updated course');
+  expect(result.afterEvent[2]).toContain('initial course');
+  expect(result.afterEvent[3]).toContain('initial course');
+  expect(result.cloneText).toContain('initial course');
+  expect(result.afterAttach[2]).toContain('updated course');
+  expect(result.afterAttach[3]).toContain('initial course');
+  expect(result.afterRead).toBe(result.before);
+});
