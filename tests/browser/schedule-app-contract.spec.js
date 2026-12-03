@@ -215,7 +215,9 @@ const invalidTimetables = [
   ['out of range day',v=>({...v,courses:[{name:'bad',day:7,period:0}]})],
   ['reversed periods',v=>({...v,courses:[{name:'bad',day:0,period:2,periodEnd:1}]})],
   ['empty period list',v=>({...v,settings:Array.from({length:7},()=>[])})],
-  ['invalid time syntax',v=>({...v,settings:Array.from({length:7},()=>[{start:'25:00',end:'08:45'}])})]
+  ['invalid time syntax',v=>({...v,settings:Array.from({length:7},()=>[{start:'25:00',end:'08:45'}])})],
+  ['non-string period start',v=>({...v,settings:Array.from({length:7},()=>[{start:['08:00'],end:'08:45'}])})],
+  ['non-string period end',v=>({...v,settings:Array.from({length:7},()=>[{start:'08:00',end:['08:45']}])})]
 ];
 for(const [description,makeInvalid] of invalidTimetables){
   test('owner, widget and backup reject the same '+description,async({page})=>{
@@ -258,6 +260,23 @@ test('versionless timetable and unknown fields survive backup import unchanged',
   await page.goto('/schedule.html');
   await expect(page.locator('#dataNotice')).toBeHidden();
   await expect(page.locator('.course:not(.empty)',{hasText:'兼容课'})).toBeVisible();
+  expect(await read(page)).toBe(raw);
+});
+
+test('non-string optional course times use period fallback without rewriting the record',async({page})=>{
+  await page.clock.setFixedTime(new Date(2026,11,3,12,0));
+  const day=3;
+  const settings=Array.from({length:7},()=>[{start:'23:57',end:'23:59'}]);
+  const rec={version:1,courses:[{id:'a',name:'兼容课',day,period:0,start:['08:00'],end:['08:45'],extra:'retain'}],settings};
+  const raw=JSON.stringify(rec);
+  await seed(page,{[KEY]:raw});
+  await expect(page.locator('#dataNotice')).toBeHidden();
+  await expect(page.locator('.course:not(.empty)',{hasText:'兼容课'})).toContainText('23:57–23:59');
+  expect(await read(page)).toBe(raw);
+  await page.goto('/index.html');
+  const text=await page.evaluate(()=>window.snowScheduleWidget.create().node.textContent);
+  expect(text).toContain('兼容课');
+  expect(text).toContain('23:57');
   expect(await read(page)).toBe(raw);
 });
 
