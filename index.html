@@ -10,7 +10,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="雪落机">
   <title>雪落机</title>
-  <link rel="stylesheet" href="style.css?v=reply-1">
+  <link rel="stylesheet" href="style.css?v=reply-2">
+  <script>/* 启动保护：脚本加载完成前不显示旧的纵向桌面（未初始化回退布局），只显示「正在加载」。DOMContentLoaded 后完全不起作用。 */
+  try {
+    if (!new URLSearchParams(location.search).has('preview')) {
+      const root = document.documentElement;
+      root.classList.add('snow-boot');
+      const timer = setTimeout(() => root.classList.add('snow-boot-slow'), 20000);
+      document.addEventListener('DOMContentLoaded', () => { clearTimeout(timer); root.classList.remove('snow-boot', 'snow-boot-slow'); }, { once: true });
+    }
+  } catch (error) {}
+  </script>
   <script src="kk-knowledge.js?v=4" defer></script>
   <script src="settings.js?v=set-2" defer></script>
   <script src="mcp.js?v=mcp-2" defer></script>
