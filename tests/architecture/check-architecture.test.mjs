@@ -114,3 +114,24 @@ test('photo widget runtime is canonical and page-local writes have a single owne
     assert.ok(r.output.includes(message),r.output);
   }
 });
+
+test('inline executable scripts cannot bypass existing literal storage ownership', () => {
+  const r = runFixture({
+    'pages/tool.html': '<script>localStorage.setItem("pwImg1","x");</script><script type="module">localStorage.removeItem("snowfall-app-timetable-v1");</script>',
+    'index.html': shell(order) + '<script>localStorage.setItem("little-phone-api-v1","{}");</script>'
+  });
+  assert.equal(r.status, 1, r.output);
+  for (const message of [
+    'storage owner violation in pages/tool.html: pwImg1 belongs to widgets/photo-widget-runtime.js',
+    'storage owner violation in pages/tool.html: snowfall-app-timetable-v1 belongs to schedule.js',
+    'storage owner violation in index.html: little-phone-api-v1 belongs to app.js'
+  ]) assert.ok(r.output.includes(message), r.output);
+});
+
+test('inline reads and inert script data remain allowed; external owner writes still pass', () => {
+  const r = runFixture({
+    'pages/tool.html': `<script>localStorage.getItem("pwImg1");</script><script type="application/json">"localStorage.removeItem('pwImg1')"</script>`,
+    'desktop.js': 'localStorage.setItem("snowfall-desktop-layout-v4","{}");'
+  });
+  assert.equal(r.status, 0, r.output);
+});

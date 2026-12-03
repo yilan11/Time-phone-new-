@@ -66,11 +66,11 @@ This document is the operational architecture contract for humans and AI agents 
 
 统一命令：node scripts/check-architecture.mjs；检查器自测：node --test tests/architecture/check-architecture.test.mjs。两个工作流覆盖所有分支 push、PR 和手动执行。合并门禁使用作业名 static-architecture-check 与 browser-smoke，必须在 GitHub main 分支保护或 ruleset 中设置为必需检查；工作流自动运行本身不等于强制阻止合并。管理员需配置并核验设置。
 
-目前检查器拒绝：缺失的字面本地 HTML 资源、CSS url()/@import、重复本地脚本引用、JS/内联脚本语法错误、字节相同图片及已覆盖的缺失图片引用；非所有者对三个指定键（桌面 v4、主题、主 API）的字面 localStorage setItem/removeItem 写入；三个只读通讯消费者绕过指定接口；通讯脚本加载顺序错误、缺失已检查的 API 恢复/回滚约定。
+目前检查器拒绝：缺失的字面本地 HTML 资源、CSS url()/@import、重复本地脚本引用、JS/内联脚本语法错误、字节相同图片及已覆盖的缺失图片引用；非所有者对已登记的十三个键（桌面 v4、主题、主 API、课程表及九个照片组件键）的字面 localStorage setItem/removeItem 写入；三个只读通讯消费者绕过指定接口；通讯脚本加载顺序错误、缺失已检查的 API 恢复/回滚约定。
 
 课程表整合候选另加入第四个字面写入所有权约束（snowfall-app-timetable-v1 → schedule.js）与两个入口的领域契约加载顺序、三个调用方的接口引用检查。备份协调者仍是特权写入方，实际数据校验由课程表契约统一承担。候选通过 CI 并归入 main 后方可视为正式门禁。
 
-照片组件归一候选在现有检查器中增加 pw/pl/dc 的唯一外部运行时、页面 variant 和九个字面存储键所有权检查；不要恢复各页独立脚本或合并不同页面的数据键。候选经最新 CI、审查和 main 合并后才成为正式门禁。
+#59、#60、#61 已纳入 main：课程表共享记录契约与加载顺序、禁止恢复 widget-fit.css 覆盖层、pw/pl/dc 唯一运行时与 variant 及九个存储键所有权均是正式门禁。第二阶段本候选复用同一字面写入检查器覆盖外部 JS 与可执行内联 script；不覆盖事件属性、别名、计算键、动态脚本或通用备份写入。
 
 这些是有限的文本规则，不是完整 AST 或数据流分析。动态 URL/srcset、DOM 选择器、计算键、别名、备份通用写入、完整依赖图/循环、目录归属、CSS 作用域仍需契约测试与审查。所有新增功能必须遵守这些人工规范，不能因 CI 未覆盖就绕开。逐步将已验证的规则机器化，必须保留正反例测试，不降低已有检查。
 

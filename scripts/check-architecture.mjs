@@ -73,6 +73,25 @@ function attributes(source) {
 let htmlCount = 0, htmlRefCount = 0, cssCount = 0, inlineCount = 0;
 const photoPages = new Map(['pw','pl','dc'].map(id => ['widgets/'+id+'.html', id]));
 const photoRuntime = 'widgets/photo-widget-runtime.js';
+// Narrow guardrails for established contracts. This is not an AST or a complete
+// data-flow analysis: aliases, computed keys and generic backup writes require
+// domain tests and review. Do not mistake literal-key enforcement for that.
+const timetableKey = 'snowfall-app-timetable-v1';
+const timetableContract = 'apps/schedule/record.js';
+const owners = new Map([
+  ['snowfall-desktop-layout-v4', 'desktop.js'],
+  ['little-phone-beauty-v1', 'theme.js'],
+  ['little-phone-api-v1', 'app.js'],
+  [timetableKey, 'schedule.js'],
+  ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
+]);
+function checkStorageWrites(source, from) {
+  if (/^(?:tests|scripts|vendor|mcp-proxy)\//.test(from)) return;
+  for (const m of source.matchAll(/\blocalStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*(['"])([^'"]+)\1/g)) {
+    const owner = owners.get(m[2]);
+    if (owner && owner !== from) errors.push('storage owner violation in ' + from + ': ' + m[2] + ' belongs to ' + owner);
+  }
+}
 const scriptsByPage = new Map();
 let shellScripts = [];
 for (const file of files) {
@@ -102,6 +121,7 @@ for (const file of files) {
       }
       if (!attrs.has('src') && jsTypes.has(type)) {
         inlineCount++;
+        checkStorageWrites(body, from);
         try {
           if (type === 'module') {
             const result = spawnSync(process.execPath, ['--check', '--input-type=module'], { input: body, encoding: 'utf8' });
@@ -151,26 +171,8 @@ for (const path of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
 }
 report('JavaScript syntax checked: ' + jsCount + ' files; inline scripts: ' + inlineCount);
 
-// Narrow guardrails for established contracts. This is not an AST or a complete
-// data-flow analysis: aliases, computed keys and generic backup writes require
-// domain tests and review. Do not mistake literal-key enforcement for that.
-const timetableKey = 'snowfall-app-timetable-v1';
-const timetableContract = 'apps/schedule/record.js';
-const owners = new Map([
-  ['snowfall-desktop-layout-v4', 'desktop.js'],
-  ['little-phone-beauty-v1', 'theme.js'],
-  ['little-phone-api-v1', 'app.js'],
-  [timetableKey, 'schedule.js'],
-  ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
-]);
 for (const file of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
-  const from = relativePath(file);
-  if (/^(?:tests|scripts|vendor|mcp-proxy)\//.test(from)) continue;
-  const source = readFileSync(file, 'utf8');
-  for (const m of source.matchAll(/\blocalStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*(['"])([^'"]+)\1/g)) {
-    const owner = owners.get(m[2]);
-    if (owner && owner !== from) errors.push('storage owner violation in ' + from + ': ' + m[2] + ' belongs to ' + owner);
-  }
+  checkStorageWrites(readFileSync(file, 'utf8'), relativePath(file));
 }
 for (const [key, owner] of owners) {
   const declaration = key === timetableKey ? timetableContract : owner;
@@ -216,7 +218,7 @@ if (!/\bsnowfallApiConfig\b/.test(appSource) || !/\brestoreRaw\b/.test(appSource
     !/\brestoreRawForRollback\b/.test(appSource) || !/\brestoreRawForRollback\b/.test(settingsSource)) {
   errors.push('main API owner apply/rollback contract is missing');
 }
-report('Selected literal storage ownership, communications consumer and load-order contracts checked');
+report('Selected literal storage ownership (external JS and executable inline scripts), communications consumer and load-order contracts checked');
 
 // Binary assets: no byte-identical duplicates, and every local image path referenced in source exists.
 const imageExt = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
