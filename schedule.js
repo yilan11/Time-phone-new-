@@ -87,7 +87,8 @@ function openCourse(c=null,d=0,p=0){
   $('name').value=c?.name||'';$('room').value=c?.room||'';$('note').value=c?.note||'';
   const color=c?.color||'#e5e5e5';if(![...$('color').options].some(o=>o.value===color)){const o=document.createElement('option');o.value=color;o.textContent='原颜色';$('color').append(o)}$('color').value=color;
   $('day').textContent='';days.forEach((x,i)=>{const o=document.createElement('option');o.value=i;o.textContent=x;$('day').append(o)});$('day').value=String(c?.day??d);
-  const chosen=c?Array.from({length:endOf(c)-c.period+1},(_,i)=>c.period+i):[p];fillPeriod(Number($('day').value),chosen);
+  // Select only the actual period controls; a legacy span may exceed the current day.
+  const chosen=c?settings[c.day].map((_,i)=>i).filter(i=>i>=c.period&&i<=endOf(c)):[p];fillPeriod(Number($('day').value),chosen);
   // 课程自定义过的时间（存于 start/end 字段时）回填
   if(c&&isTime(c.start||'')&&isTime(c.end||'')){$('start').value=c.start;$('end').value=c.end}
   open('courseOverlay')}

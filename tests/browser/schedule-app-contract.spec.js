@@ -378,3 +378,15 @@ test('schedule refresh follows connected instances without retaining discarded p
   expect(result.afterAttach[3]).toContain('initial course');
   expect(result.afterRead).toBe(result.before);
 });
+
+test('legacy oversized course span only selects actual period controls and retains raw data',async({page})=>{
+  const rec={version:1,courses:[{id:'legacy',name:'旧版跨度',day:0,period:0,periodEnd:Number.MAX_SAFE_INTEGER}],settings:week()};
+  const raw=JSON.stringify(rec);
+  await seed(page,{[KEY]:raw});
+  await expect(page.locator('#dataNotice')).toBeHidden();
+  await page.locator('.course:not(.empty)',{hasText:'旧版跨度'}).click();
+  await expect(page.locator('#courseOverlay')).toHaveClass(/open/);
+  await expect(page.locator('#periodPicker input:checked')).toHaveCount(6);
+  await page.locator('#cancelCourse').click();
+  expect(await read(page)).toBe(raw);
+});
