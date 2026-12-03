@@ -137,3 +137,7 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 ## Timetable background consistency batch — 2026-12-03
 
 - On record-contract candidate `0da42a8`, static 47069197334 passed; browser 47069197248 still running when checked. Fixed previously identified ordering risk by retaining the image transaction until preference save succeeds; abort/compensate on failure, preserve exact prior raw state where possible, prevent repeated modal saves and late picker completion. Three focused fault-injection cases added, including IDB abort after preference write. No keys, schema, background backup scope or communications change. Cross-tab races and crash recovery are not fully solved. Candidate pending fresh CI and review; no merge/deploy. Local full-repo browser run unavailable.
+
+### Record-contract CI correction
+
+Previous head `0da42a8` browser PR run 47069197248 finished with 135 passed / 1 failed: new multi-scenario test timed out because the startup splash intercepted Settings clicks. Split the scenarios into isolated tests, use supported reduced-motion path plus actual Settings navigation, and assert preservation of a seeded unrelated record and no confirmation before invalid backup rejection. Valid import now starts from an absent timetable key. No production runtime change in this test correction, no weakened contract assertions. Fresh CI required.

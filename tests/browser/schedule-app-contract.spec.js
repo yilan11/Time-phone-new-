@@ -202,47 +202,61 @@ test('desktop schedule widget lists today\'s remaining courses read-only and ope
   expect(await page.evaluate(() => !!window.snowScheduleWidget)).toBe(true);
 });
 
-test('owner, read-only widget and backup preflight use the same deployed v1 contract', async ({ page }) => {
-  const valid = { courses: [{ id: 12, name: '兼容课', day: 0, period: 0, extra: 'retain' }], settings: week(), prefs: { custom: 'retain' }, future: { x: 1 } };
-  const invalid = [
-    { ...valid, version: 2 },
-    { ...valid, courses: [{ name: 'bad', day: 7, period: 0 }] },
-    { ...valid, courses: [{ name: 'bad', day: 0, period: 2, periodEnd: 1 }] },
-    { ...valid, settings: Array.from({ length: 7 }, () => []) },
-    { ...valid, settings: Array.from({ length: 7 }, () => [{ start: '25:00', end: '08:45' }]) }
-  ];
-  for (const record of invalid) {
-    const raw = JSON.stringify(record);
-    await seed(page, { [KEY]: raw });
+const validTimetableFixture = () => ({ courses: [{ id: 12, name: '兼容课', day: 0, period: 0, extra: 'retain' }], settings: week(), prefs: { custom: 'retain' }, future: { x: 1 } });
+async function openTimetableBackup(page){
+  await page.goto('/index.html');
+  await page.locator('[data-go="settings"]').first().click();
+  await expect(page.locator('#settings.active')).toBeVisible();
+  await page.locator('#settings [data-view="data"]').click();
+  await expect(page.locator('#settings [data-v="data"]')).toBeVisible();
+}
+const invalidTimetables = [
+  ['future version', v=>({...v,version:2})],
+  ['out of range day',v=>({...v,courses:[{name:'bad',day:7,period:0}]})],
+  ['reversed periods',v=>({...v,courses:[{name:'bad',day:0,period:2,periodEnd:1}]})],
+  ['empty period list',v=>({...v,settings:Array.from({length:7},()=>[])})],
+  ['invalid time syntax',v=>({...v,settings:Array.from({length:7},()=>[{start:'25:00',end:'08:45'}])})]
+];
+for(const [description,makeInvalid] of invalidTimetables){
+  test('owner, widget and backup reject the same '+description,async({page})=>{
+    // This is a persistence contract test, not a splash animation test. Use the
+    // application's supported reduced-motion path and real navigation controls.
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const raw=JSON.stringify(makeInvalid(validTimetableFixture()));
+    const worldKey='snowfall-worldbook-v1';
+    const worldRaw=JSON.stringify({books:[{id:'keep',name:'保留的世界书'}]});
+    await seed(page,{[KEY]:raw,[worldKey]:worldRaw});
     await expect(page.locator('#dataNotice')).toBeVisible();
     expect(await read(page)).toBe(raw);
-    await page.goto('/index.html');
-    const widgetText = await page.evaluate(() => window.snowScheduleWidget.create().node.textContent);
+    await openTimetableBackup(page);
+    const widgetText=await page.evaluate(()=>window.snowScheduleWidget.create().node.textContent);
     expect(widgetText).toContain('打开课程表');
     expect(await read(page)).toBe(raw);
-    await page.evaluate(() => go('settings'));
-    await page.locator('#settings [data-view="data"]').click();
-    const payload = { app: '雪落机', version: 1, includesKeys: false, data: {
-      'snowfall-worldbook-v1': JSON.stringify({ books: [] }), [KEY]: raw
-    } };
+    const beforeWorld=await read(page,worldKey);
+    expect(JSON.parse(beforeWorld).books.some(b=>b.id==='keep')).toBe(true);
+    let dialogs=0;
+    page.on('dialog',async d=>{dialogs++;await d.dismiss()});
+    const payload={app:'雪落机',version:1,includesKeys:false,data:{[worldKey]:JSON.stringify({books:[]}),[KEY]:raw}};
     await page.locator('#setImport').setInputFiles({name:'invalid-timetable.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
     await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+    expect(dialogs).toBe(0);
     expect(await read(page)).toBe(raw);
-    expect(await read(page, 'snowfall-worldbook-v1')).toBeNull();
-  }
-  // Versionless old records and unknown fields accepted by the owner still round-trip.
-  await seed(page, { [KEY]: JSON.stringify(valid) });
-  await expect(page.locator('#dataNotice')).toBeHidden();
-  await page.goto('/index.html');
-  await page.evaluate(() => go('settings'));
-  await page.locator('#settings [data-view="data"]').click();
-  page.on('dialog', d => d.accept());
-  const raw = JSON.stringify(valid);
-  const loaded = page.waitForEvent('load');
+    expect(await read(page,worldKey)).toBe(beforeWorld);
+  });
+}
+test('versionless timetable and unknown fields survive backup import unchanged',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const valid=validTimetableFixture(),raw=JSON.stringify(valid);
+  await seed(page,{});
+  await openTimetableBackup(page);
+  expect(await read(page)).toBeNull();
+  page.on('dialog',d=>d.accept());
+  const loaded=page.waitForEvent('load');
   await page.locator('#setImport').setInputFiles({name:'valid-timetable.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'雪落机',version:1,includesKeys:false,data:{[KEY]:raw}}))});
   await loaded;
   expect(await read(page)).toBe(raw);
   await page.goto('/schedule.html');
+  await expect(page.locator('#dataNotice')).toBeHidden();
   await expect(page.locator('.course:not(.empty)',{hasText:'兼容课'})).toBeVisible();
   expect(await read(page)).toBe(raw);
 });
