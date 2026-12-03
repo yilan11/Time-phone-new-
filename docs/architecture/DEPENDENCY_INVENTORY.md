@@ -308,3 +308,7 @@ This branch integrates the applicable PR #9 reference/inline syntax checks and P
 ## Main adoption boundary
 
 Normative new-code placement and dependency direction are in AGENT_GUIDE.md; this inventory remains evidence, not an alternate policy. PR #54 includes the all-page literal reference and narrow owner/consumer guardrails; photo-widget migration and complete AST/global/selector dependency analysis remain separate. Verify current main and the actual checker before relying on any rule.
+
+### Photo runtime migration candidate
+
+On rebaseline `18b784e`, exact current-main implementations passed all 135 browser tests, including raw key backup round-trip, reset, charset, direct/iframe and failed image writes. The three entrypoints now load the same local `widgets/photo-widget-runtime.js` using explicit `data-photo-widget` variants. Shared runtime owns persistence, text input/paste/blur, compression, validation and failure controls; original inline scripts deleted. Per-page root, key/reset order, default text, warning copy/classes/attribute, artwork and CSS remain unchanged. No new globals or data format. Settings retains its existing stricter generic backup image predicate (different accepted shapes; not broadened in this equivalence batch). Added narrow checker rules for exactly one executable runtime script and variant, nine literal-key owners; dynamic writes and backup coordinator still require tests. Candidate only until reviewed/merged.
