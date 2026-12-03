@@ -148,6 +148,12 @@ Previous head `0da42a8` browser PR run 47069197248 finished with 135 passed / 1 
 - Audited desktop factory, render/remove/failed-persist paths and editor preview replacement. Replaced strong draw callback Set with WeakMap association plus connected-node refresh. Hidden desktop pages remain connected; discarded previews and unregistered clones do not refresh; reattachment remains supported. Added regression test for storage event/explicit refresh and no writes. No desktop layout or communications runtime change.
 - Extended the existing single checker (not a second checker): timetable literal-key owner, canonical record interface references, both entrypoint load orders, negative fixture. Existing owner and communication guards remain. Fresh CI pending. Background backup coverage and crash/cross-tab limits remain separate. No local worktree/full browser run or independent review; #59 remains draft, no deploy.
 
+## Timetable time-type contract follow-up — 2026-12-03
+
+- Fixed base `108e98264c5a3cefe4f2a9f815d3c58ace87099f` passed PR static 47070909354 and browser 47070909436. Audit found inherited RegExp coercion: a JSON array such as ["08:00"] passed the deployed time predicate, but widget string operations could throw. Reproduced with Node v22.16.0 using the exact predicate and widget split operation (TypeError).
+- Canonical record predicate now requires a string before testing HH:MM. Required non-string period times fail closed in owner/widget/backup preflight, preserving raw JSON; optional non-string course overrides use the existing period fallback without rewriting stored values. Legacy key is never changed. No new keys/schema version, no backup scope or protected communications changes. Bumped both entrypoint references.
+- Added browser contracts for non-string required start/end and optional fallback. Full local worktree/browser execution unavailable; fresh CI required. No independent review. #59 remains draft; #60 is stacked on its earlier head and must be reconciled before adoption. No main write or release.
+
 ## Deployed widget-fit baseline — 2026-12-03
 
 - Verified schedule `108e982` static PR 47070909354 and browser PR 47070909436 both passed; browser log 145/145. Both push checks also passed. Schedule candidate still awaiting independent review and main adoption.
@@ -163,3 +169,7 @@ Widget-fit baseline correction: `e631912` browser run 47072240275 had 150 passed
 ### Widget-fit cascade correction
 
 Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 failed. All failures: computed custom photo background-size `auto` instead of `contain`, caused by later equal-specificity `.desktop-item.snow-photo` background shorthand. Restored deployed precedence by placing the three custom image-fit longhands after the owner stylesheet's card rules, keeping color/border behavior and inline user overrides; removed redundant initial sizing. Existing responsive assertions unchanged. Fresh CI required. No runtime JS or production change.
+
+## Widget-fit / timetable integration checkpoint — 2026-12-03
+
+- Both prior exact PR heads `7d3fa49` (47080970381 / 47080970361) and `7ca7a4b` (47076875406 / 47076875343) passed static/browser CI. Reconciled only six changed timetable paths onto existing widget-fit candidate; kept CSS owners, overlay deletion, guardrail and responsive tests unchanged. Preserved both progress histories, merged task status, retained both record and CSS cache revisions. Fresh combined CI required. No local worktree, independent approval, main merge or deployment. Rollback: revert this branch-only integration, preserving both parent commits.
