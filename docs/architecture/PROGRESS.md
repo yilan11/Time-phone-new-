@@ -82,3 +82,36 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Intentionally unchanged: `widget-panel-avatar.png` (its path is compared against saved panel records), the tiny decor sprites, `line-art/*` (referenced by absolute GitHub Pages URLs from standalone widgets), icons, and base64 images inside `calendar*.html`.
 - Deleted with owner approval (2026-12-02): unreferenced `snowfall-assets/default-wallpaper.png` (1.1 MB, replaced 2026-11-25), `snowfall-assets/home-wallpaper-6199253837.png` (1.5 MB, replaced 2026-11-26) and `icon-source.png` (1.1 MB, icon source art). All remain recoverable from git history.
 - Tests: `node scripts/check-architecture.mjs` passed locally. Browser run relies on CI; Android device check pending.
+
+## Main baseline reconciliation — 2026-12-03
+
+- Base: `main` / `b26957f2edc690cc2555c5fe8d3ac422f3233cfd`; branch: `architecture/reconcile-main-baseline-2026-12-03`.
+- PRs #4, #48, #49, #50 and #52 are merged. Main architecture CI run `46931540749` and browser smoke run `46931540741` both completed successfully; these are baseline results, not validation of this commit.
+- Confirmed 27 script references in index.html; `comm-idb.js` precedes `app.js`, and `comm-read-contract.js` follows it. Three standalone photo widget pages still contain inline scripts; the shared file is absent. Main checker covers main shell script/style references, JS syntax and image checks, not owner or global reference restrictions.
+- Corrected stale current-state claims, API apply/rollback ownership, communications storage inventory, ADR status and acceptance gate. Historical checkpoints are retained. Reuse PR #9 for all-page reference checks and review PR #1 guardrails; do not introduce competing implementations. Documented three protected communications hydration/backup test candidates, not confirmed defects.
+- Scope: documentation only (AGENTS.md and seven existing architecture documents). No runtime, schema, workflows, assets or main modification. Revert this documentation commit to roll back.
+- Environment: GitHub connector permits isolated remote branch commits; local git clone failed DNS resolution, so a real local worktree and local static/browser runs were unavailable. New CI results must be checked separately. Independent human/Agent review and Android acceptance not performed.
+
+## Static architecture guardrail candidate — 2026-12-03
+
+- Base: prior reconciliation commit `4536992` on the same isolated remote branch. Reused PR #9/#1 concepts, preserving existing binary image rules. All-page HTML/CSS/inline JS checks, selected literal storage writes, read-only communications consumers and script order are now checked in one entrypoint. Added fixture tests and CI step; no runtime code or schemas changed.
+- Prior reconciliation architecture workflow `47034681282` passed; browser smoke was still running when inspected. New candidate CI must be verified separately. Local clone/worktree unavailable (DNS failure), no local full-repo execution or independent review. Roll back by reverting this commit if needed.
+
+### Static verification evidence
+- Final checker source: `ad220d5`; first candidate `362d9d7` had a source-generation quoting defect and failed CI, corrected in `ad220d5` without changing runtime code.
+- Architecture workflow `47035437537` succeeded; checked 15 HTML documents / 67 resource attributes, 10 CSS files / 6 CSS references, 46 JS files / 16 inline scripts, 23 images / 18 literal image references, and the selected ownership/order rules. All 4 checker regression fixtures passed, 0 failed. The preceding documentation-only commit `4536992` also passed browser smoke (`47034681218`).
+- Browser smoke for `ad220d5` was not yet confirmed successful at this checkpoint.
+- Next: review this candidate before adoption; avoid a second checker or wholesale merge of stale PR #1/#9. Then re-audit three standalone photo widgets against current fail-closed behavior and separately establish protected hydration/backup fixtures. No local worktree, independent reviewer or Android verification.
+
+## Photo-widget equivalence baseline — 2026-12-03
+
+- Previous head `67d45fe`: architecture CI `47035566107` and browser CI `47035566101` both succeeded. PR #54 remains Draft.
+- Before extraction, add 8 browser cases covering all 9 legacy keys, both image controls on all three pages, editable text, reload, cancelled/accepted reset isolation, preview iframes and exact backup round-trip. Existing fail-closed and malformed backup tests remain. No runtime files changed in this baseline batch.
+- Keep per-page warning copy, warning classes/attribute, reset key order/defaults, markup, CSS, file size/compression thresholds and dynamic data-k behavior. Existing backup generic prefix match, rollback limits, concurrent cross-tab writes and partial reset on failed removal are not redesigned. Large-image compression and storage exception paths still need targeted tests or explicit risk review before claiming exhaustive equivalence.
+- Gate: do not extract runtime until the baseline commit's full CI succeeds. Remote branch only; no local Git worktree.
+
+## Main-first architecture adoption — 2026-12-03
+
+- User approved architecture guide and all-branch CI ahead of photo refactor. Preserved photo baseline commit `28330f4` on `test/photo-widget-baseline-2026-12-03`; static run `47036345301` passed, browser runs `47036345273` and `47036351376` failed. Failure diagnosis and tests deferred to independent photo PR. Removed only that new test file from PR #54, not from saved branch/history. No production runtime changes.
+- Prior architecture-only checkpoint `67d45fe` passed static `47035566107` and browser `47035566101`. New adoption candidate adds approved normative directory placement, interface/ownership rules, checklist and all-branch triggers. Latest CI must pass separately.
+- main reported unprotected; detailed protection endpoint returned 403. Repository administrator must enable required checks and verify protection before agreed final merge gate. Local worktree unavailable; no independent reviewer or Android verification. Rollback: revert architecture-only adoption via PR.
