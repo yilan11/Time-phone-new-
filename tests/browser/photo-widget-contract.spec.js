@@ -166,7 +166,7 @@ async function deferPhotoReads(page) {
 }
 async function queuePhoto(page, key, name) {
   await page.locator(keySelector(key) + ' input').setInputFiles({
-    name, mimeType:'image/png', buffer:Buffer.from(png,'base64')
+    name:name+'.png', mimeType:'image/png', buffer:Buffer.from(png,'base64')
   });
 }
 async function otherPhoto(page) {
@@ -180,8 +180,8 @@ test('latest selection wins even if an older file read finishes last', async ({p
   await page.goto('/widgets/pw.html');
   await deferPhotoReads(page);
   const next=await otherPhoto(page);
-  await queuePhoto(page,'pwImg1','old.png');
-  await queuePhoto(page,'pwImg1','new.png');
+  await queuePhoto(page,'pwImg1','old');
+  await queuePhoto(page,'pwImg1','new');
   expect(await page.evaluate(()=>window.__photoPending())).toBe(2);
   await page.evaluate(v=>window.__releasePhoto(1,v),next);
   await page.evaluate(v=>window.__releasePhoto(0,v),image);
@@ -192,8 +192,8 @@ test('accepted reset invalidates pending upload after another photo fails to sav
   await seed(page,allValues);
   await page.goto('/widgets/pl.html');
   await deferPhotoReads(page);
-  await queuePhoto(page,'plImg1','pending.png');
-  await queuePhoto(page,'plImg2','fails.png');
+  await queuePhoto(page,'plImg1','pending');
+  await queuePhoto(page,'plImg2','fails');
   const next=await otherPhoto(page);
   await page.evaluate(v=>{
     const set=Storage.prototype.setItem;
@@ -224,7 +224,7 @@ test('large image is compressed by shared runtime and survives reload', async ({
   });
   const buffer=Buffer.from(b64,'base64');
   expect(buffer.length).toBeGreaterThan(1024*1024);
-  await page.locator(keySelector('dcImg1')+' input').setInputFiles({name:'large.png',mimeType:'image/png',buffer});
+  await page.locator(keySelector('dcImg1')+' input').setInputFiles({name:'large'+'.png',mimeType:'image/png',buffer});
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem('dcImg1'))).toMatch(/^data:image\/jpeg;base64,/);
   const saved=await page.evaluate(()=>localStorage.getItem('dcImg1'));
   expect(saved.length).toBeLessThanOrEqual(3*1024*1024);
