@@ -236,7 +236,7 @@ The count is 26 scripts (the earlier "25" count was stale). All are classic defe
 - `little-phone-api-v1` normal writes are owned by `app.js`; `settings.js` backup restore delegates through `snowfallApiConfig.restoreRaw()` and rollback through `restoreRawForRollback()`. API-key retention and owner rollback are covered by browser contracts.
 - `profiles.js` has explicit communication linkage writes. The read-only bridge is for read consumers only; it must not be expanded into an unreviewed write API.
 - `desktop.js` reads `schedule.calendar.preferences.v1` from the calendar domain. Treat this as a narrow cross-document read contract.
-- Standalone widget HTML pages own their local storage; shared photo runtime owns behavior only and must not silently unify per-page keys.
+- Standalone widget HTML pages own their local storage; any future shared photo runtime must preserve per-page keys and distinct behavior.
 
 ## 11. Public global interface inventory (observed)
 
@@ -308,3 +308,7 @@ This branch integrates the applicable PR #9 reference/inline syntax checks and P
 ## Main adoption boundary
 
 Normative new-code placement and dependency direction are in AGENT_GUIDE.md; this inventory remains evidence, not an alternate policy. PR #54 includes the all-page literal reference and narrow owner/consumer guardrails; photo-widget migration and complete AST/global/selector dependency analysis remain separate. Verify current main and the actual checker before relying on any rule.
+
+## Hosting dependency checkpoint — 2026-12-03
+
+Scanned fixed main `cc030c4` and deployed source `5f03b3c` for literal URLs targeting the known hosting domains. Enumerated 56 and 63 tracked application text paths respectively (HTML, JS, CSS, JSON, webmanifest, SVG; deduplicated by Git blob to 66 reads). No matching literal host URLs found after PR #56. Excluded vendor, tests, scripts, docs, CI and package lockfiles. This is a bounded textual source audit, not proof of no external dependency: constructed URLs, private generated artifacts, user-configured URLs, third-party/vendor behavior and external consumers of old sites remain unverified. No platform shutdown authorized. Schedule/widget-fit remain unique to deployment source; retain a single integration backlog rather than independent feature branches.
