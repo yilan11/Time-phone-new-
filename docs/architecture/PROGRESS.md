@@ -96,3 +96,9 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 
 - Base: prior reconciliation commit `4536992` on the same isolated remote branch. Reused PR #9/#1 concepts, preserving existing binary image rules. All-page HTML/CSS/inline JS checks, selected literal storage writes, read-only communications consumers and script order are now checked in one entrypoint. Added fixture tests and CI step; no runtime code or schemas changed.
 - Prior reconciliation architecture workflow `47034681282` passed; browser smoke was still running when inspected. New candidate CI must be verified separately. Local clone/worktree unavailable (DNS failure), no local full-repo execution or independent review. Roll back by reverting this commit if needed.
+
+### Static verification evidence
+- Final checker source: `ad220d5`; first candidate `362d9d7` had a source-generation quoting defect and failed CI, corrected in `ad220d5` without changing runtime code.
+- Architecture workflow `47035437537` succeeded; checked 15 HTML documents / 67 resource attributes, 10 CSS files / 6 CSS references, 46 JS files / 16 inline scripts, 23 images / 18 literal image references, and the selected ownership/order rules. All 4 checker regression fixtures passed, 0 failed. The preceding documentation-only commit `4536992` also passed browser smoke (`47034681218`).
+- Browser smoke for `ad220d5` was not yet confirmed successful at this checkpoint.
+- Next: review this candidate before adoption; avoid a second checker or wholesale merge of stale PR #1/#9. Then re-audit three standalone photo widgets against current fail-closed behavior and separately establish protected hydration/backup fixtures. No local worktree, independent reviewer or Android verification.

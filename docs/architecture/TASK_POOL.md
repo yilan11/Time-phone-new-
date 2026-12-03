@@ -7,6 +7,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
 - [x] Add browser smoke/contract tests for shell, storage contracts and selected standalone pages (coverage is focused, not exhaustive).
+- [x] Candidate all-page literal HTML/CSS/inline script checks and regression fixtures passed on `ad220d5` (not yet merged).
 - [ ] Complete dependency graph: integrated candidate from PR #9 in this branch; verify CI before marking complete. Dynamic selectors, generated routes and ownership remain open.
 
 ## P1 — ownership and dependency direction
@@ -24,7 +25,8 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P3 — enforce boundaries
 - [ ] Add global/import dependency policy after public contracts are documented; review existing PR #1 before duplicating its guardrails.
-- [ ] Add storage-owner checks against unauthorized direct writes; candidate literal-key write guard for three established keys added on this branch; verify CI. Alias/computed key and generic backup ownership remain open.
+- [x] Candidate narrow literal-key ownership/communications order checks passed on `ad220d5` (not yet merged).
+- [ ] Add broader storage-owner checks against unauthorized direct writes; candidate literal-key write guard for three established keys added on this branch; verify CI. Alias/computed key and generic backup ownership remain open.
 - [x] Add focused backup import/export contracts for validation, secrets, localStorage rollback, calendar photo Blob round-trip, and rollback failure reporting.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
