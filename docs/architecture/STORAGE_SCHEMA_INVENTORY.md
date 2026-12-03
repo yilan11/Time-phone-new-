@@ -47,6 +47,8 @@ The communications runtime and its persisted data remain a high-risk compatibili
 | API providers | `snowfall-sub-api-v1`, `snowfall-image-api-v1`, `snowfall-voice-api-v1` | `settings.js` | Object with provider/base/key/model and optional voice | No schema version; form validation on save | Included; keys redacted unless credentials included |
 | API presets | `snowfall-api-presets-v1` | `settings.js` | Object grouped by `text/sub/image/voice`; each array stores provider/base/key/model/name and optional voice; max 20 per group | No schema version; save de-duplicates by name | Included; preset keys redacted by default |
 | Error log | `snowfall-errorlog-v1` | `settings.js` | Array of `{t,kind,text}`, capped at 200 entries and 800 chars per message | No schema version; malformed log reads as empty; deliberately excluded from backup | Excluded intentionally |
+| Reply mode (ADR-0006) | `snowfall-reply-mode-v1` | `reply-transport.js` | Object: `stream:boolean`, `keepAlive:boolean`; absent → `{stream:true, keepAlive:false}` | No schema version. Malformed raw value is preserved, used as defaults in memory, and both settings checkboxes are disabled (no overwrite). Browser contract `reply-mode.spec.js` | Included (matches `OURS`, default object validation; no secrets) |
+| Pending background replies (ADR-0006) | IndexedDB `snowfall-reply-jobs-v1`, store `jobs` (keyPath `jobId`) | `reply-transport.js` | `{jobId, contactId, createdAt}` only — no key, endpoint or message text | Transient; removed after the reply is delivered or after 24 h; in-memory fallback when IndexedDB is unavailable | Excluded intentionally (transient) |
 
 ## 3. Standalone HTML application storage
 

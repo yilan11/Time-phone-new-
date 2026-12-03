@@ -53,6 +53,8 @@ header{min-height:66px;padding:8px 20px 12px;display:flex;align-items:center;gap
 .api-form input:not([type=checkbox]):not([type=color]),.api-form textarea,.api-form select{width:100%;padding:12px;border:1px solid #e2e2e2;background:#fafafa;color:#444;border-radius:10px;font-size:16px}
 .api-form textarea{resize:vertical;min-height:80px}
 .api-form .remember{display:block;font-size:12px}
+.api-form .reply-mode{display:flex;flex-direction:column;gap:10px;border:1px solid #e2e2e2;border-radius:12px;padding:10px 12px 12px;margin:0;min-width:0}.api-form .reply-mode legend{font-size:12px;color:#667;padding:0 4px}.api-form .reply-mode label{display:block}.api-form .reply-mode small{display:block;margin-top:3px;color:#999;font-size:11px;line-height:1.5}.api-form .reply-mode p{margin:0}
+.bubble.streaming{opacity:.8}
 .api-form button,.danger{padding:12px;border:0;border-radius:12px;background:#555;color:white;font-size:13px}
 .api-form .secondary{background:#eee;color:#555}
 .hint{font-size:12px;color:#888;line-height:1.8}
@@ -152,3 +154,32 @@ input[type=file].snow-pick-original{display:none!important}
 .wb-form{background:#fff;border-radius:16px;padding:16px;margin-top:6px}.wb-count{font-size:11px;color:#aaa;text-align:right;margin-top:-8px}
 .wb-roles{display:flex;flex-direction:column;gap:6px}.wb-check{display:flex;align-items:center;gap:6px;font-size:14px;padding:6px 2px}
 .wb-menu{position:absolute;right:12px;top:calc(38px + env(safe-area-inset-top,0px) + 44px);z-index:20;min-width:190px;max-width:80%;max-height:60%;overflow:auto;background:#3f3f44;border-radius:14px;padding:6px 12px;box-shadow:0 10px 25px #0003;color:#fff}.wb-menu button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #ffffff1c;background:none;color:#fff;padding:13px 2px;font-size:14px}.wb-menu button:last-child{border:0}.wb-menu small{display:block;color:#bbb;padding:8px 0 4px}.wb-menu .wb-check{color:#fff}.wb-menu .wb-done{text-align:center;font-weight:600}
+/* 启动保护（见 index.html）：慢网下脚本未到齐时隐藏未初始化的纵向桌面，只显示加载提示。 */
+html.snow-boot #home {
+  overflow: hidden !important;
+  touch-action: none !important;
+}
+
+html.snow-boot #home > *,
+html.snow-boot #home > * * {
+  visibility: hidden !important;
+}
+
+html.snow-boot #home::after {
+  content: "正在加载…";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  color: #8a9aab;
+  font-size: 13px;
+  letter-spacing: .2em;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+html.snow-boot.snow-boot-slow #home::after {
+  content: "网络较慢，仍在加载…可刷新重试";
+}
