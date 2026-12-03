@@ -173,3 +173,9 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 ## Widget-fit / timetable integration checkpoint — 2026-12-03
 
 - Both prior exact PR heads `7d3fa49` (47080970381 / 47080970361) and `7ca7a4b` (47076875406 / 47076875343) passed static/browser CI. Reconciled only six changed timetable paths onto existing widget-fit candidate; kept CSS owners, overlay deletion, guardrail and responsive tests unchanged. Preserved both progress histories, merged task status, retained both record and CSS cache revisions. Fresh combined CI required. No local worktree, independent approval, main merge or deployment. Rollback: revert this branch-only integration, preserving both parent commits.
+
+## Timetable bounded editor follow-up — 2026-12-03
+
+- `7d3fa49` static 47080970381 and browser 47080970361 succeeded. Focused review found legacy `periodEnd` is allowed beyond day settings; constructing an array of its full span can throw RangeError or allocate excessive memory when editing. Select only actual day period controls (max 20), as the renderer already clamps the visual span; preserve accepted legacy records, keys, unknown fields, and raw data until an explicit save. Added browser regression with MAX_SAFE_INTEGER span, edit/cancel and exact raw retention; bumped page cache reference. No changes to validator acceptance or backup scope. Local full browser execution unavailable; fresh CI and independent review required. Draft retained; no production or main change.
+
+- Widget-fit candidate synced to this exact timetable follow-up; previous combined head `966793c` static 47122808260 / browser 47122808254 succeeded. Fresh combined CI required. No CSS changes or main write.
