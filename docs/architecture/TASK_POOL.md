@@ -35,13 +35,13 @@ A task is complete only after callers migrate, replaced code is removed where sa
 ## P2 — duplicate representations
 - [x] Trace/canonicalize identical root/assets images after reference audit (2026-12-02; enforced by static check).
 - [ ] Compare calendar page semantics before deciding to share/delete.
-- [ ] Audit standalone pages/templates for copied implementations without erasing standalone contracts; photo-widget extraction from PR #1 was not adopted and must be re-evaluated after PR #48. Saved tests at 28330f4 on test/photo-widget-baseline-2026-12-03; repair failing baseline, then atomically migrate pw/pl/dc HTML to one runtime and remove all three inline scripts in a separate PR based on adopted main.
+- [ ] Audit remaining standalone pages/templates for copied implementations without erasing standalone contracts; photo-widget migration is complete via #61, not an open migration.
 - [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
 
 ## P3 — enforce boundaries
 - [ ] Add global/import dependency policy after public contracts are documented; review existing PR #1 before duplicating its guardrails.
 - [x] Narrow literal-key ownership/communications order checks adopted via #54.
-- [ ] Add broader storage-owner checks against unauthorized direct writes; literal-key write guard for three established keys adopted; broader coverage remains open. Alias/computed key and generic backup ownership remain open.
+- [ ] Add broader storage-owner checks against unauthorized direct writes; thirteen established keys covered on main. Phase 2 candidate extends the same literal matcher to executable inline scripts; fresh CI required. Aliases, computed keys, event attributes, dynamic scripts and generic backup writes remain open.
 - [x] Add focused backup import/export contracts for validation, secrets, localStorage rollback, calendar photo Blob round-trip, and rollback failure reporting.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
@@ -62,4 +62,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Review each new branch and obtain explicit merge approval. Architecture adoption is explicitly authorized after the agreed gates; no direct main commit.
 
 ### Photo-widget rebaseline checkpoint
-- [ ] Reuse saved `28330f4` tests on current protected main; correct confirmed UTF-8 direct/iframe decoding failure using explicit charset; add fail-closed write-failure coverage. Baseline `18b784e` passed 135/135; migrated all three pages and deleted old inline scripts on this candidate, added checker rules and negative fixture. Migration `a13c9a0` passed static 47073427794 and browser 47073427677. Added local upload generation/epoch guards and three focused regressions (out-of-order reads, post-reset stale upload, large image compression); fresh CI and independent review before adoption. Do not merge stale #1 implementation. Existing task above remains open until full migration and guardrails.
+- [x] Photo-widget baseline and canonical runtime migration adopted via #61 at `7bb1dbd`; three old inline implementations removed, shared runtime and nine key/variant guardrails adopted; final main 182/182. Retain intentional per-page keys and behavior; do not merge stale #1 implementation.
+
+## Phase 1 final acceptance
+- [x] #55/#58/#59/#60/#61 merged; final main `7bb1dbd` static 47138705036 and browser 47138704801 (182/182) passed. No production deployment or physical Android verification.

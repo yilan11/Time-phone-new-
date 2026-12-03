@@ -88,3 +88,8 @@
 - Existing owners stay in place. New shell features use modules/<feature>/, independent apps use apps/<app>/, genuinely shared infrastructure uses shared/. Do not create empty scaffolding or move existing modules solely for uniformity.
 - AGENT_GUIDE.md is the normative guide; AGENTS.md and Copilot instructions direct agents to it. Existing inventories retain factual ownership and compatibility information.
 - Adopt the validated single checker and both all-branch workflows independently of photo-widget tests. Required GitHub status checks are an administrative setting, not established by YAML alone. Preserve photos test checkpoint and follow up in a separate PR. No runtime/data changes in adoption.
+
+## Phase 2 guardrail refinement — executable inline storage writes (candidate)
+- Decision: use the existing literal-key owner matcher for both external JS and executable inline script bodies detected by the existing parser. Keep the same owner map and exclusions. Do not create another checker or broaden runtime behavior.
+- Scope: established thirteen keys only; this is still a source-text rule, not AST or runtime security. Event attributes, aliases, computed keys, dynamic JS and privileged backup coordination require separate evidence and tests.
+- Status: proposed on isolated branch; only adopted after latest CI and authorized merge. Rollback is revert of checker/fixture/doc commit; no persisted data migration.

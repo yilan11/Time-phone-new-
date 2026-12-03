@@ -204,3 +204,8 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 ## Final candidate integration — 2026-12-03
 
 - #60 merged at `84dd1ec2`, integrated browser CI 47132687285 passed 167/167. #61 prior head `e596dc3` passed 138/138. Reconcile photo candidate against exact current main: preserve timetable ownership/order, retired overlay prohibition and photo canonical script/variant/nine-key rules and every negative fixture. Latest combined CI required; no deployment.
+
+## Phase 1 closure / Phase 2 opening — 2026-12-03
+
+- Final main `7bb1dbde5492898d9ef1bfa07e5c7c327893593e` includes #55, #58, #59, #60 and #61; actual push static 47138705036 success, browser 47138704801 job 144367910365 passed 182/182 (3.1m). No deployment or physical-device verification. P1 raw-snapshot comparison is optimistic, not atomic cross-tab CAS.
+- Phase 2 first bounded guardrail: existing literal ownership matcher only scanned external JS, bypassable by executable inline scripts. Inspected 15 known HTML entrypoints at the exact main SHA; no conflicting literal writes to existing thirteen owned keys. Move matcher to a single function and call from existing inline-script parser and external JS loop; preserve all owner entries, exceptions, old assertions. Add negative classic/module inline fixtures and positive read/inert-script/owner-write fixture. No runtime change, no keys or backup contracts changed; dynamic/alias/event-handler paths not claimed covered. Fresh CI and review required. Work on isolated branch, no main write or deployment.
