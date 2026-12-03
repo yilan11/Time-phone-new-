@@ -265,6 +265,55 @@ test('tarot history, daily draw, custom spreads and flip mode survive boot', asy
     .toMatchObject(interp);
 });
 
+test('calendar IndexedDB background preserves invalid records until explicit reset', async ({ page }) => {
+  await page.goto('/calendar.html');
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put('not-a-Blob', 'background');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await page.reload();
+  await expect(page.locator('#bgStatus')).toContainText('存储无法读取');
+  await expect(page.locator('#bgPick')).toBeDisabled();
+  await expect(page.locator('#bgReset')).toBeVisible();
+
+  const raw = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('images', 'readonly');
+      const get = tx.objectStore('images').get('background');
+      get.onsuccess = () => { resolve(get.result); db.close(); };
+      get.onerror = () => reject(get.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  expect(raw).toBe('not-a-Blob');
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#bgReset').click();
+  const cleared = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('snowfall-calendar-photo-v1', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('images', 'readonly');
+      const get = tx.objectStore('images').get('background');
+      get.onsuccess = () => { resolve(get.result ?? null); db.close(); };
+      get.onerror = () => reject(get.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  expect(cleared).toBeNull();
+  await expect(page.locator('#bgPick')).toBeEnabled();
+});
+
 test('theater startup keeps user files while recovering interrupted work', async ({ page }) => {
   const fixture = {
     files: [{ id: 'user-file-fixture', title: 'User-authored file', description: 'Must remain intact', category: '用户分类' }],
