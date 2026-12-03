@@ -13,7 +13,8 @@ const standalonePages = [
   { path: '/calendar-snow.html', title: '雪山月历 · 雪落机', root: '.app' },
   { path: '/theater.html', title: '小剧场 · 雪落机', root: '.app' },
   { path: '/tarot.html', title: '塔罗抽牌', root: 'main' },
-  { path: '/notes-demo.html', title: '备忘录 · 雪落机独立 HTML 试点', root: '.notes-app' }
+  { path: '/notes-demo.html', title: '备忘录 · 雪落机独立 HTML 试点', root: '.notes-app' },
+  { path: '/schedule.html', title: '课程表 · 雪落机', root: '.app' }
 ];
 
 for (const entry of standalonePages) {

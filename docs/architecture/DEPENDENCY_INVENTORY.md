@@ -312,3 +312,15 @@ Normative new-code placement and dependency direction are in AGENT_GUIDE.md; thi
 ## Hosting dependency checkpoint — 2026-12-03
 
 Scanned fixed main `cc030c4` and deployed source `5f03b3c` for literal URLs targeting the known hosting domains. Enumerated 56 and 63 tracked application text paths respectively (HTML, JS, CSS, JSON, webmanifest, SVG; deduplicated by Git blob to 66 reads). No matching literal host URLs found after PR #56. Excluded vendor, tests, scripts, docs, CI and package lockfiles. This is a bounded textual source audit, not proof of no external dependency: constructed URLs, private generated artifacts, user-configured URLs, third-party/vendor behavior and external consumers of old sites remain unverified. No platform shutdown authorized. Schedule/widget-fit remain unique to deployment source; retain a single integration backlog rather than independent feature branches.
+
+## Timetable integration candidate — 2026-12-03
+
+Source: deployed `5f03b3c`; main integration based on the protected post-release checkpoint. `index.html` embeds `schedule.html`, which owns `schedule.js` and `schedule.css`. `schedule-widget.js` loads before `desktop.js` and exposes `snowScheduleWidget.create()` / `refresh()`; desktop uses the widget factory, while the widget reads `snowfall-app-timetable-v1` without writing it. The timetable page exposes a cloned test/debug snapshot via `__snowTimetable.get()`. Background asset `snowfall-assets/schedule-bg.jpg` is local. The separate widget-fit CSS override is not included. Existing independent validators and redraw callback lifecycle are follow-up audit targets; no public contract or data format change in this candidate.
+
+### Timetable record boundary candidate
+
+`apps/schedule/record.js` owns the pure deployed-v1 record validation, time syntax and key/version constants; no storage or UI access. Loaded before `settings.js` and `schedule-widget.js` in the shell and before `schedule.js` in the standalone page. The page, read-only widget and privileged backup preflight use the frozen `snowfallTimetableRecord` contract. Deleted original page validator definitions and widget's partial record predicate. The page remains sole normal writer; backup coordinator remains privileged. No background persistence or backup format change in this batch. Candidate pending CI/review.
+
+### Timetable widget lifecycle and guardrail candidate
+
+Desktop `items` owns mounted instances including hidden pages; `desktop-widgets.js` owns the temporary live previews and removes/replaces their containers. The schedule widget now associates nodes with draw callbacks using a WeakMap and refreshes only connected original nodes; removed/abandoned previews and drag clones are not scheduled, and reattached instances remain eligible. No separate strong instance registry. Direct draw API remains unchanged. Existing checker adds timetable literal-write ownership and canonical consumer/order checks for both entrypoints; generic backup writes, aliases and dynamic keys are not statically proven. Positive/negative fixtures and browser lifecycle coverage added; candidate CI pending.

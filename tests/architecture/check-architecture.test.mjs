@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('../../scripts/check-architecture.mjs', import.meta.url));
-const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js'];
+const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'settings.js', 'schedule-widget.js'];
 const shell = scripts => scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
 function runFixture(changes = {}) {
   const root = mkdtempSync(join(tmpdir(), 'phone-architecture-'));
@@ -17,7 +17,11 @@ function runFixture(changes = {}) {
     'styles.css': '/* url(missing.svg) */ @import "nested.css"; .x { background: url(asset.svg); }',
     'nested.css': '', 'asset.svg': '<svg/>',
     'app.js': 'const API_CONFIG_KEY="little-phone-api-v1"; window.snowfallApiConfig={restoreRaw(){},restoreRawForRollback(){}};',
-    'settings.js': 'window.snowfallApiConfig.restoreRawForRollback(null);',
+    'settings.js': 'window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({});',
+    'apps/schedule/record.js': 'window.snowfallTimetableRecord={key:"snowfall-app-timetable-v1"};',
+    'schedule.html': shell(['apps/schedule/record.js','schedule.js']),
+    'schedule.js': 'const KEY=window.snowfallTimetableRecord.key;',
+    'schedule-widget.js': 'window.snowfallTimetableRecord.validRecord({});',
     'desktop.js': 'const KEY="snowfall-desktop-layout-v4";',
     'theme.js': 'const KEY="little-phone-beauty-v1";',
     'comm-idb.js': '', 'comm-read-contract.js': '',
@@ -74,4 +78,16 @@ test('existing duplicate and missing image rules remain active', () => {
   assert.equal(r.status, 1, r.output);
   assert.ok(r.output.includes('byte-identical images'), r.output);
   assert.ok(r.output.includes('image reference missing'), r.output);
+});
+
+test('timetable literal write ownership, canonical consumers and both entrypoint orders are enforced',()=>{
+  const r=runFixture({
+    'index.html':shell(order.filter(p=>p!=='apps/schedule/record.js').concat('apps/schedule/record.js')),
+    'schedule.html':shell(['schedule.js','apps/schedule/record.js']),
+    'schedule-widget.js':'localStorage.setItem("snowfall-app-timetable-v1","{}");'
+  });
+  assert.equal(r.status,1,r.output);
+  for(const message of ['snowfall-app-timetable-v1 belongs to schedule.js','script order in index.html must be apps/schedule/record.js -> settings.js','script order in index.html must be apps/schedule/record.js -> schedule-widget.js','script order in schedule.html must be apps/schedule/record.js -> schedule.js','schedule-widget.js must use the canonical snowfallTimetableRecord contract']){
+    assert.ok(r.output.includes(message),r.output);
+  }
 });
