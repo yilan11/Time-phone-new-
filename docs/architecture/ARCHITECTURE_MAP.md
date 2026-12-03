@@ -56,7 +56,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | `snowfall-app-timetable-v1`, legacy `timetable.v1` | `schedule.js` writes new key only; schedule widget reads new key |
 | IndexedDB `snowfall-schedule-bg-v1` / `images` | `schedule.js`; legacy `grid` and current `background` records |
 | `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `apps/calendar/runtime.js` (both pages); preferences also read by `desktop.js` |
-| `snowfall-statusbar-v1` | `theme-preview.js` |
+| `snowfall-statusbar-v1` | `settings.js` owns normal writes and reads; `theme-preview.js` uses read-only `snowStatusBar.isShown()` (candidate) |
 | `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` |
 | `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1`, `tarot_interp_v1` | `tarot.html` |
 | `nwText`, `nwColor` | `widgets/nw.html` |

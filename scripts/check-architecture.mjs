@@ -83,6 +83,7 @@ const timetableContract = 'apps/schedule/record.js';
 const owners = new Map([
   ['snowfall-desktop-layout-v4', 'desktop.js'],
   ['little-phone-beauty-v1', 'theme.js'],
+  ['snowfall-statusbar-v1', 'settings.js'],
   ['little-phone-api-v1', 'app.js'],
   [timetableKey, 'schedule.js'],
   ...['schedule.calendar.v1','schedule.calendar.preferences.v1','schedule.reminded.date'].map(key => [key, calendarRuntime]),
@@ -203,6 +204,9 @@ for (const consumer of consumers) {
 const ordered = (before, after) => shellScripts.indexOf(before) >= 0 && shellScripts.indexOf(after) > shellScripts.indexOf(before);
 for (const [before, after] of [
   ['comm-idb.js', 'app.js'], ['app.js', 'comm-read-contract.js'],
+  ['desktop-widgets.js', 'desktop.js'], ['widgets-ins.js', 'desktop.js'],
+  ['schedule-widget.js', 'desktop.js'], ['theme.js', 'theme-parts.js'],
+  ['theme-parts.js', 'theme-preview.js'], ['settings.js', 'theme-preview.js'],
   ...consumers.map(consumer => ['comm-read-contract.js', consumer])
 ]) {
   if (!ordered(before, after)) errors.push('script order must be ' + before + ' -> ' + after);
@@ -222,6 +226,11 @@ for(const [page,consumers] of [
       errors.push(consumer+' must use the canonical snowfallTimetableRecord contract');
     }
   }
+}
+const previewSource = paths.has('theme-preview.js') ? textOf('theme-preview.js') : '';
+if (!/\bsnowStatusBar\b/.test(previewSource) || previewSource.includes('snowfall-statusbar-v1') ||
+    !/\bsnowStatusBar\b/.test(paths.has('settings.js') ? textOf('settings.js') : '')) {
+  errors.push('theme-preview.js must use the settings-owned snowStatusBar read contract');
 }
 const appSource = paths.has('app.js') ? textOf('app.js') : '';
 const settingsSource = paths.has('settings.js') ? textOf('settings.js') : '';

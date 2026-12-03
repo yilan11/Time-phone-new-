@@ -74,6 +74,8 @@ This document is the operational architecture contract for humans and AI agents 
 
 日历公共核心候选要求两个独立日历入口都使用 `apps/calendar/runtime.js`，不再恢复旧内联核心或非所有者的三个日历核心键字面写入；普通日历独有背景与取色逻辑仍保持原归属。候选合并后才成为正式门禁。
 
+桌面/主题/设置边界候选：settings.js 独占状态栏键的正常读写；主题预览调用冻结的只读 `snowStatusBar.isShown()`，不要自行解析原始键。检查器约束实际工厂与主题预览依赖加载顺序，保留已有门禁。候选合并后生效。
+
 这些是有限的文本规则，不是完整 AST 或数据流分析。动态 URL/srcset、DOM 选择器、计算键、别名、备份通用写入、完整依赖图/循环、目录归属、CSS 作用域仍需契约测试与审查。所有新增功能必须遵守这些人工规范，不能因 CI 未覆盖就绕开。逐步将已验证的规则机器化，必须保留正反例测试，不降低已有检查。
 
 ## 1. Product and runtime shape

@@ -58,6 +58,8 @@ window.snowTime={
  now(){const t=timeCfg();if(t.aware||!t.custom)return new Date();const base=new Date(t.custom).getTime();if(isNaN(base))return new Date();return new Date(base+(t.flow?Date.now()-t.setAt:0))}
 };
 function statusShown(){return jget(STATUS_KEY,{show:true}).show!==false}
+// Read-only owner contract for the theme preview; no mutable state escapes.
+window.snowStatusBar=Object.freeze({isShown:statusShown});
 function applyStatus(){document.documentElement.classList.toggle('no-statusbar',!statusShown())}
 applyStatus();
 // 副文字 API：填了就用它，没填就用主文字 API
