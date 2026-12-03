@@ -66,7 +66,9 @@ const resourceAttrs = {
 function attributes(source) {
   const attrs = new Map();
   for (const m of source.matchAll(/([^\s=/'"<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g)) {
-    attrs.set(m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? '');
+    // HTML keeps the first occurrence of a duplicate attribute.
+    const name = m[1].toLowerCase();
+    if (!attrs.has(name)) attrs.set(name, m[2] ?? m[3] ?? m[4] ?? '');
   }
   return attrs;
 }
@@ -97,6 +99,18 @@ function checkStorageWrites(source, from) {
   }
 }
 const scriptsByPage = new Map();
+const scriptModesByPage = new Map();
+// The verified classic-script contracts intentionally pin existing execution modes.
+// A correct tag position is insufficient when async/module/nomodule changes execution.
+function scriptMode(attrs) {
+  const type = (attrs.get('type') || '').trim().toLowerCase();
+  if (!jsTypes.has(type) || type === 'module' || attrs.has('async') || attrs.has('nomodule') || attrs.has('language')) return 'unsupported';
+  return attrs.has('defer') ? 'defer' : 'sync';
+}
+function requireScriptMode(page, script, expected) {
+  const modes = scriptModesByPage.get(page)?.get(script) || [];
+  if (modes.length !== 1 || modes[0] !== expected) errors.push('script execution mode in ' + page + ' must be classic ' + expected + ': ' + script);
+}
 let shellScripts = [];
 for (const file of files) {
   const from = relativePath(file), ext = extname(file).toLowerCase();
@@ -145,6 +159,7 @@ for (const file of files) {
       return tag + '</style>';
     });
   const pageScripts = [];
+  const pageModes = new Map();
   for (const match of markup.matchAll(/<([a-z][\w:-]*)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi)) {
     const tag = match[1].toLowerCase(), attrs = attributes(match[2]);
     for (const name of resourceAttrs[tag] || []) {
@@ -155,7 +170,10 @@ for (const file of files) {
       if (tag === 'script' && name === 'src') {
         try {
           const target = localTarget(value, from);
-          if (target !== null) pageScripts.push(target);
+          if (target !== null) {
+            pageScripts.push(target);
+            pageModes.set(target, [...(pageModes.get(target) || []), scriptMode(attrs)]);
+          }
         } catch { /* checkRef already reported the invalid encoding. */ }
       }
     }
@@ -164,6 +182,7 @@ for (const file of files) {
   if (photoPages.has(from) && photoScriptCount !== 1) errors.push('photo widget must have exactly one executable script in ' + from);
   if (new Set(pageScripts).size !== pageScripts.length) errors.push('duplicate script reference in ' + from);
   scriptsByPage.set(from, pageScripts);
+  scriptModesByPage.set(from, pageModes);
   if (from === 'index.html') shellScripts = pageScripts;
 }
 for (const page of calendarPages) {
@@ -171,7 +190,11 @@ for (const page of calendarPages) {
     errors.push('calendar page must load canonical runtime exactly once: ' + page);
   }
 }
-for (const page of photoPages.keys()) if (!paths.has(page)) errors.push('missing photo widget entrypoint: ' + page);
+for (const page of calendarPages) requireScriptMode(page, calendarRuntime, 'sync');
+for (const page of photoPages.keys()) {
+  if (!paths.has(page)) errors.push('missing photo widget entrypoint: ' + page);
+  requireScriptMode(page, photoRuntime, 'sync');
+}
 report('HTML documents checked: ' + htmlCount + '; resource attributes checked: ' + htmlRefCount);
 report('CSS files checked: ' + cssCount + '; CSS references checked: ' + cssRefCount);
 
@@ -210,6 +233,8 @@ for (const [before, after] of [
   ...consumers.map(consumer => ['comm-read-contract.js', consumer])
 ]) {
   if (!ordered(before, after)) errors.push('script order must be ' + before + ' -> ' + after);
+  requireScriptMode('index.html', before, 'defer');
+  requireScriptMode('index.html', after, 'defer');
 }
 // The timetable contract is shared by the owner, read-only widget and backup
 // preflight. Keep this a narrow source check; browser tests exercise behavior.
@@ -218,7 +243,9 @@ for(const [page,consumers] of [
   ['schedule.html',['schedule.js']]
 ]){
   const scripts=scriptsByPage.get(page)||[];
+  requireScriptMode(page,timetableContract,'defer');
   for(const consumer of consumers){
+    requireScriptMode(page,consumer,'defer');
     if(scripts.indexOf(timetableContract)<0||scripts.indexOf(consumer)<=scripts.indexOf(timetableContract)){
       errors.push('script order in '+page+' must be '+timetableContract+' -> '+consumer);
     }
@@ -228,8 +255,8 @@ for(const [page,consumers] of [
   }
 }
 const previewSource = paths.has('theme-preview.js') ? textOf('theme-preview.js') : '';
-if (!/\bsnowStatusBar\b/.test(previewSource) || previewSource.includes('snowfall-statusbar-v1') ||
-    !/\bsnowStatusBar\b/.test(paths.has('settings.js') ? textOf('settings.js') : '')) {
+if (!/\bwindow\s*\.\s*snowStatusBar\s*(?:\?\.|\.)\s*isShown\s*\(/.test(previewSource) || previewSource.includes('snowfall-statusbar-v1') ||
+    !/\bwindow\s*\.\s*snowStatusBar\s*=\s*Object\s*\.\s*freeze\s*\(\s*\{\s*isShown\s*:/.test(paths.has('settings.js') ? textOf('settings.js') : '')) {
   errors.push('theme-preview.js must use the settings-owned snowStatusBar read contract');
 }
 const appSource = paths.has('app.js') ? textOf('app.js') : '';
