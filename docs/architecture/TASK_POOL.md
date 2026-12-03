@@ -34,7 +34,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P2 — duplicate representations
 - [x] Trace/canonicalize identical root/assets images after reference audit (2026-12-02; enforced by static check).
-- [ ] Compare calendar page semantics before deciding to share/delete.
+- [ ] Calendar core duplicate verified identical at `7bb1dbd`; candidate migrates both callers to `apps/calendar/runtime.js` and deletes two inline copies, preserves distinct features, adds guards and browser cross-entrypoint test. CI/review/adoption pending. Product-level convergence remains deferred.
 - [ ] Audit remaining standalone pages/templates for copied implementations without erasing standalone contracts; photo-widget migration is complete via #61, not an open migration.
 - [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
 

@@ -32,6 +32,9 @@ function runFixture(changes = {}) {
     'widgets/pl.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="pl"></script>',
     'widgets/dc.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="dc"></script>',
     'widgets/photo-widget-runtime.js': 'const keys=["pwImg1","pwImg2","pwName1","pwName2","plImg1","plImg2","plTxt","dcImg1","dcImg2"];',
+    'calendar.html': '<script src="apps/calendar/runtime.js"></script><script>const photoOnly=true;</script>',
+    'calendar-snow.html': '<script src="apps/calendar/runtime.js"></script>',
+    'apps/calendar/runtime.js': 'const keys=["schedule.calendar.v1","schedule.calendar.preferences.v1","schedule.reminded.date"];',
     ...changes
   };
   try {
@@ -134,4 +137,14 @@ test('inline reads and inert script data remain allowed; external owner writes s
     'desktop.js': 'localStorage.setItem("snowfall-desktop-layout-v4","{}");'
   });
   assert.equal(r.status, 0, r.output);
+});
+
+test('calendar variants use the canonical runtime and cannot restore an inline core',()=>{
+  const r=runFixture({
+    'calendar.html':'<script src="apps/calendar/runtime.js"></script><script>const EVENT_KEY="schedule.calendar.v1";</script>',
+    'calendar-snow.html':'<div>missing core</div>',
+    'other.js':'localStorage.removeItem("schedule.reminded.date");'
+  });
+  assert.equal(r.status,1,r.output);
+  for(const message of ['calendar core keys must remain in canonical runtime: calendar.html','calendar page must load canonical runtime exactly once: calendar-snow.html','schedule.reminded.date belongs to apps/calendar/runtime.js']) assert.ok(r.output.includes(message),r.output);
 });

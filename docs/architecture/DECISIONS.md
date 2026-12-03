@@ -93,3 +93,7 @@
 - Decision: use the existing literal-key owner matcher for both external JS and executable inline script bodies detected by the existing parser. Keep the same owner map and exclusions. Do not create another checker or broaden runtime behavior.
 - Scope: established thirteen keys only; this is still a source-text rule, not AST or runtime security. Event attributes, aliases, computed keys, dynamic JS and privileged backup coordination require separate evidence and tests.
 - Status: proposed on isolated branch; only adopted after latest CI and authorized merge. Rollback is revert of checker/fixture/doc commit; no persisted data migration.
+
+## Calendar common core extraction (candidate)
+- Decision: extract the two byte-identical inline calendar cores unchanged into one domain runtime. Preserve distinct entrypoints, markup, CSS, photo-storage and photo-contrast behavior; no product convergence.
+- Consequence: no storage/schema/global or adapter changes. Enforce canonical runtime reference and three core key literals/owners with fixtures. Test inter-entrypoint event creation/editing and existing photo/storage contracts. Revert candidate to restore previous exact inline scripts if necessary.

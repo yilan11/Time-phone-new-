@@ -72,6 +72,8 @@ This document is the operational architecture contract for humans and AI agents 
 
 #59、#60、#61 已纳入 main：课程表共享记录契约与加载顺序、禁止恢复 widget-fit.css 覆盖层、pw/pl/dc 唯一运行时与 variant 及九个存储键所有权均是正式门禁。第二阶段本候选复用同一字面写入检查器覆盖外部 JS 与可执行内联 script；不覆盖事件属性、别名、计算键、动态脚本或通用备份写入。
 
+日历公共核心候选要求两个独立日历入口都使用 `apps/calendar/runtime.js`，不再恢复旧内联核心或非所有者的三个日历核心键字面写入；普通日历独有背景与取色逻辑仍保持原归属。候选合并后才成为正式门禁。
+
 这些是有限的文本规则，不是完整 AST 或数据流分析。动态 URL/srcset、DOM 选择器、计算键、别名、备份通用写入、完整依赖图/循环、目录归属、CSS 作用域仍需契约测试与审查。所有新增功能必须遵守这些人工规范，不能因 CI 未覆盖就绕开。逐步将已验证的规则机器化，必须保留正反例测试，不降低已有检查。
 
 ## 1. Product and runtime shape

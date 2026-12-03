@@ -17,7 +17,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | Main API configuration | `app.js` (owner), `settings.js` (UI/restore coordination) |
 | Settings/backup/logging | `settings.js` |
 | MCP/knowledge | `mcp.js`, `kk-knowledge.js` |
-| Standalone calendar | `calendar.html`, `calendar-snow.html` (intentional distinct entrypoints) |
+| Standalone calendar | `apps/calendar/runtime.js` shared core candidate; `calendar.html`, `calendar-snow.html` remain distinct entrypoints; photo background/contrast stays in `calendar.html` |
 | Standalone tarot/theater/notes | `tarot.html`, `theater.html`, `notes-demo.*` |
 | Standalone timetable | `schedule.html`, `schedule.js`, `schedule.css`; `schedule-widget.js` is a read-only desktop consumer |
 | Standalone widgets | `widgets/*.html` and `widgets/index.html` preview |
@@ -55,7 +55,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
 | `snowfall-app-timetable-v1`, legacy `timetable.v1` | `schedule.js` writes new key only; schedule widget reads new key |
 | IndexedDB `snowfall-schedule-bg-v1` / `images` | `schedule.js`; legacy `grid` and current `background` records |
-| `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `calendar.html`, `calendar-snow.html`; preferences also read by `desktop.js` |
+| `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `apps/calendar/runtime.js` (both pages); preferences also read by `desktop.js` |
 | `snowfall-statusbar-v1` | `theme-preview.js` |
 | `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` |
 | `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1`, `tarot_interp_v1` | `tarot.html` |

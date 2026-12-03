@@ -73,6 +73,8 @@ function attributes(source) {
 let htmlCount = 0, htmlRefCount = 0, cssCount = 0, inlineCount = 0;
 const photoPages = new Map(['pw','pl','dc'].map(id => ['widgets/'+id+'.html', id]));
 const photoRuntime = 'widgets/photo-widget-runtime.js';
+const calendarPages = ['calendar.html', 'calendar-snow.html'];
+const calendarRuntime = 'apps/calendar/runtime.js';
 // Narrow guardrails for established contracts. This is not an AST or a complete
 // data-flow analysis: aliases, computed keys and generic backup writes require
 // domain tests and review. Do not mistake literal-key enforcement for that.
@@ -83,6 +85,7 @@ const owners = new Map([
   ['little-phone-beauty-v1', 'theme.js'],
   ['little-phone-api-v1', 'app.js'],
   [timetableKey, 'schedule.js'],
+  ...['schedule.calendar.v1','schedule.calendar.preferences.v1','schedule.reminded.date'].map(key => [key, calendarRuntime]),
   ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
 ]);
 function checkStorageWrites(source, from) {
@@ -122,6 +125,9 @@ for (const file of files) {
       if (!attrs.has('src') && jsTypes.has(type)) {
         inlineCount++;
         checkStorageWrites(body, from);
+        if (calendarPages.includes(from) && /\b(?:schedule\.calendar\.v1|schedule\.calendar\.preferences\.v1|schedule\.reminded\.date)\b/.test(body)) {
+          errors.push('calendar core keys must remain in canonical runtime: ' + from);
+        }
         try {
           if (type === 'module') {
             const result = spawnSync(process.execPath, ['--check', '--input-type=module'], { input: body, encoding: 'utf8' });
@@ -158,6 +164,11 @@ for (const file of files) {
   if (new Set(pageScripts).size !== pageScripts.length) errors.push('duplicate script reference in ' + from);
   scriptsByPage.set(from, pageScripts);
   if (from === 'index.html') shellScripts = pageScripts;
+}
+for (const page of calendarPages) {
+  if (!paths.has(page) || (scriptsByPage.get(page) || []).filter(script => script === calendarRuntime).length !== 1) {
+    errors.push('calendar page must load canonical runtime exactly once: ' + page);
+  }
 }
 for (const page of photoPages.keys()) if (!paths.has(page)) errors.push('missing photo widget entrypoint: ' + page);
 report('HTML documents checked: ' + htmlCount + '; resource attributes checked: ' + htmlRefCount);
