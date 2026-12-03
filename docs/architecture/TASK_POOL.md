@@ -50,3 +50,6 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Android/mobile acceptance: current device behavior not independently verified in this checkpoint.
 - [ ] Add protected communications hydration/backup regression fixtures for review candidates in STORAGE_SCHEMA_INVENTORY.md before changing runtime; coordinate with draft PR #53.
 - [ ] Review each new branch and obtain explicit merge approval. Architecture adoption is explicitly authorized after the agreed gates; no direct main commit.
+
+### Photo-widget rebaseline checkpoint
+- [ ] Reuse saved `28330f4` tests on current protected main; correct confirmed UTF-8 direct/iframe decoding failure using explicit charset; add fail-closed write-failure coverage. Verify baseline before extracting canonical runtime. Do not merge stale #1 implementation. Existing task above remains open until full migration and guardrails.
