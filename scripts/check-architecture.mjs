@@ -19,6 +19,7 @@ function walk(dir) {
 }
 const files = walk(root);
 const paths = new Set(files.map((p) => relative(root, p).replaceAll('\\', '/')));
+if (paths.has('widget-fit.css')) errors.push('retired widget-fit.css must not return; edit desktop.css or ins.css owners');
 const relativePath = path => relative(root, path).replaceAll('\\', '/');
 const textOf = path => readFileSync(join(root, path), 'utf8');
 const isDynamic = value => value.includes(String.fromCharCode(36, 123)) || value.includes('{{') || /^var\(/i.test(value);
@@ -72,6 +73,7 @@ function attributes(source) {
 let htmlCount = 0, htmlRefCount = 0, cssCount = 0, inlineCount = 0;
 const photoPages = new Map(['pw','pl','dc'].map(id => ['widgets/'+id+'.html', id]));
 const photoRuntime = 'widgets/photo-widget-runtime.js';
+const scriptsByPage = new Map();
 let shellScripts = [];
 for (const file of files) {
   const from = relativePath(file), ext = extname(file).toLowerCase();
@@ -134,6 +136,7 @@ for (const file of files) {
   }
   if (photoPages.has(from) && photoScriptCount !== 1) errors.push('photo widget must have exactly one executable script in ' + from);
   if (new Set(pageScripts).size !== pageScripts.length) errors.push('duplicate script reference in ' + from);
+  scriptsByPage.set(from, pageScripts);
   if (from === 'index.html') shellScripts = pageScripts;
 }
 for (const page of photoPages.keys()) if (!paths.has(page)) errors.push('missing photo widget entrypoint: ' + page);
@@ -151,10 +154,13 @@ report('JavaScript syntax checked: ' + jsCount + ' files; inline scripts: ' + in
 // Narrow guardrails for established contracts. This is not an AST or a complete
 // data-flow analysis: aliases, computed keys and generic backup writes require
 // domain tests and review. Do not mistake literal-key enforcement for that.
+const timetableKey = 'snowfall-app-timetable-v1';
+const timetableContract = 'apps/schedule/record.js';
 const owners = new Map([
   ['snowfall-desktop-layout-v4', 'desktop.js'],
   ['little-phone-beauty-v1', 'theme.js'],
   ['little-phone-api-v1', 'app.js'],
+  [timetableKey, 'schedule.js'],
   ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
 ]);
 for (const file of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
@@ -167,7 +173,8 @@ for (const file of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
   }
 }
 for (const [key, owner] of owners) {
-  if (!paths.has(owner) || !textOf(owner).includes(key)) errors.push('missing storage owner contract: ' + key + ' in ' + owner);
+  const declaration = key === timetableKey ? timetableContract : owner;
+  if (!paths.has(owner) || !paths.has(declaration) || !textOf(declaration).includes(key)) errors.push('missing storage owner contract: ' + key + ' in ' + owner);
 }
 const consumers = ['worldbook.js', 'memory.js', 'wardrobe.js'];
 for (const consumer of consumers) {
@@ -186,6 +193,22 @@ for (const [before, after] of [
   ...consumers.map(consumer => ['comm-read-contract.js', consumer])
 ]) {
   if (!ordered(before, after)) errors.push('script order must be ' + before + ' -> ' + after);
+}
+// The timetable contract is shared by the owner, read-only widget and backup
+// preflight. Keep this a narrow source check; browser tests exercise behavior.
+for(const [page,consumers] of [
+  ['index.html',['settings.js','schedule-widget.js']],
+  ['schedule.html',['schedule.js']]
+]){
+  const scripts=scriptsByPage.get(page)||[];
+  for(const consumer of consumers){
+    if(scripts.indexOf(timetableContract)<0||scripts.indexOf(consumer)<=scripts.indexOf(timetableContract)){
+      errors.push('script order in '+page+' must be '+timetableContract+' -> '+consumer);
+    }
+    if(!paths.has(consumer)||!/\bsnowfallTimetableRecord\b/.test(textOf(consumer))){
+      errors.push(consumer+' must use the canonical snowfallTimetableRecord contract');
+    }
+  }
 }
 const appSource = paths.has('app.js') ? textOf('app.js') : '';
 const settingsSource = paths.has('settings.js') ? textOf('settings.js') : '';

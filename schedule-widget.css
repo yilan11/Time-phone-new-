@@ -1,0 +1,10 @@
+/* 课程表小组件（只作用于 .tt-w，底板沿用 .ins-w 的玻璃卡片） */
+.tt-w{padding:clamp(10px,9cqh,16px);display:flex;flex-direction:column;cursor:pointer}
+.tt-w-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(3px,4cqh,7px);min-height:0;overflow:hidden}
+.tt-w-item{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;padding:clamp(3px,4cqh,6px) 8px;border-radius:12px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.75)}
+.tt-w-item.is-now{border-color:var(--ice-text,#2f4559)}
+.tt-w-time{font-size:clamp(10px,8cqh,12px);color:var(--ice-muted,#7d8fa0);font-variant-numeric:tabular-nums}
+.tt-w-name{font-size:clamp(11px,9cqh,14px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-w-room{grid-column:2;font-size:clamp(9px,7cqh,11px);color:var(--ice-muted,#7d8fa0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-w-empty,.tt-w-more{font-size:clamp(11px,9cqh,13px);color:var(--ice-muted,#7d8fa0)}
+.tt-w-empty{margin-top:auto;margin-bottom:auto}

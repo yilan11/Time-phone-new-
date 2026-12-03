@@ -12,7 +12,8 @@
   <title>雪落机</title>
   <link rel="stylesheet" href="style.css?v=world-2">
   <script src="kk-knowledge.js?v=4" defer></script>
-  <script src="settings.js?v=set-2" defer></script>
+  <script src="apps/schedule/record.js?v=2" defer></script>
+  <script src="settings.js?v=set-3" defer></script>
   <script src="mcp.js?v=mcp-2" defer></script>
   <script src="comm-idb.js?v=1" defer></script>
   <script src="app.js?v=idb-1" defer></script>
@@ -34,11 +35,12 @@
 <script defer src="masks.js?v=1"></script>
 <script defer src="nav.js?v=1"></script>
 <script defer src="chat-tools.js?v=2"></script>
-<link rel="stylesheet" href="desktop.css?v=tap-4">
+<link rel="stylesheet" href="desktop.css?v=fit-2">
 <script defer src="music.js?v=vinyl-1"></script>
 <script defer src="desktop-widgets.js?v=tap-2"></script>
 <script defer src="widgets-ins.js?v=3"></script>
-<script defer src="desktop.js?v=time-1"></script>
+<script defer src="schedule-widget.js?v=3"></script>
+<script defer src="desktop.js?v=schedule-1"></script>
   <link rel="stylesheet" href="theme.css?v=beauty-templates-1">
   <script defer src="theme.js?v=b1-1"></script>
 <script defer src="theme-parts.js?v=2"></script>
@@ -47,8 +49,9 @@
 <link rel="stylesheet" href="gomoku.css?v=1">
 <script defer src="gomoku.js?v=1"></script>
 <script defer src="image-picker.js?v=pick-2"></script>
-<link rel="stylesheet" href="html-apps.css?v=1">
-<link rel="stylesheet" href="ins.css?v=15">
+<link rel="stylesheet" href="html-apps.css?v=2">
+<link rel="stylesheet" href="ins.css?v=16">
+<link rel="stylesheet" href="schedule-widget.css?v=1">
 </head>
 <body>
   <main class="phone" aria-label="小手机原型">
@@ -448,7 +451,10 @@ color: #3e3655;
       <header class="html-app-header"><button type="button" class="back" data-go="home" aria-label="返回桌面">‹</button><b>小剧场</b></header>
       <iframe class="html-app-frame" style="display:block;flex:1 1 0;min-height:0;width:100%;border:0;box-sizing:border-box" src="theater.html?v=4" title="小剧场"></iframe>
     </section>
-    <section class="screen" id="app-schedule"><header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>课程表</b></header><div class="app-placeholder"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v17H4ZM4 9h16M9 9v12m6-12v12M4 15h16"/></svg></span><h2>课程表</h2><p>入口已就位，具体功能待完善。</p><button data-go="home">返回桌面</button></div></section>
+    <section class="screen" id="app-schedule">
+      <header class="html-app-header"><button type="button" class="back" data-go="home" aria-label="返回桌面">‹</button><b>课程表</b></header>
+      <iframe class="html-app-frame" src="schedule.html?v=10" title="课程表" loading="lazy"></iframe>
+    </section>
     <section class="screen" id="app-tarot">
       <header class="html-app-header"><button type="button" class="back" data-go="home" aria-label="返回桌面">‹</button><b>塔罗</b></header>
       <iframe class="html-app-frame" src="tarot.html?v=10" title="塔罗抽牌" loading="lazy"></iframe>

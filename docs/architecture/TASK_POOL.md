@@ -3,17 +3,27 @@
 A task is complete only after callers migrate, replaced code is removed where safe, and regression checks are added.
 
 ## P0 — main adoption first
-- [ ] Merge architecture-only PR #54 after latest static/browser CI and review; photo tests do not block it.
-- [ ] Enable and verify required static-architecture-check and browser-smoke checks in GitHub main branch protection/ruleset; integration cannot edit admin settings.
-- [ ] Verify all-branch push and PR workflows after adoption.
+- [x] Architecture-only PR #54 merged at `7abac40` after latest static/browser CI and separate-context AI review.
+- [x] Main protection enabled; branch summary confirms both required GitHub Actions checks enforced for everyone. Detailed administration endpoint remains inaccessible.
+- [x] All-branch push and PR workflows verified on post-adoption PR #56; protected main checks passed on `cc030c4`.
+
+## P1 — source and release reconciliation
+- [x] Replace three photo-widget line-art absolute URLs with relative assets; PR #56 merged at `cc030c4`, candidate #57 tested and reported deployed at `5f03b3c`.
+- [x] Fast-forward deployment source branch to exact reported production SHA `5f03b3c`; no production upload in this bookkeeping operation.
+- [x] Scan both fixed source trees for literal URLs targeting existing hosting domains (66 distinct runtime text blobs; no matches). Dynamic URLs, vendor code, user settings and external consumers are not covered.
+- [x] Reconcile deployment-specific course timetable app/widget: #59 merged at `68f53bb` after canonical record, background compensation, lifecycle and P1 stale-write protection; exact P1 fix passed 157/157 and retargeted candidate passed both checks. Background Blob backup scope remains separately deferred.
+- [x] Reconcile widget-fit CSS: #60 merged at `84dd1ec2` after 167/167 browser tests; CSS owner consolidation and retired-overlay guard adopted.
+- [ ] Review platform-specific gate adapter and publishing workflow without exposing private deployment configuration; retain exact SHA release artifact verification and rollback safeguards.
+- [x] Resolve PR #55 documentation inconsistencies and publish only non-sensitive deployment records; merged at `a6754bab`.
+- [ ] Audit external consumers and platform configuration before separately authorized public preview decommissioning.
 
 ## P0 — evidence and guardrails
 - [x] Map runtime, entrypoints, script order, global APIs, initial storage keys and protected boundary.
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
 - [x] Add browser smoke/contract tests for shell, storage contracts and selected standalone pages (coverage is focused, not exhaustive).
-- [x] Candidate all-page literal HTML/CSS/inline script checks and regression fixtures passed on `ad220d5` (not yet merged).
-- [ ] Complete dependency graph: integrated candidate from PR #9 in this branch; verify CI before marking complete. Dynamic selectors, generated routes and ownership remain open.
+- [x] All-page literal HTML/CSS/inline script checks and regression fixtures adopted via #54; dynamic references and full graph remain open.
+- [ ] Complete dependency graph: adopted literal checks from #9; dynamic selectors, generated routes and ownership remain open.
 
 ## P1 — ownership and dependency direction
 - [x] Make desktop layout persistence single-owner and protect unrelated V4 widget records with browser regression coverage.
@@ -30,8 +40,8 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P3 — enforce boundaries
 - [ ] Add global/import dependency policy after public contracts are documented; review existing PR #1 before duplicating its guardrails.
-- [x] Candidate narrow literal-key ownership/communications order checks passed on `ad220d5` (not yet merged).
-- [ ] Add broader storage-owner checks against unauthorized direct writes; candidate literal-key write guard for three established keys added on this branch; verify CI. Alias/computed key and generic backup ownership remain open.
+- [x] Narrow literal-key ownership/communications order checks adopted via #54.
+- [ ] Add broader storage-owner checks against unauthorized direct writes; literal-key write guard for three established keys adopted; broader coverage remains open. Alias/computed key and generic backup ownership remain open.
 - [x] Add focused backup import/export contracts for validation, secrets, localStorage rollback, calendar photo Blob round-trip, and rollback failure reporting.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.

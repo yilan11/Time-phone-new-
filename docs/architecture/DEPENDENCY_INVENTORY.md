@@ -236,7 +236,7 @@ The count is 26 scripts (the earlier "25" count was stale). All are classic defe
 - `little-phone-api-v1` normal writes are owned by `app.js`; `settings.js` backup restore delegates through `snowfallApiConfig.restoreRaw()` and rollback through `restoreRawForRollback()`. API-key retention and owner rollback are covered by browser contracts.
 - `profiles.js` has explicit communication linkage writes. The read-only bridge is for read consumers only; it must not be expanded into an unreviewed write API.
 - `desktop.js` reads `schedule.calendar.preferences.v1` from the calendar domain. Treat this as a narrow cross-document read contract.
-- Standalone widget HTML pages own their local storage; shared photo runtime owns behavior only and must not silently unify per-page keys.
+- Standalone widget HTML pages own their local storage; any future shared photo runtime must preserve per-page keys and distinct behavior.
 
 ## 11. Public global interface inventory (observed)
 
@@ -308,6 +308,30 @@ This branch integrates the applicable PR #9 reference/inline syntax checks and P
 ## Main adoption boundary
 
 Normative new-code placement and dependency direction are in AGENT_GUIDE.md; this inventory remains evidence, not an alternate policy. PR #54 includes the all-page literal reference and narrow owner/consumer guardrails; photo-widget migration and complete AST/global/selector dependency analysis remain separate. Verify current main and the actual checker before relying on any rule.
+
+## Hosting dependency checkpoint — 2026-12-03
+
+Scanned fixed main `cc030c4` and deployed source `5f03b3c` for literal URLs targeting the known hosting domains. Enumerated 56 and 63 tracked application text paths respectively (HTML, JS, CSS, JSON, webmanifest, SVG; deduplicated by Git blob to 66 reads). No matching literal host URLs found after PR #56. Excluded vendor, tests, scripts, docs, CI and package lockfiles. This is a bounded textual source audit, not proof of no external dependency: constructed URLs, private generated artifacts, user-configured URLs, third-party/vendor behavior and external consumers of old sites remain unverified. No platform shutdown authorized. Schedule/widget-fit remain unique to deployment source; retain a single integration backlog rather than independent feature branches.
+
+## Timetable integration candidate — 2026-12-03
+
+Source: deployed `5f03b3c`; main integration based on the protected post-release checkpoint. `index.html` embeds `schedule.html`, which owns `schedule.js` and `schedule.css`. `schedule-widget.js` loads before `desktop.js` and exposes `snowScheduleWidget.create()` / `refresh()`; desktop uses the widget factory, while the widget reads `snowfall-app-timetable-v1` without writing it. The timetable page exposes a cloned test/debug snapshot via `__snowTimetable.get()`. Background asset `snowfall-assets/schedule-bg.jpg` is local. The separate widget-fit CSS override is not included. Existing independent validators and redraw callback lifecycle are follow-up audit targets; no public contract or data format change in this candidate.
+
+### Timetable record boundary candidate
+
+`apps/schedule/record.js` owns the pure deployed-v1 record validation, time syntax and key/version constants; no storage or UI access. Loaded before `settings.js` and `schedule-widget.js` in the shell and before `schedule.js` in the standalone page. The page, read-only widget and privileged backup preflight use the frozen `snowfallTimetableRecord` contract. Deleted original page validator definitions and widget's partial record predicate. The page remains sole normal writer; backup coordinator remains privileged. No background persistence or backup format change in this batch. Candidate pending CI/review.
+
+### Timetable widget lifecycle and guardrail candidate
+
+Desktop `items` owns mounted instances including hidden pages; `desktop-widgets.js` owns the temporary live previews and removes/replaces their containers. The schedule widget now associates nodes with draw callbacks using a WeakMap and refreshes only connected original nodes; removed/abandoned previews and drag clones are not scheduled, and reattached instances remain eligible. No separate strong instance registry. Direct draw API remains unchanged. Existing checker adds timetable literal-write ownership and canonical consumer/order checks for both entrypoints; generic backup writes, aliases and dynamic keys are not statically proven. Positive/negative fixtures and browser lifecycle coverage added; candidate CI pending.
+
+### Deployed widget-fit cascade audit (baseline candidate)
+
+The deployed overlay loads after desktop.css, theme.css, ins.css and schedule-widget.css. Its scopes cover mini-calendar, generic desktop card type, memo lined background, large text/panel, home art/time/quote, music and Ins widget typography/image fit. Most declarations modify existing desktop.css or ins.css owners. Preserve scoped #home/.widget-live precedence (notably over narrow container rules), circular panel avatar and vinyl label, and user inline background override. Shared Ins header also serves schedule widget. Do not move or edit communications rules in ins.css. Staged overlay only to establish a tested baseline; planned deletion on the same branch before review.
+
+### Widget-fit owner consolidation candidate
+
+Verified baseline `c7ee48a` 155/155. Responsive rules now reside in existing desktop.css card/appearance owners and ins.css list/polaroid/vinyl owners; removed widget-fit.css and shell link. Retained scoped typography specificity for home and live previews versus fallback rules for other contexts; retained deployed ancestor-relative memo background sizing, inline look precedence, and app vinyl versus widget vinyl fit. Shared Ins headers remain used by timetable. No communications CSS edits. Existing checker rejects resurrection of the retired root overlay; this is not a complete cascade analysis. Fresh baseline-equivalence CI and review pending.
 
 ### Photo runtime migration candidate
 
