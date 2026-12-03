@@ -128,3 +128,8 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 
 - Stacked on documentation checkpoint `5f2f2f4`; deployed source `5f03b3c`. Reused the deployed timetable files, default JPG and existing schedule/shell tests by exact Git blobs. Shell integration verified equals deployed index minus widget-fit CSS link. No deployment middleware, widget-fit overrides, communications runtime, backup coordinator or data format changes. Existing root paths are established deployment contracts, not new-feature placement exceptions.
 - Known gaps: generic backup validation, excluded background Blob, cross-store save failure and duplicate widget read/lifecycle logic. Baseline must pass CI; targeted compatibility tests and safe fixes follow before new release. No local worktree or local browser run. Draft only; no production deployment. Rollback is revert of this bounded adoption if eventually merged.
+
+## Timetable record ownership batch — 2026-12-03
+
+- Exact deployed integration baseline `c0fe62e` passed static 47067816566 and browser 47067816625. User reaffirmed /goal and routine autonomy; retained draft and production boundaries.
+- Extracted deployed validation into domain-owned pure `apps/schedule/record.js`; migrated owner, widget and Settings backup preflight, deleted duplicate validators, and bumped script/cache references. No storage key, backup format, protected communications or background write changes. Widget and import now reject owner-invalid data. Added compatibility/fail-closed browser regression test and deterministic clock for existing widget test. Fresh CI pending. Existing background compensation and redraw lifecycle still open; candidate stays draft. No local full-repo execution or independent review.

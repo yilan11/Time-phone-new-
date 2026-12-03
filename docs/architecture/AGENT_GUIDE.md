@@ -99,6 +99,12 @@ The architecture map is an evidence-based snapshot, not an aspirational design. 
 
 These objectives do not justify speculative abstractions, broad rewrites or directory moves without demonstrated value.
 
+### /goal — 主线统一与自治边界（2026-12-03 用户确认）
+
+整个代码库的系统性架构降熵服务于统一 main 和长期安全扩展：新增功能要有明确归属、唯一权威实现和窄接口，避免影响无关功能。每批必须完成现状审计、行为基线、调用方迁移、已替代实现删除（兼容仍需要的入口不得误删）、回归约束、规范与可复现记录。单独新建抽象、文档或 CI 通过不等于完成。未合并候选与 main 已采用的成果必须区分。
+
+日常代码、测试、模块、文档、CI、PR 创建/退出草稿、审计和进度记录自主执行，不逐项请示。分阶段汇总风险。重大产品功能/交互、破坏性迁移、正式站发布/回滚/生产变更、权限和安全配置、公开预览开关、重要 Hark 生产操作或额度消耗、重大跨主线合并策略变化需要用户决定。日常推进授权不取消独立审查、最新 CI 和既有合并授权约束，不直接写 main。main 保护已启用；今后如需重要配置变化，仅提出一次简短授权请求。保留 #59 草稿直至其风险验收完成，不部署。
+
 ## 4. Protected domain and compatibility contracts
 
 Communications is a protected domain. Treat `app.js`, communications UI, message/contact behavior, communication state and its persistence as high-risk. Do not change them as collateral cleanup.

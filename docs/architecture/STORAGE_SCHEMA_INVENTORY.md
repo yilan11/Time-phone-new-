@@ -173,3 +173,5 @@ Before adding persistence, record the exact key or dynamic key pattern, owner pa
 ### Timetable integration acceptance gaps
 
 `settings.js` currently includes the timetable JSON via prefix matching and generic object validation, not the owner's full v1 validation. `timetable.v1` is a read-only legacy input, not in the current allow-pattern; custom background IndexedDB bytes are excluded. A replacement background Blob is written before the preferences record; a failed localStorage save can leave a changed Blob. These are inherited deployed risks, not a new migration; establish focused failure/restore tests and fixes before any new production release. No backup format change in this baseline candidate.
+
+Timetable candidate update: shared pure record validation extracted from the deployed owner unchanged in acceptance semantics (including versionless data, unknown fields, optional course id); desktop and backup import now reject records the owner rejects, rather than partially displaying or importing them. Export remains raw; no change to background Blob exclusion or cross-store save behavior. Candidate not yet adopted.

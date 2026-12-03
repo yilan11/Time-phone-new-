@@ -2,12 +2,12 @@
    不写任何存储；数据读不懂时只提示去课程表查看。轻点（桌面上、非编辑模式）打开课程表 App。 */
 (function(){
 'use strict';
-const KEY='snowfall-app-timetable-v1',TIME=/^([01]\d|2[0-3]):[0-5]\d$/,WD=['一','二','三','四','五','六','日'];
+const {key:KEY,isTime,validRecord}=window.snowfallTimetableRecord,WD=['一','二','三','四','五','六','日'];
 const h=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
 function read(){
   let raw;try{raw=localStorage.getItem(KEY)}catch{return {bad:true}}
   if(raw===null)return {courses:[],settings:null};
-  try{const o=JSON.parse(raw);if(!o||typeof o!=='object'||!Array.isArray(o.courses)||!Array.isArray(o.settings)||o.settings.length!==7||(o.version!==undefined&&o.version!==1))return {bad:true};return {courses:o.courses,settings:o.settings}}
+  try{const o=JSON.parse(raw);if(!validRecord(o))return {bad:true};return {courses:o.courses,settings:o.settings}}
   catch{return {bad:true}}
 }
 function today(){
@@ -16,8 +16,8 @@ function today(){
   const day=Array.isArray(r.settings?.[d])?r.settings[d]:[];
   const list=r.courses.filter(c=>c&&c.day===d&&Number.isInteger(c.period)&&typeof c.name==='string'&&c.name).map(c=>{
     const pe=Number.isInteger(c.periodEnd)?c.periodEnd:c.period;
-    const start=TIME.test(c.start||'')?c.start:(TIME.test(day[c.period]?.start||'')?day[c.period].start:'');
-    const end=TIME.test(c.end||'')?c.end:(TIME.test(day[pe]?.end||'')?day[pe].end:'');
+    const start=isTime(c.start||'')?c.start:(isTime(day[c.period]?.start||'')?day[c.period].start:'');
+    const end=isTime(c.end||'')?c.end:(isTime(day[pe]?.end||'')?day[pe].end:'');
     return {name:c.name,room:typeof c.room==='string'?c.room:'',start,end}}).filter(c=>c.start).sort((a,b)=>a.start.localeCompare(b.start));
   return {d,all:list.length,left:list.filter(c=>!c.end||toM(c.end)>mins),now:list.find(c=>c.end&&toM(c.start)<=mins&&toM(c.end)>mins)};
 }

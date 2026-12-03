@@ -179,6 +179,7 @@ test('dark background switches the floating text to light colors', async ({ page
 });
 
 test('desktop schedule widget lists today\'s remaining courses read-only and opens the app', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 3, 12, 0));
   await page.goto('/index.html');
   const d = await page.evaluate(() => (new Date().getDay() + 6) % 7);
   const settings = Array.from({ length: 7 }, () => [{ start: '00:00', end: '00:01' }, { start: '23:57', end: '23:59' }]);
@@ -199,4 +200,49 @@ test('desktop schedule widget lists today\'s remaining courses read-only and ope
   expect(await read(page)).toBe('{bad');
   // it is in the widget catalog
   expect(await page.evaluate(() => !!window.snowScheduleWidget)).toBe(true);
+});
+
+test('owner, read-only widget and backup preflight use the same deployed v1 contract', async ({ page }) => {
+  const valid = { courses: [{ id: 12, name: '兼容课', day: 0, period: 0, extra: 'retain' }], settings: week(), prefs: { custom: 'retain' }, future: { x: 1 } };
+  const invalid = [
+    { ...valid, version: 2 },
+    { ...valid, courses: [{ name: 'bad', day: 7, period: 0 }] },
+    { ...valid, courses: [{ name: 'bad', day: 0, period: 2, periodEnd: 1 }] },
+    { ...valid, settings: Array.from({ length: 7 }, () => []) },
+    { ...valid, settings: Array.from({ length: 7 }, () => [{ start: '25:00', end: '08:45' }]) }
+  ];
+  for (const record of invalid) {
+    const raw = JSON.stringify(record);
+    await seed(page, { [KEY]: raw });
+    await expect(page.locator('#dataNotice')).toBeVisible();
+    expect(await read(page)).toBe(raw);
+    await page.goto('/index.html');
+    const widgetText = await page.evaluate(() => window.snowScheduleWidget.create().node.textContent);
+    expect(widgetText).toContain('打开课程表');
+    expect(await read(page)).toBe(raw);
+    await page.evaluate(() => go('settings'));
+    await page.locator('#settings [data-view="data"]').click();
+    const payload = { app: '雪落机', version: 1, includesKeys: false, data: {
+      'snowfall-worldbook-v1': JSON.stringify({ books: [] }), [KEY]: raw
+    } };
+    await page.locator('#setImport').setInputFiles({name:'invalid-timetable.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+    await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+    expect(await read(page)).toBe(raw);
+    expect(await read(page, 'snowfall-worldbook-v1')).toBeNull();
+  }
+  // Versionless old records and unknown fields accepted by the owner still round-trip.
+  await seed(page, { [KEY]: JSON.stringify(valid) });
+  await expect(page.locator('#dataNotice')).toBeHidden();
+  await page.goto('/index.html');
+  await page.evaluate(() => go('settings'));
+  await page.locator('#settings [data-view="data"]').click();
+  page.on('dialog', d => d.accept());
+  const raw = JSON.stringify(valid);
+  const loaded = page.waitForEvent('load');
+  await page.locator('#setImport').setInputFiles({name:'valid-timetable.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'雪落机',version:1,includesKeys:false,data:{[KEY]:raw}}))});
+  await loaded;
+  expect(await read(page)).toBe(raw);
+  await page.goto('/schedule.html');
+  await expect(page.locator('.course:not(.empty)',{hasText:'兼容课'})).toBeVisible();
+  expect(await read(page)).toBe(raw);
 });
