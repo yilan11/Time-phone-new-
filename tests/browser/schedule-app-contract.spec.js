@@ -390,3 +390,80 @@ test('legacy oversized course span only selects actual period controls and retai
   await page.locator('#cancelCourse').click();
   expect(await read(page)).toBe(raw);
 });
+
+// Two documents share storage; the stale editor must not overwrite any newer raw record.
+const conflictRecord = () => ({version:1,courses:[{id:'a',name:'旧课程',day:0,period:0}],settings:week(),prefs:{theme:'light',bgAll:'none'},future:{keep:1}});
+async function externalRecord(page, value) {
+  const other=await page.context().newPage();
+  try {
+    await other.goto('/schedule.html');
+    await other.evaluate(({key,value})=>{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)},{key:KEY,value});
+  } finally {await other.close()}
+}
+for(const action of ['edit','delete','settings','theme','background']){
+  test('stale timetable '+action+' cannot overwrite newer record',async({page})=>{
+    const initial=conflictRecord(),raw=JSON.stringify(initial);
+    const latest=JSON.stringify({...initial,courses:[{...initial.courses[0],name:'外部更新'}],future:{keep:2}});
+    await seed(page,{[KEY]:raw});
+    if(action==='edit'||action==='delete'){
+      await page.locator('.course:not(.empty)',{hasText:'旧课程'}).click();
+      if(action==='edit')await page.locator('#name').fill('不应覆盖');
+    }else if(action==='settings'){
+      await page.locator('#settings').click();
+      await page.locator('#globalAdd').click();
+    }else if(action==='background'){
+      await seedBackground(page,true);
+      await pickNewBackground(page);
+    }
+    const blobs=action==='background'?await backgroundRecords(page):null;
+    await externalRecord(page,latest);
+    if(action==='delete')page.once('dialog',d=>d.accept());
+    const button={edit:'#saveCourse',delete:'#deleteCourse',settings:'#saveSettings',theme:'#theme',background:'#bgSave'}[action];
+    await page.locator(button).click();
+    await expect(page.locator('#toast')).toContainText('未保存');
+    expect(await page.locator('#dataNoticeText').textContent()).toContain('其他页面更新或删除');
+    expect(await read(page)).toBe(latest);
+    const state=await page.evaluate(()=>window.__snowTimetable.get());
+    expect(state.readOnly).toBe(true);
+    expect(state.courses).toEqual(initial.courses);
+    expect(state.settings).toEqual(initial.settings);
+    expect(state.prefs).toEqual(initial.prefs);
+    if(blobs)expect(await backgroundRecords(page)).toEqual(blobs);
+    await page.reload();
+    await expect(page.locator('.course:not(.empty)',{hasText:'外部更新'})).toBeVisible();
+  });
+}
+for(const [start,end] of [[null,'created'],['existing',null]]){
+  test('stale timetable theme refuses external '+(start?'deletion':'creation'),async({page})=>{
+    const raw=JSON.stringify(conflictRecord());
+    await seed(page,start?{[KEY]:raw}:{});
+    await externalRecord(page,end?raw:null);
+    await page.locator('#theme').click();
+    await expect(page.locator('#toast')).toContainText('未保存');
+    expect(await read(page)).toBe(end?raw:null);
+    await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  });
+}
+test('successful own writes advance exact snapshot and compensation restores it',async({page})=>{
+  const raw=JSON.stringify(conflictRecord());
+  await seed(page,{[KEY]:raw});
+  await page.locator('#theme').click();
+  const own=await read(page);
+  expect(JSON.parse(own).prefs.theme).toBe('dark');
+  await seedBackground(page,true);
+  await pickNewBackground(page);
+  await page.evaluate(key=>{
+    const put=IDBObjectStore.prototype.put,set=Storage.prototype.setItem;
+    let tx=null,aborted=false;
+    IDBObjectStore.prototype.put=function(value,k){if(this.name==='images'&&k==='background')tx=this.transaction;return put.call(this,value,k)};
+    Storage.prototype.setItem=function(k,v){const result=set.call(this,k,v);if(k===key&&tx&&!aborted){aborted=true;tx.abort()}return result};
+  },KEY);
+  await page.locator('#bgSave').click();
+  await expect(page.locator('#toast')).toContainText('保存失败');
+  await expect(page.locator('#bgSave')).toBeEnabled();
+  expect(await read(page)).toBe(own);
+  await page.locator('#bgCancel').click();
+  await page.locator('#theme').click();
+  expect(JSON.parse(await read(page)).prefs.theme).toBe('light');
+  expect(await page.evaluate(()=>window.__snowTimetable.get().readOnly)).toBe(false);
+});
