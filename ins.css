@@ -141,29 +141,34 @@
 /* 清单 */
 .ins-todo{display:flex;flex-direction:column;padding:clamp(9px,9cqmin,15px) clamp(10px,10cqmin,16px)}
 .ins-w-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:clamp(4px,4cqh,8px)}
-.ins-w-title{font-family:Georgia,'Times New Roman','Songti SC','Noto Serif SC',serif;font-size:clamp(13px,11cqmin,19px);font-weight:600;letter-spacing:0}
-.ins-w-count{font-size:clamp(9px,7cqmin,11px);color:#71879b;font-variant-numeric:tabular-nums}
+.ins-w-title{font-family:Georgia,'Times New Roman','Songti SC','Noto Serif SC',serif;font-size:clamp(13px,11cqmin,38px);font-weight:600;letter-spacing:0}
+.ins-w-count{font-size:clamp(9px,7cqmin,24px);color:#71879b;font-variant-numeric:tabular-nums}
 .ins-todo-list{list-style:none;margin:0;padding:0;flex:1;min-height:0;display:flex;flex-direction:column;gap:clamp(2px,3cqh,6px);overflow:hidden}
-.ins-todo-item{display:flex;align-items:center;gap:clamp(5px,5cqmin,8px);min-height:0}
-.ins-todo-box{flex:none;width:clamp(14px,11cqmin,18px);height:clamp(14px,11cqmin,18px);border-radius:50%!important;border:1.3px solid #9fb6ca!important;display:grid;place-items:center;transition:background-color .12s,border-color .12s}
+.ins-todo-item{display:flex;flex:none;align-items:center;gap:clamp(5px,5cqmin,8px);min-height:0}
+.ins-todo-box{flex:none;width:clamp(14px,11cqmin,34px);height:clamp(14px,11cqmin,34px);border-radius:50%!important;border:1.3px solid #9fb6ca!important;display:grid;place-items:center;transition:background-color .12s,border-color .12s}
 .ins-todo-box svg{width:72%;height:72%;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .12s}
 .ins-todo-item.is-done .ins-todo-box{background:#2f4559!important;border-color:#2f4559!important}
 .ins-todo-item.is-done .ins-todo-box svg{opacity:1}
-.ins-w .ins-todo-text{flex:1;min-width:0;font-size:clamp(10px,8.4cqmin,13px);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ins-w .ins-todo-text{flex:1;min-width:0;font-size:clamp(10px,8.4cqmin,28px);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ins-todo-item.is-done .ins-w .ins-todo-text{color:#8a9cad;text-decoration:line-through;text-decoration-color:#b8c7d4}
-.ins-todo-empty{font-size:clamp(10px,8cqmin,12px);color:#8a9cad;margin:auto 0}
-.ins-w .ins-todo-add{align-self:flex-start;margin-top:clamp(3px,3cqh,6px)!important;font-size:clamp(9px,7.4cqmin,11px)!important;color:#5c7389!important;padding:2px 0!important}
+.ins-todo-empty{font-size:clamp(10px,8cqmin,26px);color:#8a9cad;margin:auto 0}
+.ins-w .ins-todo-add{align-self:flex-start;margin-top:clamp(3px,3cqh,6px)!important;font-size:clamp(9px,7.4cqmin,24px)!important;color:#5c7389!important;padding:2px 0!important}
+
+@container (max-height:110px){
+ .ins-w .ins-todo-add{display:none}
+ .ins-w-head{margin-bottom:2px}
+}
 
 /* 拍立得 */
 .ins-polaroid{display:grid;place-items:center;padding:clamp(6px,6cqmin,10px)}
 :is(#home,.widget-live) .ins-polaroid:not([data-widget-look]){background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .ins-pol-frame{position:relative;width:min(88cqw,78cqh);aspect-ratio:.86;background:#fdfdfc;border-radius:4px;padding:6% 6% 0;box-sizing:border-box;box-shadow:0 10px 22px rgba(47,69,89,.14),0 1px 2px rgba(47,69,89,.08);transform:rotate(-2.4deg);display:flex;flex-direction:column}
 .ins-pol-pic{display:block;width:100%;aspect-ratio:1;border-radius:2px!important;overflow:hidden;background:linear-gradient(170deg,#f0f5fa,#dce8f2)!important}
-.ins-pol-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.ins-pol-pic img{display:block;width:100%;height:100%;object-fit:contain}
 .ins-pol-empty{width:100%;height:100%;fill:#c9d9e7;stroke:none}
 .ins-pol-empty circle{fill:#fff}
-.ins-w .ins-pol-cap{flex:1;display:flex!important;align-items:center;font-family:Georgia,'Songti SC','Noto Serif SC',serif;font-size:clamp(9px,7.6cqmin,12px)!important;color:#3f566b!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ins-pol-date{position:absolute;right:7%;bottom:6%;font-size:clamp(7px,5.6cqmin,9px);color:#9aabbb;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.ins-w .ins-pol-cap{flex:1;display:flex!important;align-items:center;font-family:Georgia,'Songti SC','Noto Serif SC',serif;font-size:clamp(9px,min(6.5cqw,5.7cqh),22px)!important;margin-right:calc(clamp(7px,min(4.6cqw,4cqh),14px)*4.6)!important;min-width:0;color:#3f566b!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ins-pol-date{position:absolute;right:7%;bottom:6%;font-size:clamp(7px,min(4.6cqw,4cqh),14px);color:#9aabbb;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 /* 通讯底栏、主题页分段 */
 .screen .comm-tabs{background:rgba(251,252,254,.92);border-top:1px solid var(--ins-rule);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .screen .comm-tabs button{color:var(--ins-ink-3)}
@@ -185,7 +190,8 @@
     repeating-radial-gradient(circle,#344656 0 1px,#2b3b4a 1px 2.6px);
   box-shadow:0 6px 16px rgba(47,69,89,.22),inset 0 0 0 2px #3a4e60;
   display:grid;place-items:center;animation:snow-vinyl-spin 9s linear infinite;animation-play-state:paused}
-.snow-vinyl-disc img,.music-vinyl img{width:42%!important;height:42%!important;aspect-ratio:1;border-radius:50%!important;object-fit:cover;background:linear-gradient(150deg,#f0f5fa,#c9d9e7);box-shadow:0 0 0 2px rgba(255,255,255,.18)!important;display:block!important;margin:0;padding:0;grid-area:1/1}
+.snow-vinyl-disc img,.music-vinyl img{width:42%!important;height:42%!important;aspect-ratio:1;border-radius:50%!important;background:linear-gradient(150deg,#f0f5fa,#c9d9e7);box-shadow:0 0 0 2px rgba(255,255,255,.18)!important;display:block!important;margin:0;padding:0;grid-area:1/1}
+.music-vinyl img{object-fit:cover}
 .snow-vinyl-disc img:not([src]),.music-vinyl img.is-empty{content:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 10 10%22/%3E')}
 .snow-vinyl-hole{grid-area:1/1;width:7%;aspect-ratio:1;border-radius:50%;background:#f6f8fb;box-shadow:inset 0 1px 1px rgba(47,69,89,.3);z-index:1}
 .snow-music-vinyl.is-playing .snow-vinyl-disc,.music-now.is-playing .music-vinyl{animation-play-state:running}

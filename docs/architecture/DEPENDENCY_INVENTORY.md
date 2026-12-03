@@ -328,3 +328,7 @@ Desktop `items` owns mounted instances including hidden pages; `desktop-widgets.
 ### Deployed widget-fit cascade audit (baseline candidate)
 
 The deployed overlay loads after desktop.css, theme.css, ins.css and schedule-widget.css. Its scopes cover mini-calendar, generic desktop card type, memo lined background, large text/panel, home art/time/quote, music and Ins widget typography/image fit. Most declarations modify existing desktop.css or ins.css owners. Preserve scoped #home/.widget-live precedence (notably over narrow container rules), circular panel avatar and vinyl label, and user inline background override. Shared Ins header also serves schedule widget. Do not move or edit communications rules in ins.css. Staged overlay only to establish a tested baseline; planned deletion on the same branch before review.
+
+### Widget-fit owner consolidation candidate
+
+Verified baseline `c7ee48a` 155/155. Responsive rules now reside in existing desktop.css card/appearance owners and ins.css list/polaroid/vinyl owners; removed widget-fit.css and shell link. Retained scoped typography specificity for home and live previews versus fallback rules for other contexts; retained deployed ancestor-relative memo background sizing, inline look precedence, and app vinyl versus widget vinyl fit. Shared Ins headers remain used by timetable. No communications CSS edits. Existing checker rejects resurrection of the retired root overlay; this is not a complete cascade analysis. Fresh baseline-equivalence CI and review pending.
