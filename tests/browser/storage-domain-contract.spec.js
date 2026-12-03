@@ -265,6 +265,27 @@ test('tarot history, daily draw, custom spreads and flip mode survive boot', asy
     .toMatchObject(interp);
 });
 
+test('fresh Tarot install accepts absent storage keys as defaults', async ({ page }) => {
+  await page.goto('/tarot.html');
+  await expect(page.locator('#tarotStorageWarning')).toHaveCount(0);
+  await expect(page.locator('#drawBtn')).toBeVisible();
+});
+
+test('malformed Tarot storage blocks all writes until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-tarot-history';
+  await page.addInitScript(value => localStorage.setItem('tarot_history_v1', value), damaged);
+  await page.goto('/tarot.html');
+  await expect(page.locator('#tarotStorageWarning')).toBeVisible();
+  await page.locator('#drawBtn').evaluate(el => el.click());
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => localStorage.getItem('tarot_history_v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#tarotStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tarot_history_v1'))).toBeNull();
+  await expect(page.locator('#tarotStorageWarning')).toHaveCount(0);
+});
+
 test('theater startup keeps user files while recovering interrupted work', async ({ page }) => {
   const fixture = {
     files: [{ id: 'user-file-fixture', title: 'User-authored file', description: 'Must remain intact', category: '用户分类' }],
