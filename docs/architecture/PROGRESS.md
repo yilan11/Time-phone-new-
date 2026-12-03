@@ -82,3 +82,12 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Intentionally unchanged: `widget-panel-avatar.png` (its path is compared against saved panel records), the tiny decor sprites, `line-art/*` (referenced by absolute GitHub Pages URLs from standalone widgets), icons, and base64 images inside `calendar*.html`.
 - Deleted with owner approval (2026-12-02): unreferenced `snowfall-assets/default-wallpaper.png` (1.1 MB, replaced 2026-11-25), `snowfall-assets/home-wallpaper-6199253837.png` (1.5 MB, replaced 2026-11-26) and `icon-source.png` (1.1 MB, icon source art). All remain recoverable from git history.
 - Tests: `node scripts/check-architecture.mjs` passed locally. Browser run relies on CI; Android device check pending.
+
+## Main baseline reconciliation — 2026-12-03
+
+- Base: `main` / `b26957f2edc690cc2555c5fe8d3ac422f3233cfd`; branch: `architecture/reconcile-main-baseline-2026-12-03`.
+- PRs #4, #48, #49, #50 and #52 are merged. Main architecture CI run `46931540749` and browser smoke run `46931540741` both completed successfully; these are baseline results, not validation of this commit.
+- Confirmed 27 script references in index.html; `comm-idb.js` precedes `app.js`, and `comm-read-contract.js` follows it. Three standalone photo widget pages still contain inline scripts; the shared file is absent. Main checker covers main shell script/style references, JS syntax and image checks, not owner or global reference restrictions.
+- Corrected stale current-state claims, API apply/rollback ownership, communications storage inventory, ADR status and acceptance gate. Historical checkpoints are retained. Reuse PR #9 for all-page reference checks and review PR #1 guardrails; do not introduce competing implementations. Documented three protected communications hydration/backup test candidates, not confirmed defects.
+- Scope: documentation only (AGENTS.md and seven existing architecture documents). No runtime, schema, workflows, assets or main modification. Revert this documentation commit to roll back.
+- Environment: GitHub connector permits isolated remote branch commits; local git clone failed DNS resolution, so a real local worktree and local static/browser runs were unavailable. New CI results must be checked separately. Independent human/Agent review and Android acceptance not performed.

@@ -1,17 +1,17 @@
 # Architecture map — 2026-11-29 baseline
 
-Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target design.
+Original baseline: `fix/first-round-bugfix-2026-11-29` / `b708386`. Reconciled main snapshot: `b26957f2` (2026-12-03). Evidence only; not target design.
 
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
-- Main script order: `kk-knowledge`, `settings`, `mcp`, `app`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
+- Main script order: `kk-knowledge`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
 - Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `widgets/*.html`.
 - `mcp-proxy/` is a separate Node >=18 service.
 
 ## Responsibility boundaries
 | Area | Files |
 |---|---|
-| Shell/communications (protected) | `index.html`, `app.js` |
+| Shell/communications (protected) | `index.html`, `app.js`, `comm-idb.js`, `comm-read-contract.js` |
 | Settings/API/MCP/logging | `settings.js`, `mcp.js`, `kk-knowledge.js` |
 | Shared document parsing | `docx-reader.js` |
 | Character/prompt data | `profiles.js`, `masks.js`, `wardrobe.js`, `worldbook.js`, `memory.js` |
@@ -24,16 +24,18 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 ## Observed coupling / ownership risks
 - `profiles.js` consumes `snowRefEditor` from `masks.js`, but profiles loads first; verify call timing.
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
-- `desktop.js` invokes factories from `widgets-ins.js`; both modules read/write `snowfall-desktop-layout-v4`.
-- `theme.js` and `theme-parts.js` both touch `little-phone-beauty-v1`.
-- `worldbook.js` reads `window.comm`, crossing into protected communications.
+- `desktop.js` owns desktop layout persistence; `widgets-ins.js` supplies widget factories.
+- `theme.js` owns theme persistence; `theme-parts.js` uses its global CSS owner API.
+- `worldbook.js`, `memory.js` and `wardrobe.js` use `snowfallCommRead` instead of direct communications state.
+- `app.js` coordinates communications startup/persistence and backup; `comm-idb.js` implements full-history IndexedDB I/O and snapshot helpers. The read bridge does not own writes.
 
 ## Storage key inventory (static; schemas not yet audited)
 | Key | Access |
 |---|---|
-| `little-phone-communications-v1`, `little-phone-demo-v1`, `little-phone-encounter-v1` | `app.js` |
-| `little-phone-api-v1` | `app.js`, `settings.js` |
-| `snowfall-desktop-layout-v4` | `desktop.js`, `widgets-ins.js` |
+| `little-phone-communications-v1`, `little-phone-communications-v1-legacy-backup`, `little-phone-demo-v1`, `little-phone-encounter-v1` | `app.js` | 
+| IndexedDB `snowfall-comm-v1` / `kv` / `comm` | `comm-idb.js` I/O, `app.js` lifecycle |
+| `little-phone-api-v1` | `app.js`; settings uses owner apply/rollback methods |
+| `snowfall-desktop-layout-v4` | `desktop.js` |
 | `snowfall-desktop-layout-v3` | `desktop.js` migration |
 | `snowfall-inswidgets-v1` | `widgets-ins.js` |
 | `snowfall-worldbook-v1`, `snowfall-memory-v1`, `snowfall-wardrobe-v1` | respective modules |
@@ -41,7 +43,7 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 | `snowfall-music-v1`, `snowfall-mcp-v1`, `snowfall-api-presets-v1` | respective modules; secret audit |
 | `snowfall-errorlog-v1`, `snowfall-time-v1` | `settings.js` |
 | `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `css-presets.js`, `theme-parts.js` |
-| `little-phone-beauty-v1` | `theme.js`, `theme-parts.js` |
+| `little-phone-beauty-v1` | `theme.js`; theme-parts uses owner API |
 | `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
 | `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `calendar.html`, `calendar-snow.html`; preferences also read by `desktop.js` |
 | `snowfall-statusbar-v1` | `theme-preview.js` |
@@ -52,4 +54,4 @@ Base: `fix/first-round-bugfix-2026-11-29` / `b708386`. Evidence only; not target
 ## Duplicate binaries
 Resolved 2026-12-02 (branch `cleanup/duplicate-images-2026-12-02`): the nine unreferenced root-level copies and the unused `snowfall-assets/blue-panel-avatar.png` were deleted; all code references already pointed at `snowfall-assets/`. `scripts/check-architecture.mjs` now fails on byte-identical images and on missing local image references.
 
-All non-vendor JS passed individual `node --check`. Root browser automation/build/test/lint tooling is absent. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.
+The original baseline passed individual JS syntax checks. Current main has Playwright browser tests and two CI workflows; there is still no root package/build/lint configuration. See PROGRESS.md for commit-specific CI evidence. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Do not merge this branch into `main`.

@@ -63,11 +63,11 @@ Known risks from the current baseline include:
 - `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses its owner API for global CSS import/export.
 - `worldbook.js`, `memory.js` and `wardrobe.js` consume frozen read-only snapshots from `comm-read-contract.js`; `app.js` remains the protected communications owner.
 - `profiles.js`/`masks.js` deferred-script timing is covered by a browser contract. Explicit profile-to-communications write integration remains a protected seam.
-- `app.js` owns `little-phone-api-v1` and exposes `snowfallApiConfig.restoreRaw()` for privileged restore. `settings.js` delegates both import and compensating rollback through that API; browser contracts protect key retention and live in-memory state. Other backup domains still use generic cross-domain writes.
+- `app.js` owns `little-phone-api-v1` and exposes `snowfallApiConfig.restoreRaw()` for privileged restore. `settings.js` delegates import through `restoreRaw()` and compensating rollback through `restoreRawForRollback()`; browser contracts protect key retention and live in-memory state. Other backup domains still use generic cross-domain writes.
 - `settings.js` performs generic multi-domain backup import/export and can write application-owned keys; this requires versioned validation/rollback contracts.
 - `calendar.html` and `calendar-snow.html` have meaningful differences and must not be merged by filename similarity alone.
 
-The current dependency inventory records verified ownership and unresolved seams. Re-read it before assigning a migration; do not treat completed items as open work. `STORAGE_SCHEMA_INVENTORY.md` is the required companion reference for persisted keys, serialized shapes, IndexedDB stores, startup normalization/migrations and backup coverage. Do not rename keys, add schema versions, expand backup scope or run destructive migrations based only on an inventory entry.
+The current dependency inventory records verified ownership and unresolved seams. PR #52 adopted `comm-idb.js` before `app.js`; `app.js` owns communications lifecycle and exposes `snowfallCommStore` for backup, while consumers retain the read-only bridge. Do not modify this protected migration as incidental cleanup. Re-read it before assigning a migration; do not treat completed items as open work. `STORAGE_SCHEMA_INVENTORY.md` is the required companion reference for persisted keys, serialized shapes, IndexedDB stores, startup normalization/migrations and backup coverage. Do not rename keys, add schema versions, expand backup scope or run destructive migrations based only on an inventory entry.
 
 ## 6. Change protocol
 
@@ -110,7 +110,7 @@ Do not allow multiple agents to independently change the same storage owner, pub
 Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
 1. Complete generated inventories for HTML script/style/iframe/local-asset references, storage read/write sites, global providers/consumers, and selectors/templates/CSS. `DEPENDENCY_INVENTORY.md` is a verified first-pass map, not yet exhaustive.
 2. Establish schema, migration, malformed-data, API-config and backup import/export contract tests before changing persisted-state boundaries.
-3. Resolve remaining cross-domain seams (especially `little-phone-api-v1` and generic backup restore) through owner APIs and explicit compatibility tests.
+3. Resolve remaining generic backup restore seams (the main API owner apply/rollback integration is already adopted) through owner APIs and explicit compatibility tests.
 4. Continue duplicate implementation audits only where evidence shows identical behavior; preserve standalone contracts and delete replaced code only after caller migration.
 5. Add enforceable reference, storage-owner, global-interface and selector rules to CI only after their inventories are validated.
 

@@ -18,7 +18,7 @@ This is a repository-grounded first-pass map of HTML entrypoints, stylesheet att
 
 The stylesheet order is a cascade contract, not an arbitrary list. A selector or token change must be checked against later overrides, especially `desktop.css`, `theme.css` and `ins.css`.
 
-The shell loads 26 deferred local scripts. Their exact order is recorded in `ARCHITECTURE_MAP.md`; it is an implicit runtime contract because these are classic scripts sharing globals.
+The shell loads 27 local scripts at `b26957f2` (including `comm-idb.js` and `comm-read-contract.js`). Their exact order is recorded in `ARCHITECTURE_MAP.md`; it is an implicit runtime contract because these are classic scripts sharing globals.
 
 ## 2. Shell-hosted independent pages
 
@@ -89,7 +89,7 @@ Do not rename IDs, classes, `data-*` attributes or iframe routes without searchi
 
 ## 5. Cross-boundary risks to keep visible
 
-- `desktop.js` is now the sole runtime owner of `snowfall-desktop-layout-v4`, including retired-widget cleanup. `widgets-ins.js` no longer mutates the desktop layout. The static checker enforces this ownership boundary.
+- `desktop.js` is now the sole runtime owner of `snowfall-desktop-layout-v4`, including retired-widget cleanup. `widgets-ins.js` no longer mutates the desktop layout. The current main checker does not enforce this ownership boundary; review the existing PR #1 guardrail before adopting it.
 - `desktop.css` and `ins.css` both style desktop/widget surfaces; ownership is not yet cleanly partitioned.
 - The `#app-calendar` iframe is read by `desktop.js` to update the calendar widget.
 - `theme.js` is now the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses `window.snowfallTheme.getGlobalCSS()` / `setGlobalCSS()` for bundle import/export.
@@ -107,11 +107,11 @@ Do not rename IDs, classes, `data-*` attributes or iframe routes without searchi
 This document records observed dependencies, not a target design. Re-verify against current code before each migration.
 
 
-## 7. Reused standalone widget implementation
+## 7. Standalone photo-widget implementation (candidate, not adopted)
 
 - `widgets/pw.html`, `widgets/pl.html` and `widgets/dc.html` had byte-identical inline JavaScript (2,142 bytes), differing only in the fallback root selector.
-- Extracted the behavior into `widgets/photo-widget-runtime.js`, shared by the three pages through a local external script reference. Their markup, artwork, CSS layout and per-field storage keys remain page-owned.
-- Added browser coverage for each page's image persistence and editable text persistence where present. All three retain their standalone URLs and the preview iframe contract.
+- PR #1 proposed extraction into `widgets/photo-widget-runtime.js`, but PR #4 excluded it. At `b26957f2` the three pages still have individual inline scripts and the shared file is absent. Their fail-closed changes from PR #48 must be included in any fresh equivalence audit.
+- Preserve each page's artwork, markup, layout, storage keys, standalone URL and iframe contract. Do not treat the previous candidate as verified against current main.
 - Other widget pages (`lc`, `wk`, `nt`, `nw`) have distinct behavior and small local persistence helpers; no shared abstraction was justified in this pass.
 - `app-templates/html-app-template.html` remains a generic starter template, not a runtime page.
 
@@ -122,7 +122,7 @@ This document records observed dependencies, not a target design. Re-verify agai
 - The bridge exposes frozen contact snapshots (`id`, `name`, `avatar`, `group`), profile snapshots (`name`, `account`, `status`) and per-contact message snapshots (`text`, `mine`, `time`). No mutable source records or write methods are exposed.
 - `worldbook.js`, `memory.js` and `wardrobe.js` consume `window.snowfallCommRead`; they no longer read `window.comm`, `comm.contacts` or `comm.profile` directly.
 - `memory.js` obtains message snapshots through `messages(contactId)` and profile display names through `profile()`; the other consumers request only contact metadata/profile fields.
-- The static checker enforces all three consumers' bridge usage and script order. A Playwright contract verifies contact, message and profile snapshot immutability and separation from source records.
+- The current main checker does not enforce bridge usage or order; review existing PR #1 before adopting guardrails. A Playwright contract verifies contact, message and profile snapshot immutability and separation from source records.
 
 The bridge is intentionally read-only and does not create a new communications API for writes. `profiles.js` and `masks.js` still have explicit write integrations and remain outside this read-only migration. Any future consumer needing mutations must use an explicitly reviewed owner operation rather than extending this snapshot contract.
 
@@ -207,7 +207,7 @@ The count is 26 scripts (the earlier "25" count was stale). All are classic defe
 | Namespace / key | Canonical runtime owner | Readers / integrations | Status |
 |---|---|---|---|
 | `little-phone-demo-v1` (plus legacy communication keys recorded in map) | `app.js` | shell UI; protected communications domain | Protected; schema audit deferred |
-| `little-phone-api-v1` | `app.js` (normal API config state/save/clear owner; exposes `snowfallApiConfig.restoreRaw()` for backup apply/rollback) | chat and story request paths; `settings.js` delegates privileged restore through owner API | Canonical runtime owner is `app.js`; backup apply and rollback delegate through `snowfallApiConfig.restoreRaw()` |
+| `little-phone-api-v1` | `app.js` (normal API config state/save/clear owner; exposes `snowfallApiConfig.restoreRaw()` for backup apply; `restoreRawForRollback()` for rollback) | chat and story request paths; `settings.js` delegates privileged restore through owner API | Canonical runtime owner is `app.js`; backup apply uses `restoreRaw()` and rollback uses `restoreRawForRollback()` |
 | `snowfall-desktop-layout-v4` | `desktop.js` | desktop renderer; widget factories | Single-owner migration complete; v3 migration retained |
 | `snowfall-inswidgets-v1` | `widgets-ins.js` | Ins widget factories | Module-local owner |
 | `little-phone-beauty-v1` | `theme.js` | `theme-parts.js` through `window.snowfallTheme` | Single-owner migration complete |
@@ -233,7 +233,7 @@ The count is 26 scripts (the earlier "25" count was stale). All are classic defe
 ### Ownership exceptions and high-risk seams
 
 - `settings.js` backup import coordinates multi-domain writes. The `little-phone-api-v1` key now uses `app.js` owner API for both apply and rollback; other application-owned keys still use generic cross-domain writes. Before broadening owner-mediated restore, define per-domain validation and rollback behavior.
-- `little-phone-api-v1` normal writes are owned by `app.js`; `settings.js` backup restore delegates through `snowfallApiConfig.restoreRaw()`. API-key retention and owner rollback are covered by browser contracts.
+- `little-phone-api-v1` normal writes are owned by `app.js`; `settings.js` backup restore delegates through `snowfallApiConfig.restoreRaw()` and rollback through `restoreRawForRollback()`. API-key retention and owner rollback are covered by browser contracts.
 - `profiles.js` has explicit communication linkage writes. The read-only bridge is for read consumers only; it must not be expanded into an unreviewed write API.
 - `desktop.js` reads `schedule.calendar.preferences.v1` from the calendar domain. Treat this as a narrow cross-document read contract.
 - Standalone widget HTML pages own their local storage; shared photo runtime owns behavior only and must not silently unify per-page keys.
@@ -291,7 +291,12 @@ A targeted second pass over the standalone documents and widget HTML found addit
 - `calendar.html` additionally uses IndexedDB database `snowfall-calendar-photo-v1`, object store `images`, record key `background`. It stores the processed photo Blob separately from schedule JSON. Do not classify this database as a localStorage key or move it into JSON backup without a quota and migration plan.
 - `theater.html` owns `rain_theater_studio_v1`, `snowfall-theater-char-v1` and `theater_theme`. It exposes a page-local `window.rain.storage` adapter backed by that document's localStorage, plus host-facing role/AI/context callbacks.
 - `tarot.html` uses a `RAIN` adapter when present and falls back to localStorage. Its known keys are `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1` and `tarot_interp_v1`.
-- `widgets/photo-widget-runtime.js` owns common persistence mechanics only; each of `pw.html`, `pl.html` and `dc.html` provides its own `data-k` keys. The keys are listed in the ownership matrix and must not be collapsed across pages.
+- At current main, `pw.html`, `pl.html` and `dc.html` each own their inline persistence implementation and `data-k` keys; no shared runtime is present. The keys are listed in the ownership matrix and must not be collapsed across pages.
 - `widgets/nt.html` stores `ntText`; `widgets/wk.html` stores `wkTitle` and a dynamically generated `wkDone-YYYY-M-D` week key; `widgets/nw.html` stores `nwText` and `nwColor`. `widgets/lc.html` has no direct localStorage access in its current HTML.
 
 This pass did not inspect every data transformation or validate every standalone schema. It establishes where storage exists and which page/module owns the write path, not a normalized schema definition.
+
+## Main reconciliation — 2026-12-03
+
+- `comm-idb.js` loads before `app.js`; `comm-read-contract.js` loads after it. Settings backup delegates to `snowfallCommStore.exportRaw()` / `restoreRaw()`. See the storage inventory for the two-tier representation.
+- PR #9 already proposes all-page HTML/CSS references and inline script validation. Review/rebase it on the current image checks instead of creating a parallel checker. Dynamic references and selector ownership remain open.

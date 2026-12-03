@@ -19,7 +19,7 @@
 - Consequence: No storage migration until schema tests exist.
 
 ## ADR-0005 — 通讯数据（聊天记录）迁移到 IndexedDB
-- Status: Proposed; 2026-12-03。等用户确认后才动代码。
+- Status: Implemented on main via PR #52 (`b26957f2`); 2026-12-03. 以下为原始方案及约束，不代表所有细节均已实现；实际行为以代码、测试及 STORAGE_SCHEMA_INVENTORY.md 为准。
 - 编号说明：ADR-0004（课程表）在 `deploy/snowfall-site` 分支，尚未进 main，所以这里用 0005。
 
 ### 背景
