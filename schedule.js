@@ -10,7 +10,7 @@ const fromMins=m=>{m=Math.max(0,Math.min(23*60+59,m));return `${String(Math.floo
 const defaultDay=()=>Array.from({length:6},(_,i)=>({start:fromMins(8*60+i*50),end:fromMins(8*60+i*50+45)}));
 const clone=o=>JSON.parse(JSON.stringify(o));
 let record=null,courses=[],settings=days.map(defaultDay),prefs={theme:'light'};
-let readOnly=false,rawBad=null,editId=null,weekOffset=0,weekendView=false,draft=null;
+let readOnly=false,rawBad=null,editId=null,weekOffset=0,weekendView=false,draft=null,bgSaving=false;
 
 const mondayOf=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x.setHours(12,0,0,0);return x};
 const dateStr=d=>`${d.getMonth()+1}/${d.getDate()}`;
@@ -34,7 +34,8 @@ function load(){
   try{const old=localStorage.getItem(LEGACY_KEY);if(old){const o=JSON.parse(old);if(o&&Array.isArray(o.courses)&&o.courses.every(validCourse)&&(validSettings(o.settings)||o.settings===undefined)){adopt({version:VERSION,courses:o.courses,settings:validSettings(o.settings)?o.settings:days.map(defaultDay),prefs:{theme:'light'}});setTimeout(()=>toast('已读取旧版课程表数据，原数据保留不动'),300)}}}catch{}
 }
 function protect(raw,msg){readOnly=true;rawBad=raw;$('dataNoticeText').textContent=msg+'可以先复制原始数据备份。';$('copyRaw').hidden=raw===null;$('dataNotice').hidden=false}
-function save(){
+function save(backgroundCommit=false){
+  if(bgSaving&&!backgroundCommit){toast('背景正在保存，请稍后再试');return false}
   if(readOnly){toast('未保存：原数据受保护');return false}
   const base=record&&typeof record==='object'?record:{};
   const obj=Object.assign({},base,{version:VERSION,courses,settings,prefs,updatedAt:Date.now()});
@@ -43,7 +44,7 @@ function save(){
 
 // ---------- 主题 ----------
 function applyTheme(){document.documentElement.dataset.theme=prefs.theme==='dark'?'dark':'light'}
-$('theme').onclick=()=>{prefs.theme=prefs.theme==='dark'?'light':'dark';applyTheme();if(!readOnly)save()};
+$('theme').onclick=()=>{if(bgSaving)return;prefs.theme=prefs.theme==='dark'?'light':'dark';applyTheme();if(!readOnly)save()};
 
 // ---------- 渲染 ----------
 function weekStart(){const b=mondayOf(new Date());b.setDate(b.getDate()+weekOffset*7);return b}
@@ -142,10 +143,20 @@ $('saveSettings').onclick=()=>{
 // 模式存 prefs.bgAll（default/custom/none），自选图片存 IndexedDB 的 background 记录（不进 localStorage、不进备份）。
 // 旧版分开的 prefs.bgGrid / prefs.bgPage 和对应图片保留不动，只用来推出第一次的显示。
 const BG_DEFAULT='snowfall-assets/schedule-bg.jpg',BG_DB='snowfall-schedule-bg-v1',BG_STORE='images';
-let bgUrl='',pend=null;const pendUrls=[];
+let bgUrl='',pend=null,pickGeneration=0;const pendUrls=[];
 function idb(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const r=indexedDB.open(BG_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(BG_STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function idbGet(k){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction(BG_STORE).objectStore(BG_STORE).get(k);q.onsuccess=()=>{res(q.result||null);db.close()};q.onerror=()=>{rej(q.error);db.close()}})}
-async function idbPut(k,blob){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction(BG_STORE,'readwrite');t.objectStore(BG_STORE).put(blob,k);t.oncomplete=()=>{db.close();res()};t.onerror=t.onabort=()=>{db.close();rej(t.error)}})}
+// Run the synchronous preference write while the image transaction is still abortable.
+// The two stores are not one atomic database; compensate if IDB aborts after that write.
+async function idbPut(k,blob,commit){
+  const db=await idb();
+  try{await new Promise((res,rej)=>{
+    const t=db.transaction(BG_STORE,'readwrite');let cause;
+    t.oncomplete=res;t.onabort=()=>rej(cause||t.error||new Error('background transaction aborted'));
+    const q=t.objectStore(BG_STORE).put(blob,k);
+    q.onsuccess=()=>{try{commit()}catch(e){cause=e;try{t.abort()}catch{rej(e)}}};
+  })}finally{db.close()}
+}
 const okMode=v=>v==='default'||v==='custom'||v==='none';
 function bgState(){
   if(okMode(prefs.bgAll))return {mode:prefs.bgAll,key:prefs.bgAllKey==='grid'?'grid':'background'};
@@ -170,19 +181,52 @@ function showPreview(){while(pendUrls.length)URL.revokeObjectURL(pendUrls.pop())
   let u='';if(pend.mode==='default')u=BG_DEFAULT;else if(pend.mode==='custom'){if(pend.blob){u=URL.createObjectURL(pend.blob);pendUrls.push(u)}else u=bgUrl||BG_DEFAULT}
   $('bgPreview').style.backgroundImage=u?`url("${u}")`:'none';
   $('bgHint').textContent=pend.mode==='none'?'不用背景：只有底色。':pend.mode==='default'?'初始背景：云和海鸥。':'自己选的图片，铺满整个课程表。'}
-$('bgBtn').onclick=()=>{pend=Object.assign({blob:null},bgState());showPreview();open('bgOverlay')};
-function closeBg(){pend=null;while(pendUrls.length)URL.revokeObjectURL(pendUrls.pop());close('bgOverlay')}
-$('bgCancel').onclick=closeBg;$('bgOverlay').onclick=e=>{if(e.target===$('bgOverlay'))closeBg()};
+$('bgBtn').onclick=()=>{if(bgSaving)return;pickGeneration++;pend=Object.assign({blob:null},bgState());showPreview();open('bgOverlay')};
+function closeBg(){pickGeneration++;pend=null;while(pendUrls.length)URL.revokeObjectURL(pendUrls.pop());close('bgOverlay')}
+$('bgCancel').onclick=()=>{if(!bgSaving)closeBg()};$('bgOverlay').onclick=e=>{if(!bgSaving&&e.target===$('bgOverlay'))closeBg()};
 $('bgAlbum').onclick=()=>$('bgFile').click();$('bgCamera').onclick=()=>$('bgCam').click();
-const pick=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(!/^image\//.test(f.type)){toast('请选择图片');return}
-  try{pend={mode:'custom',key:'background',blob:await shrink(f)};showPreview()}catch{toast('这张图片读不出来，换一张试试')}};
+const pick=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f||!pend||bgSaving)return;if(!/^image\//.test(f.type)){toast('请选择图片');return}
+  const generation=++pickGeneration;
+  try{const blob=await shrink(f);if(generation!==pickGeneration||!pend||bgSaving)return;pend={mode:'custom',key:'background',blob};showPreview()}catch{if(generation===pickGeneration&&pend&&!bgSaving)toast('这张图片读不出来，换一张试试')}};
 $('bgFile').onchange=pick;$('bgCam').onchange=pick;
-$('bgDefault').onclick=()=>{pend={mode:'default',key:'background',blob:null};showPreview()};
-$('bgNone').onclick=()=>{pend={mode:'none',key:'background',blob:null};showPreview()};
-$('bgSave').onclick=async()=>{if(readOnly){toast('未保存：原数据受保护');return}
-  if(pend.mode==='custom'&&pend.blob){try{await idbPut('background',pend.blob)}catch{toast('保存失败：浏览器存不下这张图片');return}}
-  const before={bgAll:prefs.bgAll,bgAllKey:prefs.bgAllKey};prefs.bgAll=pend.mode;prefs.bgAllKey=pend.mode==='custom'?pend.key:'background';
-  if(!save()){Object.assign(prefs,before);return}closeBg();await applyBg();toast('背景已更换')};
+$('bgDefault').onclick=()=>{if(bgSaving||!pend)return;pickGeneration++;pend={mode:'default',key:'background',blob:null};showPreview()};
+$('bgNone').onclick=()=>{if(bgSaving||!pend)return;pickGeneration++;pend={mode:'none',key:'background',blob:null};showPreview()};
+$('bgSave').onclick=async()=>{
+  if(bgSaving||!pend)return;
+  if(readOnly){toast('未保存：原数据受保护');return}
+  const choice=pend,previousPrefs=prefs,previousRecord=record;
+  let previousRaw=null,writtenRaw=null,preferenceFailed=false;
+  const controls=[...$('bgOverlay').querySelectorAll('button,input')];
+  bgSaving=true;pickGeneration++;controls.forEach(n=>n.disabled=true);
+  const commit=()=>{
+    previousRaw=localStorage.getItem(KEY);
+    prefs=Object.assign({},previousPrefs,{bgAll:choice.mode,bgAllKey:choice.mode==='custom'?choice.key:'background'});
+    if(!save(true)){preferenceFailed=true;throw new Error('preferences not saved')}
+    writtenRaw=JSON.stringify(record);
+  };
+  try{
+    if(choice.mode==='custom'&&choice.blob)await idbPut('background',choice.blob,commit);
+    else commit();
+  }catch{
+    prefs=previousPrefs;record=previousRecord;
+    if(writtenRaw!==null){
+      // Do not overwrite a newer value written by another document during compensation.
+      try{
+        const current=localStorage.getItem(KEY);
+        if(current===writtenRaw){if(previousRaw===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previousRaw)}
+        else if(current!==previousRaw)throw new Error('concurrent timetable write');
+      }catch{
+        protect(previousRaw,'背景保存中断，课程表记录自动恢复失败。已暂停保存，请保留原始记录后重新检查。');
+        toast('保存失败：自动恢复未完成');
+        bgSaving=false;controls.forEach(n=>n.disabled=false);return;
+      }
+    }
+    if(!preferenceFailed)toast('保存失败：背景未更换，请检查本机存储');
+    bgSaving=false;controls.forEach(n=>n.disabled=false);return;
+  }
+  closeBg();
+  try{await applyBg();toast('背景已更换')}finally{bgSaving=false;controls.forEach(n=>n.disabled=false)}
+};
 
 // ---------- 损坏数据备份 ----------
 $('copyRaw').onclick=async()=>{try{await navigator.clipboard.writeText(rawBad||'');toast('原始数据已复制')}catch{const t=document.createElement('textarea');t.value=rawBad||'';document.body.append(t);t.select();try{document.execCommand('copy');toast('原始数据已复制')}catch{toast('复制失败')}t.remove()}};

@@ -246,3 +246,69 @@ test('owner, read-only widget and backup preflight use the same deployed v1 cont
   await expect(page.locator('.course:not(.empty)',{hasText:'兼容课'})).toBeVisible();
   expect(await read(page)).toBe(raw);
 });
+
+const oldBackgroundBytes = [1, 3, 5, 7, 9];
+const newBackgroundImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGMUEZNjYGBgYmBgYGBgAAADgABMfZCIRAAAAABJRU5ErkJggg==', 'base64');
+async function seedBackground(page, present) {
+  await page.evaluate(async ({ bytes, present }) => {
+    const db = await new Promise((resolve,reject)=>{const r=indexedDB.open('snowfall-schedule-bg-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('images');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    try { await new Promise((resolve,reject)=>{const t=db.transaction('images','readwrite'),s=t.objectStore('images');if(present)s.put(new Blob([Uint8Array.from(bytes)],{type:'image/png'}),'background');else s.delete('background');s.put(new Blob([Uint8Array.from([42])],{type:'image/png'}),'grid');t.oncomplete=resolve;t.onabort=()=>reject(t.error)}) } finally {db.close()}
+  }, {bytes:oldBackgroundBytes,present});
+}
+async function backgroundRecords(page) {
+  return page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('snowfall-schedule-bg-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    try{
+      const result={};
+      for(const key of ['background','grid']){
+        const blob=await new Promise((resolve,reject)=>{const r=db.transaction('images').objectStore('images').get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+        result[key]=blob?{type:blob.type,bytes:Array.from(new Uint8Array(await blob.arrayBuffer()))}:null;
+      }
+      return result;
+    }finally{db.close()}
+  });
+}
+async function pickNewBackground(page){
+  await page.locator('#bgBtn').click();
+  await page.locator('#bgFile').setInputFiles({name:'replacement'+'.png',mimeType:'image/png',buffer:newBackgroundImage});
+  await expect.poll(()=>page.locator('#bgPreview').evaluate(el=>el.style.backgroundImage)).toContain('blob:');
+}
+for(const present of [true,false]){
+  test('failed preference write aborts background transaction; prior Blob present='+present,async({page})=>{
+    const raw=JSON.stringify({version:1,courses:[],settings:week(),prefs:{theme:'light',bgAll:'none',custom:'retain'},future:{x:1}});
+    await seed(page,{[KEY]:raw});
+    await seedBackground(page,present);
+    const before=await backgroundRecords(page);
+    await pickNewBackground(page);
+    await page.evaluate(key=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===key)throw new DOMException('fixture quota','QuotaExceededError');return set.call(this,k,v)}},KEY);
+    await page.locator('#bgSave').click();
+    await expect(page.locator('#toast')).toContainText('保存失败');
+    await expect(page.locator('#bgSave')).toBeEnabled();
+    await expect(page.locator('#bgOverlay')).toHaveClass(/open/);
+    expect(await read(page)).toBe(raw);
+    expect(await backgroundRecords(page)).toEqual(before);
+    expect(await page.evaluate(()=>window.__snowTimetable.get().prefs)).toEqual({theme:'light',bgAll:'none',custom:'retain'});
+    await page.reload();
+    expect(await read(page)).toBe(raw);
+    expect(await backgroundRecords(page)).toEqual(before);
+  });
+}
+test('IDB abort after preference write compensates the exact original JSON and preserves both blobs',async({page})=>{
+  const raw=JSON.stringify({version:1,courses:[],settings:week(),prefs:{theme:'light',bgAll:'none'},future:{x:1}});
+  await seed(page,{[KEY]:raw});
+  await seedBackground(page,true);
+  const before=await backgroundRecords(page);
+  await pickNewBackground(page);
+  await page.evaluate(key=>{
+    const put=IDBObjectStore.prototype.put,set=Storage.prototype.setItem;
+    let tx=null,aborted=false;
+    IDBObjectStore.prototype.put=function(value,k){if(this.name==='images'&&k==='background')tx=this.transaction;return put.call(this,value,k)};
+    Storage.prototype.setItem=function(k,v){const result=set.call(this,k,v);if(k===key&&tx&&!aborted){aborted=true;tx.abort()}return result};
+  },KEY);
+  await page.locator('#bgSave').click();
+  await expect(page.locator('#toast')).toContainText('保存失败');
+  await expect(page.locator('#bgSave')).toBeEnabled();
+  expect(await read(page)).toBe(raw);
+  expect(await backgroundRecords(page)).toEqual(before);
+  expect(await page.evaluate(()=>window.__snowTimetable.get().prefs)).toEqual({theme:'light',bgAll:'none'});
+});
