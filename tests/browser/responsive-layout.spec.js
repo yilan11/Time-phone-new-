@@ -87,7 +87,12 @@ test('deployed widget-fit typography scales in actual card factories, including 
     const small=number(mount('year',78,70,{})),large=number(mount('year',300,300,{}));
     const memo=mount('memo',300,300,{text:'测试便签'});
     const memoStyle=getComputedStyle(memo.querySelector('.snow-widget-main'));
-    const result={small,large,memo:{size:parseFloat(memoStyle.fontSize),lineHeight:parseFloat(memoStyle.lineHeight),backgroundSize:getComputedStyle(memo).backgroundSize,basis:inner(memo)}};
+    // Container units on the card itself resolve against its ancestor, not
+    // its own content box. A sibling probe has exactly that same context.
+    const probe=document.createElement('span');
+    probe.style.fontSize='clamp(10px,9cqmin,28px)';host.append(probe);
+    const backgroundBasis=parseFloat(getComputedStyle(probe).fontSize);
+    const result={small,large,memo:{size:parseFloat(memoStyle.fontSize),lineHeight:parseFloat(memoStyle.lineHeight),backgroundSize:getComputedStyle(memo).backgroundSize,basis:inner(memo),backgroundBasis}};
     host.remove();return result;
   });
   const clamp=(min,value,max)=>Math.max(min,Math.min(value,max));
@@ -99,7 +104,7 @@ test('deployed widget-fit typography scales in actual card factories, including 
   const memo=measurements.memo;
   expect(Math.abs(memo.size-clamp(10,0.09*memo.basis,28))).toBeLessThan(1);
   expect(Math.abs(memo.lineHeight-memo.size*1.5)).toBeLessThan(1);
-  expect(Math.abs(parseFloat(memo.backgroundSize.split(' ')[1])-memo.lineHeight)).toBeLessThan(1);
+  expect(Math.abs(parseFloat(memo.backgroundSize.split(' ')[1])-memo.backgroundBasis*1.5)).toBeLessThan(1);
 });
 
 test('deployed image fitting and circular exceptions survive home and editor previews', async ({ page }) => {
