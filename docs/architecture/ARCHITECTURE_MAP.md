@@ -4,8 +4,8 @@ Original baseline: `fix/first-round-bugfix-2026-11-29` / `b708386`. Reconciled m
 
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
-- Main script order: `kk-knowledge`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
-- Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `widgets/*.html`.
+- Main script order: `kk-knowledge`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `schedule-widget`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
+- Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `schedule.html`, `widgets/*.html`.
 - `mcp-proxy/` is a separate Node >=18 service.
 
 ## Responsibility boundaries
@@ -19,6 +19,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | MCP/knowledge | `mcp.js`, `kk-knowledge.js` |
 | Standalone calendar | `calendar.html`, `calendar-snow.html` (intentional distinct entrypoints) |
 | Standalone tarot/theater/notes | `tarot.html`, `theater.html`, `notes-demo.*` |
+| Standalone timetable | `schedule.html`, `schedule.js`, `schedule.css`; `schedule-widget.js` is a read-only desktop consumer |
 | Standalone widgets | `widgets/*.html` and `widgets/index.html` preview |
 | Shared document parsing | `docx-reader.js` |
 | Character/prompt data | `profiles.js`, `masks.js`, `wardrobe.js`, `worldbook.js`, `memory.js` |
@@ -52,6 +53,8 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `css-presets.js`, `theme-parts.js` |
 | `little-phone-beauty-v1` | `theme.js`; theme-parts uses owner API |
 | `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
+| `snowfall-app-timetable-v1`, legacy `timetable.v1` | `schedule.js` writes new key only; schedule widget reads new key |
+| IndexedDB `snowfall-schedule-bg-v1` / `images` | `schedule.js`; legacy `grid` and current `background` records |
 | `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `calendar.html`, `calendar-snow.html`; preferences also read by `desktop.js` |
 | `snowfall-statusbar-v1` | `theme-preview.js` |
 | `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` |

@@ -11,7 +11,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Replace three photo-widget line-art absolute URLs with relative assets; PR #56 merged at `cc030c4`, candidate #57 tested and reported deployed at `5f03b3c`.
 - [x] Fast-forward deployment source branch to exact reported production SHA `5f03b3c`; no production upload in this bookkeeping operation.
 - [x] Scan both fixed source trees for literal URLs targeting existing hosting domains (66 distinct runtime text blobs; no matches). Dynamic URLs, vendor code, user settings and external consumers are not covered.
-- [ ] Reconcile deployment-specific course timetable app/widget with current main in a bounded candidate; preserve existing owner, data and background behavior, cover backup and cross-store failure risks before any release. See PR #3 checkpoint.
+- [ ] Reconcile deployment-specific course timetable app/widget: exact deployed baseline candidate staged on the post-release checkpoint, excluding widget-fit and gate code; CI and focused backup/failure contracts still required before adoption or release. See PR #3 checkpoint.
 - [ ] Reconcile widget-fit CSS separately, test responsive behavior and consolidate actual CSS ownership instead of stacking permanent overrides.
 - [ ] Review platform-specific gate adapter and publishing workflow without exposing private deployment configuration; retain exact SHA release artifact verification and rollback safeguards.
 - [ ] Resolve PR #55 documentation inconsistencies and publish only non-sensitive deployment records.

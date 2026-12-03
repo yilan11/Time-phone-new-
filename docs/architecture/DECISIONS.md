@@ -18,9 +18,18 @@
 - Decision: Map schemas, migrations, backup/import/export, readers and writers before consolidation. A canonical owner should expose domain operations; consumers should not mutate another domain's serialized state directly.
 - Consequence: No storage migration until schema tests exist.
 
+## ADR-0004 — 课程表 as an isolated standalone app
+
+- Context: the user supplied `class_schedule.html` and explicitly asked to adapt it fully into the phone as the native 课程表 App (2026-11-30), without touching main, communications, desktop layout data or other apps' storage.
+- Decision: ship it as `schedule.html` + `schedule.js` + `schedule.css`, loaded in `#app-schedule` through the existing `html-app-header` + `html-app-frame` iframe pattern (same as notes/tarot). The module owns one key, `snowfall-app-timetable-v1`, following the `snowfall-app-<name>-v1` convention in `app-templates/README.md`, so the existing backup allow-pattern includes it without changing settings.js.
+- Compatibility layer: the original page stored `{courses, settings}` under `timetable.v1` (or via `window.rain.storage`, which does not exist here). The adapter validates that shape, imports it read-only when the new key is empty, and never modifies or deletes the legacy key. Course/settings field names are unchanged; new fields (`version`, `prefs`, `updatedAt`, optional course `start`/`end`) are additive and unknown fields are preserved.
+- Behavior kept: add/edit/delete (empty-name clears periods, as in the original, now with confirm), week navigation, weekday/weekend layout, per-day period times, global add/remove period, reset-to-6, row spanning, light/dark theme. Fixes: period settings now edit a draft (cancel discards; original mutated live state), invalid times block saving (original saved anyway), overlap replacement and out-of-range deletions ask first, theme choice persists.
+- Non-goals: no parent-window access, no communications or desktop changes, no `window.rain` dependency.
+- Adoption candidate 2026-12-03: reuse the later deployed implementation at `5f03b3c`, including the desktop read-only widget and whole-page background compatibility. Original no-desktop-change non-goal describes the initial app, not the later deployed widget. Preserve existing paths, keys and backup scope. Candidate only; review and CI required. Existing background cross-store save and backup validation gaps must be tested before release.
+
 ## ADR-0005 — 通讯数据（聊天记录）迁移到 IndexedDB
 - Status: Implemented on main via PR #52 (`b26957f2`); 2026-12-03. 以下为原始方案及约束，不代表所有细节均已实现；实际行为以代码、测试及 STORAGE_SCHEMA_INVENTORY.md 为准。
-- 编号说明：ADR-0004（课程表）在 `deploy/snowfall-site` 分支，尚未进 main，所以这里用 0005。
+- 编号说明：0004 保留给课程表；本候选分支纳入该部署功能，不改变通讯 ADR 编号。
 
 ### 背景
 - `little-phone-communications-v1` 由 `app.js` 独占，整个 `comm`（所有联系人 + 所有消息 + 头像 data URL）作为一条 JSON 存在 localStorage。

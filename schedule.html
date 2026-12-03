@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>课程表 · 雪落机</title>
+<link rel="stylesheet" href="schedule.css?v=7">
+<script defer src="schedule.js?v=7"></script>
+</head>
+<body>
+<main class="app">
+  <header class="tt-head"><div class="tt-title"><div class="sub">Weekly timetable · 我的每周课程</div><div class="weeklabel" id="weekTitle"></div></div><div class="tt-tools"><button class="btn icon" id="bgBtn" type="button" aria-label="更换背景"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg></button><button class="btn icon" id="theme" type="button" aria-label="切换明暗主题"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button></div></header>
+  <div id="dataNotice" class="datanotice" role="alert" hidden><p id="dataNoticeText"></p><button class="btn small" id="copyRaw" type="button">复制原始数据</button></div>
+  <div class="toolbar">
+    <div class="weeknav"><button class="btn small" id="prev" type="button" aria-label="上一周">‹</button><button class="btn small" id="current" type="button">本周</button><button class="btn small" id="next" type="button" aria-label="下一周">›</button></div>
+    <button class="btn small" id="weekendToggle" type="button">显示周末</button>
+  </div>
+  <div class="gridwrap"><div class="weekdayhead" id="weekHead"></div><div class="timetable" id="table"></div></div>
+  <div class="footeractions"><button class="btn primary" id="addCourse" type="button">＋ 添加课程</button><button class="btn" id="settings" type="button">课节设置</button></div>
+  <p class="notice">点击课程卡片可编辑或删除，点击空白格可在那一节添加课程。表格放不下时可以左右滑动。每个星期几可以设置不同的课节时间。</p>
+  <p class="notice">课程只保存在当前浏览器，会随「设置 → 数据 → 导出」一起备份。</p>
+</main>
+
+<div class="overlay" id="courseOverlay"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="courseTitle"><h2 id="courseTitle">添加课程</h2>
+  <label for="name">课程名称</label><input id="name" placeholder="例如：高等数学" maxlength="80" autocomplete="off">
+  <label for="day">星期</label><select id="day"></select>
+  <label>课节时间（选择连续多节）</label><div id="periodPicker" class="periodpicker"></div>
+  <div class="formrow"><div><label for="start">开始时间</label><input id="start" type="time"></div><div><label for="end">结束时间</label><input id="end" type="time"></div></div>
+  <label for="room">教室 / 地点（可选）</label><input id="room" placeholder="例如：教学楼 302" maxlength="80">
+  <label for="note">备注（可选）</label><textarea id="note" placeholder="教师、课程备注等" maxlength="500"></textarea>
+  <label for="color">卡片颜色</label><select id="color"><option value="#e5e5e5">浅灰</option><option value="#d9d9d9">银灰</option><option value="#cfcfcf">深灰</option><option value="#e8e8e8">雾白</option><option value="#dfe5e5">灰青</option><option value="#e4dfd8">暖灰</option><option value="#d9dfe8">灰蓝</option></select>
+  <p class="notice">课程名称留空再保存，会清空所选课节（和原课程表一样）。</p>
+  <div class="actions"><button class="btn danger" id="deleteCourse" type="button" hidden>删除</button><button class="btn" id="cancelCourse" type="button">取消</button><button class="btn primary" id="saveCourse" type="button">保存</button></div>
+</div></div>
+
+<div class="overlay" id="settingsOverlay"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><h2 id="settingsTitle">统一课节设置</h2>
+  <p class="notice">增加或减少课节会同步应用到星期一至星期日。课节时间仍可分别调整。点「保存设置」才会生效。</p>
+  <div class="actions"><button class="btn" id="globalAdd" type="button">＋ 全周增加一节</button><button class="btn" id="globalRemove" type="button">－ 全周减少一节</button></div>
+  <div id="settingsBody"></div>
+  <div class="actions sticky"><button class="btn" id="cancelSettings" type="button">取消</button><button class="btn primary" id="saveSettings" type="button">保存设置</button></div>
+</div></div>
+<div class="overlay" id="bgOverlay"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bgTitle"><h2 id="bgTitle">课程表背景</h2>
+  <div class="bgpreview" id="bgPreview"><div class="bgpreview-row"><span></span><span></span><span></span></div><div class="bgpreview-row"><span></span><span class="gap"></span><span></span></div></div>
+  <p class="notice" id="bgHint"></p>
+  <div class="actions"><button class="btn" id="bgAlbum" type="button">相册 / 文件</button><button class="btn" id="bgCamera" type="button">拍照</button></div>
+  <input id="bgFile" type="file" accept="image/*" hidden><input id="bgCam" type="file" accept="image/*" capture="environment" hidden>
+  <div class="actions"><button class="btn" id="bgDefault" type="button">恢复初始背景</button><button class="btn" id="bgNone" type="button">不用背景</button></div>
+  <p class="notice">自己选的图片只存在当前浏览器（不会随「设置 → 数据 → 导出」备份），换浏览器或清除数据后会回到初始背景。</p>
+  <div class="actions"><button class="btn" id="bgCancel" type="button">取消</button><button class="btn primary" id="bgSave" type="button">保存背景</button></div>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
