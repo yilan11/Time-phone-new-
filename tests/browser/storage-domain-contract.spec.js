@@ -265,6 +265,40 @@ test('tarot history, daily draw, custom spreads and flip mode survive boot', asy
     .toMatchObject(interp);
 });
 
+test('calendar-snow preference normalization preserves unknown fields', async ({ page }) => {
+  const prefs = { version: 1, caption: 'Before', manualDate: null, decorations: { '2026-12-01': { emoji: '❄', futureDecorationField: 'keep' } }, futurePreferenceField: 'keep' };
+  await page.addInitScript(value => localStorage.setItem('schedule.calendar.preferences.v1', JSON.stringify(value)), prefs);
+  await page.goto('/calendar-snow.html');
+  await page.evaluate(() => {
+    document.getElementById('caption').click();
+    document.getElementById('captionInput').value = 'After';
+    document.getElementById('saveCaptionBtn').click();
+  });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('schedule.calendar.preferences.v1')));
+  expect(saved.caption).toBe('After');
+  expect(saved.futurePreferenceField).toBe('keep');
+  expect(saved.decorations['2026-12-01'].futureDecorationField).toBe('keep');
+});
+
+test('calendar-snow malformed preferences remain untouched until explicit reset', async ({ page }) => {
+  const damaged = '{damaged-calendar-snow-preferences';
+  await page.addInitScript(value => localStorage.setItem('schedule.calendar.preferences.v1', value), damaged);
+  await page.goto('/calendar-snow.html');
+  await expect(page.locator('#calendarStorageWarning')).toBeVisible();
+  await page.evaluate(() => {
+    document.getElementById('caption').click();
+    document.getElementById('captionInput').value = 'replacement';
+    document.getElementById('saveCaptionBtn').click();
+  });
+  await expect(page.locator('#toast')).toContainText('原始日历数据仍处于保护状态');
+  expect(await page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBe(damaged);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#calendarStorageWarning button').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('schedule.calendar.preferences.v1'))).toBeNull();
+  await expect(page.locator('#calendarStorageWarning')).toHaveCount(0);
+});
+
 test('theater startup keeps user files while recovering interrupted work', async ({ page }) => {
   const fixture = {
     files: [{ id: 'user-file-fixture', title: 'User-authored file', description: 'Must remain intact', category: '用户分类' }],
