@@ -68,3 +68,8 @@
 - 不改消息字段、联系人结构、键名。
 - 不做按会话懒加载（第二阶段再议）。
 - 不碰其他域的存储。
+
+## ADR — Incremental static architecture enforcement (candidate)
+- Status: Proposed on architecture reconciliation branch, 2026-12-03.
+- Reuse `scripts/check-architecture.mjs`; no parallel checker or root build dependency. Integrate current-main image checks with all-page literal references and established owner/bridge constraints from PR #9/#1.
+- Keep enforcement narrow and test both valid fixtures and intentional failures. Regex-based literal checks do not establish full dependency or storage data-flow correctness; extend with AST only when actual gaps justify the tooling.

@@ -7,7 +7,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add static validation for primary-shell references and JS syntax.
 - [x] Add a CI workflow to run static validation on PRs and relevant pushes.
 - [x] Add browser smoke/contract tests for shell, storage contracts and selected standalone pages (coverage is focused, not exhaustive).
-- [ ] Complete dependency graph: review existing PR #9 against current main, preserving image checks; dynamic selectors, generated routes and ownership remain open.
+- [ ] Complete dependency graph: integrated candidate from PR #9 in this branch; verify CI before marking complete. Dynamic selectors, generated routes and ownership remain open.
 
 ## P1 — ownership and dependency direction
 - [x] Make desktop layout persistence single-owner and protect unrelated V4 widget records with browser regression coverage.
@@ -24,7 +24,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P3 — enforce boundaries
 - [ ] Add global/import dependency policy after public contracts are documented; review existing PR #1 before duplicating its guardrails.
-- [ ] Add storage-owner checks against unauthorized direct writes; current main checker does not enforce owner restrictions, even though browser contracts exist.
+- [ ] Add storage-owner checks against unauthorized direct writes; candidate literal-key write guard for three established keys added on this branch; verify CI. Alias/computed key and generic backup ownership remain open.
 - [x] Add focused backup import/export contracts for validation, secrets, localStorage rollback, calendar photo Blob round-trip, and rollback failure reporting.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.

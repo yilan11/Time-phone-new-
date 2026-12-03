@@ -300,3 +300,7 @@ This pass did not inspect every data transformation or validate every standalone
 
 - `comm-idb.js` loads before `app.js`; `comm-read-contract.js` loads after it. Settings backup delegates to `snowfallCommStore.exportRaw()` / `restoreRaw()`. See the storage inventory for the two-tier representation.
 - PR #9 already proposes all-page HTML/CSS references and inline script validation. Review/rebase it on the current image checks instead of creating a parallel checker. Dynamic references and selector ownership remain open.
+
+### All-page guardrail candidate — 2026-12-03
+
+This branch integrates the applicable PR #9 reference/inline syntax checks and PR #1 selected owner/bridge checks into the existing checker, retaining main's image checks. The checker resolves literal resource attributes and CSS references relative to their containing file, ignores external/dynamic URLs, and checks every HTML page's inline JS. It checks literal localStorage writes for three established keys, not general data flow. Generic backup writes, aliases, computed keys, srcset and dynamic selectors remain outside its proof. CI also runs negative/positive fixture tests. Adoption and test results are pending review; no runtime behavior changes.

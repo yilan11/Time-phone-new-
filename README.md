@@ -22,7 +22,7 @@
 node scripts/check-architecture.mjs
 ```
 
-检查主入口脚本/样式表引用是否存在、脚本是否重复、仓库 JavaScript 语法，以及主入口内联脚本语法。该检查由 GitHub Actions 在 PR 和相关分支推送时执行；它不替代浏览器交互回归测试。
+检查所有 HTML 入口的字面资源引用、CSS URL 与 @import、脚本重复引用、JavaScript 与内联脚本语法、图片重复/缺失，以及已建立的部分存储所有权、通讯只读接口及加载顺序。动态引用、计算存储键及跨域备份仍需契约测试。检查器自身的回归测试：`node --test tests/architecture/check-architecture.test.mjs`。该检查由 GitHub Actions 在 PR 和相关分支推送时执行；它不替代浏览器交互回归测试。
 
 ## Agent 协作约束
 

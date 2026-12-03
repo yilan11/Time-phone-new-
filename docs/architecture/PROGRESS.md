@@ -91,3 +91,8 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Corrected stale current-state claims, API apply/rollback ownership, communications storage inventory, ADR status and acceptance gate. Historical checkpoints are retained. Reuse PR #9 for all-page reference checks and review PR #1 guardrails; do not introduce competing implementations. Documented three protected communications hydration/backup test candidates, not confirmed defects.
 - Scope: documentation only (AGENTS.md and seven existing architecture documents). No runtime, schema, workflows, assets or main modification. Revert this documentation commit to roll back.
 - Environment: GitHub connector permits isolated remote branch commits; local git clone failed DNS resolution, so a real local worktree and local static/browser runs were unavailable. New CI results must be checked separately. Independent human/Agent review and Android acceptance not performed.
+
+## Static architecture guardrail candidate — 2026-12-03
+
+- Base: prior reconciliation commit `4536992` on the same isolated remote branch. Reused PR #9/#1 concepts, preserving existing binary image rules. All-page HTML/CSS/inline JS checks, selected literal storage writes, read-only communications consumers and script order are now checked in one entrypoint. Added fixture tests and CI step; no runtime code or schemas changed.
+- Prior reconciliation architecture workflow `47034681282` passed; browser smoke was still running when inspected. New candidate CI must be verified separately. Local clone/worktree unavailable (DNS failure), no local full-repo execution or independent review. Roll back by reverting this commit if needed.
