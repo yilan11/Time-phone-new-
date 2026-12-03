@@ -9,6 +9,7 @@ const toMins=s=>{const [h,m]=String(s||'00:00').split(':').map(Number);return h*
 const fromMins=m=>{m=Math.max(0,Math.min(23*60+59,m));return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`};
 const defaultDay=()=>Array.from({length:6},(_,i)=>({start:fromMins(8*60+i*50),end:fromMins(8*60+i*50+45)}));
 const clone=o=>JSON.parse(JSON.stringify(o));
+let lastRaw=null; // Exact current-key snapshot, including absence; never serialize legacy data as the baseline.
 let record=null,courses=[],settings=days.map(defaultDay),prefs={theme:'light'};
 let readOnly=false,rawBad=null,editId=null,weekOffset=0,weekendView=false,draft=null,bgSaving=false;
 
@@ -26,6 +27,7 @@ function adopt(o){record=o;courses=o.courses.map(c=>Object.assign({},c,{id:Strin
 function load(){
   let raw=null;
   try{raw=localStorage.getItem(KEY)}catch{protect(null,'浏览器不允许读取本机存储，课程表暂时无法保存。');return}
+  lastRaw=raw;
   if(raw!==null){
     let o;try{o=JSON.parse(raw)}catch{protect(raw,'原课程表记录无法读取（格式损坏）。为保护原数据，已暂停保存。');return}
     if(!validRecord(o)){protect(raw,o&&o.version>VERSION?'这份课程表来自更新的版本，当前版本不能安全修改，已暂停保存。':'原课程表记录的结构无法识别。为保护原数据，已暂停保存。');return}
@@ -39,12 +41,20 @@ function save(backgroundCommit=false){
   if(readOnly){toast('未保存：原数据受保护');return false}
   const base=record&&typeof record==='object'?record:{};
   const obj=Object.assign({},base,{version:VERSION,courses,settings,prefs,updatedAt:Date.now()});
-  try{localStorage.setItem(KEY,JSON.stringify(obj));record=obj;return true}catch{toast('保存失败：本机存储不可用或已满，当前修改没有保存');return false}
+  try{
+    const current=localStorage.getItem(KEY);
+    if(current!==lastRaw){
+      protect(current,'课程表数据已在其他页面更新或删除，本次修改未保存。请先保留需要的内容，再重新打开课程表读取最新数据。');
+      toast('未保存：课程表数据已变更，请重新打开课程表');return false;
+    }
+    const next=JSON.stringify(obj);
+    localStorage.setItem(KEY,next);lastRaw=next;record=obj;return true;
+  }catch{toast('保存失败：本机存储不可用或已满，当前修改没有保存');return false}
 }
 
 // ---------- 主题 ----------
 function applyTheme(){document.documentElement.dataset.theme=prefs.theme==='dark'?'dark':'light'}
-$('theme').onclick=()=>{if(bgSaving)return;prefs.theme=prefs.theme==='dark'?'light':'dark';applyTheme();if(!readOnly)save()};
+$('theme').onclick=()=>{if(bgSaving)return;const before=prefs;prefs=Object.assign({},prefs,{theme:prefs.theme==='dark'?'light':'dark'});if(!readOnly&&!save())prefs=before;applyTheme()};
 
 // ---------- 渲染 ----------
 function weekStart(){const b=mondayOf(new Date());b.setDate(b.getDate()+weekOffset*7);return b}
@@ -196,14 +206,14 @@ $('bgSave').onclick=async()=>{
   if(bgSaving||!pend)return;
   if(readOnly){toast('未保存：原数据受保护');return}
   const choice=pend,previousPrefs=prefs,previousRecord=record;
-  let previousRaw=null,writtenRaw=null,preferenceFailed=false;
+  const previousRaw=lastRaw;
+  let writtenRaw=null,preferenceFailed=false;
   const controls=[...$('bgOverlay').querySelectorAll('button,input')];
   bgSaving=true;pickGeneration++;controls.forEach(n=>n.disabled=true);
   const commit=()=>{
-    previousRaw=localStorage.getItem(KEY);
     prefs=Object.assign({},previousPrefs,{bgAll:choice.mode,bgAllKey:choice.mode==='custom'?choice.key:'background'});
     if(!save(true)){preferenceFailed=true;throw new Error('preferences not saved')}
-    writtenRaw=JSON.stringify(record);
+    writtenRaw=lastRaw;
   };
   try{
     if(choice.mode==='custom'&&choice.blob)await idbPut('background',choice.blob,commit);
@@ -216,8 +226,10 @@ $('bgSave').onclick=async()=>{
         const current=localStorage.getItem(KEY);
         if(current===writtenRaw){if(previousRaw===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previousRaw)}
         else if(current!==previousRaw)throw new Error('concurrent timetable write');
+        lastRaw=previousRaw;
       }catch{
-        protect(previousRaw,'背景保存中断，课程表记录自动恢复失败。已暂停保存，请保留原始记录后重新检查。');
+        let latest=null;try{latest=localStorage.getItem(KEY)}catch{}
+        protect(latest,'背景保存中断，课程表记录自动恢复失败。已暂停保存，请保留原始记录后重新检查。');
         toast('保存失败：自动恢复未完成');
         bgSaving=false;controls.forEach(n=>n.disabled=false);return;
       }
