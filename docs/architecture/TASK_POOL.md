@@ -34,14 +34,14 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## P2 — duplicate representations
 - [x] Trace/canonicalize identical root/assets images after reference audit (2026-12-02; enforced by static check).
-- [ ] Calendar core duplicate verified identical at `7bb1dbd`; candidate migrates both callers to `apps/calendar/runtime.js` and deletes two inline copies, preserves distinct features, adds guards and browser cross-entrypoint test. CI/review/adoption pending. Product-level convergence remains deferred.
+- [x] Calendar core duplicate verified identical at `7bb1dbd`; #63 adopted canonical `apps/calendar/runtime.js`, removed both inline copies and added guards/browser test. Product-level convergence remains deferred.
 - [ ] Audit remaining standalone pages/templates for copied implementations without erasing standalone contracts; photo-widget migration is complete via #61, not an open migration.
 - [ ] Audit repeated helpers and API/error handling before adding shared abstractions.
 
 ## P3 — enforce boundaries
 - [ ] Add global/import dependency policy after public contracts are documented; review existing PR #1 before duplicating its guardrails.
 - [x] Narrow literal-key ownership/communications order checks adopted via #54.
-- [ ] Add broader storage-owner checks against unauthorized direct writes; thirteen established keys covered on main. Phase 2 candidate extends the same literal matcher to executable inline scripts; fresh CI required. Aliases, computed keys, event attributes, dynamic scripts and generic backup writes remain open.
+- [ ] Extend storage-owner enforcement beyond the 17 established literal keys and calendar photo DB literal; #62 covers executable inline scripts, #63/#64/#67 added established owner and load constraints. Aliases, computed keys, event attributes, dynamic scripts and generic backup writes remain open.
 - [x] Add focused backup import/export contracts for validation, secrets, localStorage rollback, calendar photo Blob round-trip, and rollback failure reporting.
 - [ ] Add CSS ownership/design-token checks after cascade contracts are understood.
 - [ ] Audit MCP proxy dependencies/security and lockfile strategy.
@@ -69,8 +69,18 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 - [x] Desktop/theme/settings boundary audit: verified factory and preview dependencies; candidate migrates statusbar preview read to settings owner and adds load-order/owner guards. Review follow-up pins existing classic script execution modes (not just tag order) and strengthens statusbar API guard. Adopted #64 at main `5862df8`, final main 187/187. Remaining dynamic dependencies separate.
 
-## Phase 3
-- [ ] Theme section owner encapsulation: freeze definitions/APIs, detach data snapshots and persisted save input; preserve public names, JSON fields and owner save/preview behavior. Candidate review/CI pending.
-- [ ] Calendar/backup validation parity: characterize date, Unicode length, ID, createdAt and color validation differences; establish owner record contract and compatibility fixtures before any behavior changes.
-- [ ] Calendar record candidate: owner predicates shared with backup; exact stored schema/keys retained, legacy owner-valid raw restore accepted, owner-invalid restore rejected preflight. Fresh CI and review required. Adapter cross-store atomicity and photo DB duplication remain separate.
-- [ ] Calendar photo store: canonical IndexedDB owner; migrate photo UI/settings, preserve exact raw compensation and fail closed on malformed export. Candidate CI/review pending; no database upgrade or backup scope expansion.
+## Phase 3 — accepted code baseline
+- [x] #65 theme section owner encapsulation: frozen definitions/APIs, detached JSON data snapshots and persisted save input; public names, keys and UI unchanged.
+- [x] #66 calendar/backup validation parity: characterized date, Unicode, ID, createdAt and color differences; owner predicates shared with backup; owner-valid legacy raw restore accepted, owner-invalid rejected before writes. No schema migration.
+- [x] #67 canonical calendar photo IndexedDB owner: both callers migrated, duplicate I/O removed, precise raw compensation, fail-closed malformed export. No DB upgrade or expanded backup scope.
+- [x] Final main `af0939ccba5adbf7f65bd7cb6aabaaafd33f9bcc` post-merge static 47265624760 (15/15), browser 47265624662 (201/201), original logs checked. No production or physical device acceptance.
+
+## Phase 4 — bounded follow-ups within existing task pool
+Use existing P1/P2/P3 items above, not a parallel backlog. Start with a bounded provider/consumer inventory for one domain and validate actual usage before adding or removing interfaces. Preserve protected communications and intentional app differences.
+- [ ] Dependency policy: identify actual global provider/consumer and initialization paths; add narrow positive/negative guardrails only for verified edges. Review historical PR #1 before reusing old rules. Add focused negative fixtures for dynamic database names, privileged rollback misuse and calendar validation-call bypass where enforceable; do not confuse name matching with actual data flow. Evaluate reproducible dependency inventory generation/document consistency checks against real drift before adding tooling.
+- [ ] Theme contract review follow-up: clarify JSON-only input expectations, test toJSON/accessor effects on unknown fields and setItem quota failure; distinguish freezing objects from replacing window properties. Preserve current data/merge precedence.
+- [ ] Calendar record review follow-up: assess local-date validation in historical time-zone skip days (e.g. Pacific/Apia), add cross-zone fixtures before any contract change. Keep invalid legacy backup files intact; do not silently rewrite.
+- [ ] Backup/photo safety review follow-up: audit concurrent restore/normal writes, track attempted writes, consider narrowly scoped coordination; test actual transaction abort, blocked open and failed compensation. Clarify damaged-record rescue guidance without claiming incomplete backups succeed. No crash-safe cross-store atomicity claim. Characterize zero-byte/undecodable photo Blobs (MIME/size alone is not decodability) with compatibility fixtures before tightening acceptance. Audit generic backup writes, runtime caches and the calendar rain adapter/localStorage dual-write failure behavior by domain.
+- [ ] Audit remaining duplicated validation, persistence, helpers and error handling by domain; migrate all real callers and delete replaced code before closure.
+- [ ] CSS: trace actual cascade and selectors before consolidation; maintain mobile appearance and existing intentional scopes.
+- [ ] Historical PR audit: compare actual content with current main; retain evidence, do not mass close or resurrect superseded implementations. Audit MCP proxy dependencies/lockfile and GitHub Actions Node.js 20 deprecation separately.

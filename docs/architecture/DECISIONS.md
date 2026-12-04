@@ -78,8 +78,8 @@
 - 不做按会话懒加载（第二阶段再议）。
 - 不碰其他域的存储。
 
-## ADR — Incremental static architecture enforcement (candidate)
-- Status: Proposed on architecture reconciliation branch, 2026-12-03.
+## ADR — Incremental static architecture enforcement (adopted #54)
+- Status: Adopted on main via #54; later refinements below.
 - Reuse `scripts/check-architecture.mjs`; no parallel checker or root build dependency. Integrate current-main image checks with all-page literal references and established owner/bridge constraints from PR #9/#1.
 - Keep enforcement narrow and test both valid fixtures and intentional failures. Regex-based literal checks do not establish full dependency or storage data-flow correctness; extend with AST only when actual gaps justify the tooling.
 
@@ -89,23 +89,23 @@
 - AGENT_GUIDE.md is the normative guide; AGENTS.md and Copilot instructions direct agents to it. Existing inventories retain factual ownership and compatibility information.
 - Adopt the validated single checker and both all-branch workflows independently of photo-widget tests. Required GitHub status checks are an administrative setting, not established by YAML alone. Preserve photos test checkpoint and follow up in a separate PR. No runtime/data changes in adoption.
 
-## Phase 2 guardrail refinement — executable inline storage writes (candidate)
+## Phase 2 guardrail refinement — executable inline storage writes (adopted #62)
 - Decision: use the existing literal-key owner matcher for both external JS and executable inline script bodies detected by the existing parser. Keep the same owner map and exclusions. Do not create another checker or broaden runtime behavior.
 - Scope: established thirteen keys only; this is still a source-text rule, not AST or runtime security. Event attributes, aliases, computed keys, dynamic JS and privileged backup coordination require separate evidence and tests.
-- Status: proposed on isolated branch; only adopted after latest CI and authorized merge. Rollback is revert of checker/fixture/doc commit; no persisted data migration.
+- Status: adopted via #62; current owner map subsequently expanded via #63/#64. Rollback is revert of checker/fixture/doc commit; no persisted data migration.
 
-## Calendar common core extraction (candidate)
+## Calendar common core extraction (adopted #63)
 - Decision: extract the two byte-identical inline calendar cores unchanged into one domain runtime. Preserve distinct entrypoints, markup, CSS, photo-storage and photo-contrast behavior; no product convergence.
 - Consequence: no storage/schema/global or adapter changes. Enforce canonical runtime reference and three core key literals/owners with fixtures. Test inter-entrypoint event creation/editing and existing photo/storage contracts. Revert candidate to restore previous exact inline scripts if necessary.
 
-## Status-bar preview owner boundary (candidate)
+## Status-bar preview owner boundary (adopted #64)
 - Use existing settings statusShown read semantics via a frozen single-method boolean API. Theme preview does not parse or write the key. Preserve fallback, UI and persisted schema. Enforce literal owner and actual selected shell script order; no broader API redesign. Revert isolated candidate to roll back; no user-data migration.
 
-## Theme section owner encapsulation (phase 3 candidate)
+## Theme section owner encapsulation (adopted #65)
 - Keep existing public names and shape; expose immutable definitions and detached persisted JSON snapshots. Serialize/validate once for save, publish the parsed persisted record only after successful storage write. Retain unknown JSON fields with prior precedence. No schema migration or new abstraction layer. Test mutable inputs, snapshot isolation, failed serialization and existing preview/import behavior. Revert isolated candidate to roll back.
 
-## Calendar validation ownership (phase 3 candidate)
+## Calendar validation ownership (adopted #66)
 - Use existing runtime date/record acceptance as canonical backup preflight; do not impose UI editing/normalization limits on raw restore. In particular accept legacy owner-valid caption strings and years 0001–0099, reject owner-invalid empty ID/createdAt/color before writes. No user data migration, key or backup envelope change; retained raw values and UI behavior. Pure classic-script contract; guard mode/order and fail closed if absent. Roll back via isolated PR revert.
 
-## Calendar photo store ownership (candidate)
+## Calendar photo store ownership (adopted #67)
 - One owner for existing database v1, images/background; no migration. Expose normal validated save/clear/readRaw and explicitly privileged restoreRawForRollback; distinguish absent records from stored malformed values including undefined with a presence/value snapshot. Await transaction completion and reject blocked opens. Existing UI protection, Blob encoding, backup preflight/confirmation/compensation remain with callers. Keep snow-only entrypoint independent. Revert isolated PR to roll back.

@@ -1,10 +1,10 @@
 # Architecture map — 2026-11-29 baseline
 
-Original baseline: `fix/first-round-bugfix-2026-11-29` / `b708386`. Reconciled main snapshot: `b26957f2` (2026-12-03). Evidence only; not target design.
+Original baseline: `fix/first-round-bugfix-2026-11-29` / `b708386`. Reconciled main snapshot for phase 3 owners and shell script order: `af0939ccba5adbf7f65bd7cb6aabaaafd33f9bcc` (2026-12-04); other inventory rows retain their earlier audit scope. Evidence only; not target design.
 
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
-- Main script order: `kk-knowledge`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `schedule-widget`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
+- Main script order: `kk-knowledge`, `apps/schedule/record`, `apps/calendar/record`, `apps/calendar/photo-store`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `schedule-widget`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
 - Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `schedule.html`, `widgets/*.html`.
 - `mcp-proxy/` is a separate Node >=18 service.
 
@@ -17,10 +17,10 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | Main API configuration | `app.js` (owner), `settings.js` (UI/restore coordination) |
 | Settings/backup/logging | `settings.js` |
 | MCP/knowledge | `mcp.js`, `kk-knowledge.js` |
-| Standalone calendar | `apps/calendar/runtime.js` shared core candidate; `calendar.html`, `calendar-snow.html` remain distinct entrypoints; photo background/contrast stays in `calendar.html` |
+| Standalone calendar | `apps/calendar/runtime.js` shared core; `apps/calendar/record.js` canonical pure record contract; `apps/calendar/photo-store.js` photo IndexedDB owner; `calendar.html`, `calendar-snow.html` distinct entrypoints; photo UI/contrast stays in `calendar.html` |
 | Standalone tarot/theater/notes | `tarot.html`, `theater.html`, `notes-demo.*` |
-| Standalone timetable | `schedule.html`, `schedule.js`, `schedule.css`; `schedule-widget.js` is a read-only desktop consumer |
-| Standalone widgets | `widgets/*.html` and `widgets/index.html` preview |
+| Standalone timetable | `schedule.html`, `schedule.js`, `schedule.css`, `apps/schedule/record.js` (shared record contract); `schedule-widget.js` is a read-only desktop consumer |
+| Standalone widgets | `widgets/*.html` and `widgets/index.html` preview; `widgets/photo-widget-runtime.js` owns shared pw/pl/dc behavior |
 | Shared document parsing | `docx-reader.js` |
 | Character/prompt data | `profiles.js`, `masks.js`, `wardrobe.js`, `worldbook.js`, `memory.js` |
 | Navigation/chat helpers | `nav.js`, `chat-tools.js` |
@@ -33,7 +33,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 - `profiles.js` consumes `snowRefEditor` from `masks.js`, but profiles loads first; verify call timing.
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
 - `desktop.js` owns desktop layout persistence; `widgets-ins.js` supplies widget factories.
-- `theme.js` owns theme persistence; `theme-parts.js` uses its global CSS owner API.
+- `theme.js` owns global CSS persistence; `theme-parts.js` owns section records and complete-theme sets; `css-presets.js` owns CSS presets. `theme-parts.js` uses the global CSS owner API, exposes frozen definitions/APIs and detached JSON data snapshots. `theme-preview.js` reads statusbar visibility through the settings-owned API.
 - `worldbook.js`, `memory.js` and `wardrobe.js` use `snowfallCommRead` instead of direct communications state.
 - `app.js` coordinates communications startup/persistence and backup; `comm-idb.js` implements full-history IndexedDB I/O and snapshot helpers. The read bridge does not own writes.
 
@@ -50,13 +50,15 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | `snowfall-char-profiles-v1`, `snowfall-masks-v1` | `profiles.js`, `masks.js` |
 | `snowfall-music-v1`, `snowfall-mcp-v1`, `snowfall-api-presets-v1` | respective modules; secret audit |
 | `snowfall-errorlog-v1`, `snowfall-time-v1` | `settings.js` |
-| `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `css-presets.js`, `theme-parts.js` |
+| `snowfall-css-presets-v1` | `css-presets.js` |
+| `snowfall-theme-sets-v1` | `theme-parts.js` |
 | `little-phone-beauty-v1` | `theme.js`; theme-parts uses owner API |
 | `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
 | `snowfall-app-timetable-v1`, legacy `timetable.v1` | `schedule.js` writes new key only; schedule widget reads new key |
 | IndexedDB `snowfall-schedule-bg-v1` / `images` | `schedule.js`; legacy `grid` and current `background` records |
-| `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `apps/calendar/runtime.js` (both pages); preferences also read by `desktop.js` |
-| `snowfall-statusbar-v1` | `settings.js` owns normal writes and reads; `theme-preview.js` uses read-only `snowStatusBar.isShown()` (candidate) |
+| `schedule.calendar.v1`, `schedule.calendar.preferences.v1`, `schedule.reminded.date` | `apps/calendar/runtime.js` (both pages); record acceptance shared with backup via `apps/calendar/record.js`; preferences also read by `desktop.js` |
+| IndexedDB `snowfall-calendar-photo-v1` / `images` / `background` | `apps/calendar/photo-store.js`; photo UI and privileged settings restore/rollback use owner API |
+| `snowfall-statusbar-v1` | `settings.js` owns normal writes and reads; `theme-preview.js` uses read-only `snowStatusBar.isShown()` |
 | `rain_theater_studio_v1`, `snowfall-theater-char-v1` | `theater.html` |
 | `tarot_history_v1`, `tarot_daily_v1`, `tarot_flip_v1`, `tarot_spreads_v1`, `tarot_interp_v1` | `tarot.html` |
 | `nwText`, `nwColor` | `widgets/nw.html` |
