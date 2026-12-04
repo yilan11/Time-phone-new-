@@ -93,8 +93,29 @@ const owners = new Map([
   ...['schedule.calendar.v1','schedule.calendar.preferences.v1','schedule.reminded.date'].map(key => [key, calendarRuntime]),
   ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
 ]);
-function checkStorageWrites(source, from) {
+// Selected literal API references and current call shapes; not an AST, scope or
+// data-flow analysis. Keep unrelated APIs (e.g. main API rollback) independent.
+const calendarRecordConsumers = new Set([calendarContract, calendarRuntime, 'settings.js']);
+const calendarPhotoConsumers = new Set([calendarPhotoStore, 'calendar.html', 'settings.js']);
+const photoStoreMethods = ['readRaw', 'validBlob', 'save', 'clear'];
+function hasPhotoStoreCalls(source, methods) {
+  const alias = source.match(/\bconst\s+([A-Za-z_]\w*)\s*=\s*window\s*\.\s*snowfallCalendarPhotoStore\b/)?.[1];
+  const receiver = alias
+    ? '(?:window\\s*\\.\\s*snowfallCalendarPhotoStore|' + alias + ')'
+    : 'window\\s*\\.\\s*snowfallCalendarPhotoStore';
+  return methods.every(method => new RegExp('\\b' + receiver + '\\s*(?:\\?\\.|\\.)\\s*' + method + '\\s*\\(').test(source));
+}
+function checkSourceContracts(source, from) {
   if (/^(?:tests|scripts|vendor|mcp-proxy)\//.test(from)) return;
+  if (!calendarRecordConsumers.has(from) && /\bsnowfallCalendarRecord\b/.test(source)) {
+    errors.push('calendar record API reference outside registered consumers: ' + from);
+  }
+  if (!calendarPhotoConsumers.has(from) && /\bsnowfallCalendarPhotoStore\b/.test(source)) {
+    errors.push('calendar photo API reference outside registered consumers: ' + from);
+  }
+  if (from === 'calendar.html' && /\brestoreRawForRollback\b/.test(source)) {
+    errors.push('calendar photo UI must not reference privileged raw rollback: ' + from);
+  }
   if (from !== calendarPhotoStore && source.includes('snowfall-calendar-photo-v1')) errors.push('calendar photo database literal belongs to '+calendarPhotoStore+': '+from);
   for (const m of source.matchAll(/\blocalStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*(['"])([^'"]+)\1/g)) {
     const owner = owners.get(m[2]);
@@ -126,7 +147,7 @@ for (const file of files) {
   htmlCount++;
   const source = readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   let photoScriptCount = 0;
-  let photoStoreLoaded = false, photoStoreConsumer = false;
+  let photoStoreLoaded = false, photoStoreConsumer = false, photoStoreCalls = false;
   // Strip script/style bodies before inspecting markup; strings inside JavaScript
   // are not literal HTML resources. Dynamic templates remain a browser concern.
   const markup = source
@@ -147,10 +168,11 @@ for (const file of files) {
       if (!attrs.has('src') && jsTypes.has(type)) {
         if (from === 'calendar.html' && /\bwindow\s*\.\s*snowfallCalendarPhotoStore\b/.test(body)) {
           photoStoreConsumer = true;
+          if (hasPhotoStoreCalls(body, photoStoreMethods)) photoStoreCalls = true;
           if (!photoStoreLoaded) errors.push('calendar photo owner must load before inline consumer');
         }
         inlineCount++;
-        checkStorageWrites(body, from);
+        checkSourceContracts(body, from);
         if (calendarPages.includes(from) && /\b(?:schedule\.calendar\.v1|schedule\.calendar\.preferences\.v1|schedule\.reminded\.date)\b/.test(body)) {
           errors.push('calendar core keys must remain in canonical runtime: ' + from);
         }
@@ -191,6 +213,8 @@ for (const file of files) {
     if (attrs.has('style')) checkCss(attrs.get('style'), from);
   }
   if (from === 'calendar.html' && !photoStoreConsumer) errors.push('calendar photo page must use canonical snowfallCalendarPhotoStore');
+  if (from === 'calendar.html' && !photoStoreCalls) errors.push('calendar photo page must call canonical readRaw, validBlob, save and clear');
+  if (from !== 'calendar.html' && from !== 'index.html' && pageScripts.includes(calendarPhotoStore)) errors.push('calendar photo store loaded outside registered entrypoints: ' + from);
   if (photoPages.has(from) && photoScriptCount !== 1) errors.push('photo widget must have exactly one executable script in ' + from);
   if (new Set(pageScripts).size !== pageScripts.length) errors.push('duplicate script reference in ' + from);
   scriptsByPage.set(from, pageScripts);
@@ -208,7 +232,7 @@ requireScriptMode('index.html',calendarPhotoStore,'defer');
 if((scriptsByPage.get('calendar-snow.html')||[]).includes(calendarPhotoStore)) errors.push('snow calendar must not load photo store');
 const photoShell=scriptsByPage.get('index.html')||[];
 if(photoShell.indexOf(calendarPhotoStore)<0||photoShell.indexOf('settings.js')<=photoShell.indexOf(calendarPhotoStore)) errors.push('script order in index.html must be '+calendarPhotoStore+' -> settings.js');
-if(!paths.has('settings.js')||!/\bwindow\s*\.\s*snowfallCalendarPhotoStore\b/.test(textOf('settings.js'))) errors.push('settings.js must use canonical snowfallCalendarPhotoStore');
+if (!paths.has('settings.js') || !hasPhotoStoreCalls(textOf('settings.js'), [...photoStoreMethods, 'restoreRawForRollback'])) errors.push('settings.js must use canonical snowfallCalendarPhotoStore normal operations and privileged rollback');
 if(!paths.has(calendarPhotoStore)||!textOf(calendarPhotoStore).includes('snowfall-calendar-photo-v1')||!/\bwindow\s*\.\s*snowfallCalendarPhotoStore\s*=\s*Object\s*\.\s*freeze\s*\(/.test(textOf(calendarPhotoStore))) errors.push('missing frozen canonical snowfallCalendarPhotoStore');
 for (const [page,consumer,mode] of [...calendarPages.map(page=>[page,calendarRuntime,'sync']),['index.html','settings.js','defer']]) {
   const scripts=scriptsByPage.get(page)||[];
@@ -219,6 +243,27 @@ for (const [page,consumer,mode] of [...calendarPages.map(page=>[page,calendarRun
   if(!paths.has(consumer)||!/\bsnowfallCalendarRecord\b/.test(textOf(consumer))){
     errors.push(consumer+' must use canonical snowfallCalendarRecord');
   }
+}
+// Verify the established runtime binding and validation call sites, rather
+// than just a mention of the global. Browser contracts cover behavior.
+const runtimeSource = paths.has(calendarRuntime) ? textOf(calendarRuntime) : '';
+const runtimeBinding = runtimeSource.match(/\bconst\s*\{([^{}]+)\}\s*=\s*window\s*\.\s*snowfallCalendarRecord\b/);
+const runtimeNames = (runtimeBinding?.[1] || '').split(',').map(name => name.trim());
+if (!['validEvents','validPrefs','validReminder'].every(name => runtimeNames.includes(name)) ||
+    !/\breadData\s*\(\s*EVENT_KEY\s*,\s*validEvents\s*,/.test(runtimeSource) ||
+    !/\breadData\s*\(\s*PREF_KEY\s*,\s*validPrefs\s*,/.test(runtimeSource) ||
+    !/\bvalidReminder\s*\(/.test(runtimeSource)) {
+  errors.push('calendar runtime must bind and use canonical event, preference and reminder validators');
+}
+const calendarBackupSource = paths.has('settings.js') ? textOf('settings.js') : '';
+for (const [key, method] of [
+  ['schedule.calendar.v1', 'validEvents'],
+  ['schedule.calendar.preferences.v1', 'validPrefs'],
+  ['schedule.reminded.date', 'validReminder']
+]) {
+  const literalKey = key.replaceAll('.', '\\.');
+  const branch = new RegExp("\\bif\\s*\\(\\s*k\\s*===\\s*(['\"])" + literalKey + "\\1\\s*\\)\\s*return\\s+Boolean\\s*\\(\\s*window\\s*\\.\\s*snowfallCalendarRecord\\s*(?:\\?\\.|\\.)\\s*" + method + "\\s*\\(");
+  if (!branch.test(calendarBackupSource)) errors.push('calendar backup preflight must delegate ' + key + ' to ' + method);
 }
 if(!paths.has(calendarContract)||!/\bwindow\s*\.\s*snowfallCalendarRecord\s*=\s*Object\s*\.\s*freeze\s*\(/.test(textOf(calendarContract))){
   errors.push('missing frozen canonical snowfallCalendarRecord');
@@ -239,7 +284,7 @@ for (const path of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
 report('JavaScript syntax checked: ' + jsCount + ' files; inline scripts: ' + inlineCount);
 
 for (const file of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
-  checkStorageWrites(readFileSync(file, 'utf8'), relativePath(file));
+  checkSourceContracts(readFileSync(file, 'utf8'), relativePath(file));
 }
 for (const [key, owner] of owners) {
   const declaration = key === timetableKey ? timetableContract : owner;

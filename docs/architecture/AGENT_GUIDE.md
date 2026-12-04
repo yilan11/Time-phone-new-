@@ -76,6 +76,8 @@ This document is the operational architecture contract for humans and AI agents 
 
 #67：`apps/calendar/photo-store.js`（冻结的 snowfallCalendarPhotoStore）独占现有日历图片数据库 I/O；仅照片日历与 settings 使用，snow-only 入口不加载。普通写入走 save/clear，readRaw 返回 presence/value 快照；restoreRawForRollback 仅用于备份协调者原始数据补偿。检查器约束字面数据库名、已登记依赖加载顺序/模式及接口引用；不证明动态数据库名或特权方法的全部调用方。数据库版本、记录键及备份 v1 envelope 不变。补偿不等于跨标签页或跨存储原子事务。
 
+第四阶段候选（本批未验收前不视为 main 门禁）：在现有检查器中约束日历 record 与 photo-store 已登记的字面 API 引用、照片 store 加载入口，以及实际 runtime validator 解构/readData/reminder 调用形态、settings 三个 key 的校验委托和正常/特权照片方法调用形态。照片 UI 不得引用 raw rollback；主文字 API 同名方法不受此日历规则限制。此处只匹配已核实的源代码形态（含简单 const alias）；不能证明注释/字符串、死代码、动态属性、计算名、任意别名或运行时调用路径的语义。改变调用形态需同步检查器与正反例，不新增并行检查器。
+
 这些是有限的文本规则，不是完整 AST 或数据流分析。动态 URL/srcset、DOM 选择器、计算键、别名、备份通用写入、完整依赖图/循环、目录归属、CSS 作用域仍需契约测试与审查。所有新增功能必须遵守这些人工规范，不能因 CI 未覆盖就绕开。逐步将已验证的规则机器化，必须保留正反例测试，不降低已有检查。
 
 ## 1. Product and runtime shape

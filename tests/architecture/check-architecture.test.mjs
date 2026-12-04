@@ -17,7 +17,7 @@ function runFixture(changes = {}) {
     'styles.css': '/* url(missing.svg) */ @import "nested.css"; .x { background: url(asset.svg); }',
     'nested.css': '', 'asset.svg': '<svg/>',
     'app.js': 'const API_CONFIG_KEY="little-phone-api-v1"; window.snowfallApiConfig={restoreRaw(){},restoreRawForRollback(){}};',
-    'settings.js': 'window.snowfallCalendarPhotoStore.readRaw(); window.snowfallCalendarRecord.validEvents([]); window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY="snowfall-statusbar-v1"; window.snowStatusBar=Object.freeze({isShown:()=>true});',
+    'settings.js': 'const calendarPhotoStore=window.snowfallCalendarPhotoStore; calendarPhotoStore.readRaw(); calendarPhotoStore.validBlob(null); calendarPhotoStore.save(null); calendarPhotoStore.clear(); calendarPhotoStore.restoreRawForRollback(null); function validBackup(k,v){if(k==="schedule.calendar.v1")return Boolean(window.snowfallCalendarRecord?.validEvents(v));if(k==="schedule.calendar.preferences.v1")return Boolean(window.snowfallCalendarRecord?.validPrefs(v));if(k==="schedule.reminded.date")return Boolean(window.snowfallCalendarRecord?.validReminder(v));} window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY="snowfall-statusbar-v1"; window.snowStatusBar=Object.freeze({isShown:()=>true});',
     'apps/schedule/record.js': 'window.snowfallTimetableRecord={key:"snowfall-app-timetable-v1"};',
     'schedule.html': shell(['apps/schedule/record.js','schedule.js']),
     'schedule.js': 'const KEY=window.snowfallTimetableRecord.key;',
@@ -34,11 +34,11 @@ function runFixture(changes = {}) {
     'widgets/pl.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="pl"></script>',
     'widgets/dc.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="dc"></script>',
     'widgets/photo-widget-runtime.js': 'const keys=["pwImg1","pwImg2","pwName1","pwName2","plImg1","plImg2","plTxt","dcImg1","dcImg2"];',
-    'calendar.html': '<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script><script src="apps/calendar/photo-store.js"></script><script>window.snowfallCalendarPhotoStore.readRaw();</script>',
+    'calendar.html': '<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script><script src="apps/calendar/photo-store.js"></script><script>const photoStore=window.snowfallCalendarPhotoStore; photoStore.readRaw(); photoStore.validBlob(null); photoStore.save(null); photoStore.clear();</script>',
     'apps/calendar/photo-store.js': 'const DB="snowfall-calendar-photo-v1"; window.snowfallCalendarPhotoStore=Object.freeze({readRaw:()=>null});',
     'calendar-snow.html': '<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script>',
     'apps/calendar/record.js': 'window.snowfallCalendarRecord=Object.freeze({validEvents:()=>true});',
-    'apps/calendar/runtime.js': 'window.snowfallCalendarRecord.validEvents([]); const keys=["schedule.calendar.v1","schedule.calendar.preferences.v1","schedule.reminded.date"];',
+    'apps/calendar/runtime.js': 'const {validEvents,validPrefs,validReminder}=window.snowfallCalendarRecord; const EVENT_KEY="schedule.calendar.v1", PREF_KEY="schedule.calendar.preferences.v1", REMIND_KEY="schedule.reminded.date"; readData(EVENT_KEY,validEvents,[]); readData(PREF_KEY,validPrefs,{}); validReminder("");',
     ...changes
   };
   try {
@@ -212,4 +212,39 @@ test('calendar photo database has one owner and only intended entrypoint consume
  });
  assert.equal(r.status,1,r.output);
  for(const message of ['calendar photo owner must load before inline consumer','calendar photo database literal belongs to apps/calendar/photo-store.js: calendar.html','calendar photo database literal belongs to apps/calendar/photo-store.js: other.js','snow calendar must not load photo store','script order in index.html must be apps/calendar/photo-store.js -> settings.js'])assert.ok(r.output.includes(message),r.output);
+});
+
+test('calendar validator name mentions and swapped backup predicates do not satisfy call-shape guards',()=>{
+ const r=runFixture({
+   'apps/calendar/runtime.js':'const {validEvents,validPrefs,validReminder}=window.snowfallCalendarRecord; const keys=["schedule.calendar.v1","schedule.calendar.preferences.v1","schedule.reminded.date"];',
+   'settings.js':'const calendarPhotoStore=window.snowfallCalendarPhotoStore; calendarPhotoStore.readRaw(); calendarPhotoStore.validBlob(null); calendarPhotoStore.save(null); calendarPhotoStore.clear(); calendarPhotoStore.restoreRawForRollback(null); function check(k,v){if(k==="schedule.calendar.v1")return Boolean(window.snowfallCalendarRecord.validPrefs(v));if(k==="schedule.calendar.preferences.v1")return Boolean(window.snowfallCalendarRecord.validEvents(v));if(k==="schedule.reminded.date")return true;} window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY="snowfall-statusbar-v1"; window.snowStatusBar=Object.freeze({isShown:()=>true});'
+ });
+ assert.equal(r.status,1,r.output);
+ for(const message of ['calendar runtime must bind and use canonical event, preference and reminder validators','calendar backup preflight must delegate schedule.calendar.v1 to validEvents','calendar backup preflight must delegate schedule.calendar.preferences.v1 to validPrefs','calendar backup preflight must delegate schedule.reminded.date to validReminder']) assert.ok(r.output.includes(message),r.output);
+});
+
+test('calendar photo name-only references, raw rollback in UI and unregistered consumers fail',()=>{
+ const r=runFixture({
+   'calendar.html':'<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script><script src="apps/calendar/photo-store.js"></script><script>const photoStore=window.snowfallCalendarPhotoStore; photoStore.restoreRawForRollback({present:false});</script>',
+   'other.js':'window.snowfallCalendarPhotoStore.readRaw(); window.snowfallCalendarRecord.validEvents([]);',
+   'pages/tool.html':'<script src="../apps/calendar/photo-store.js"></script><script>window.snowfallCalendarPhotoStore.clear();</script>'
+ });
+ assert.equal(r.status,1,r.output);
+ for(const message of ['calendar photo page must call canonical readRaw, validBlob, save and clear','calendar photo UI must not reference privileged raw rollback: calendar.html','calendar photo API reference outside registered consumers: other.js','calendar record API reference outside registered consumers: other.js','calendar photo API reference outside registered consumers: pages/tool.html','calendar photo store loaded outside registered entrypoints: pages/tool.html']) assert.ok(r.output.includes(message),r.output);
+});
+
+test('calendar backup cannot replace photo owner operations with a name-only reference',()=>{
+ const r=runFixture({
+   'settings.js':'const calendarPhotoStore=window.snowfallCalendarPhotoStore; function check(k,v){if(k==="schedule.calendar.v1")return Boolean(window.snowfallCalendarRecord.validEvents(v));if(k==="schedule.calendar.preferences.v1")return Boolean(window.snowfallCalendarRecord.validPrefs(v));if(k==="schedule.reminded.date")return Boolean(window.snowfallCalendarRecord.validReminder(v));} window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY="snowfall-statusbar-v1"; window.snowStatusBar=Object.freeze({isShown:()=>true});'
+ });
+ assert.equal(r.status,1,r.output);
+ assert.ok(r.output.includes('settings.js must use canonical snowfallCalendarPhotoStore normal operations and privileged rollback'),r.output);
+});
+
+test('unrelated owner rollback API and inert data are not calendar API consumers',()=>{
+ const r=runFixture({
+   'other.js':'window.snowfallApiConfig.restoreRawForRollback(null);',
+   'pages/tool.html':'<script type="application/json">{"api":"snowfallCalendarPhotoStore","operation":"restoreRawForRollback"}</script>'
+ });
+ assert.equal(r.status,0,r.output);
 });
