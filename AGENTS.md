@@ -38,8 +38,13 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 6. Review the diff for accidental protected-scope changes, dead code, duplicate implementations and unrelated formatting.
 7. Update `TASK_POOL.md` and `PROGRESS.md` with evidence, commit the work, and leave `main` untouched unless explicitly requested.
 
-## Current high-priority work
-Follow `docs/architecture/TASK_POOL.md` and `PROGRESS.md`; do not invent a parallel backlog. Phase 1 main `7bb1dbde5492898d9ef1bfa07e5c7c327893593e` passed architecture 47138705036 and browser 47138704801 (182/182). PRs #55/#58/#59/#60/#61 are adopted, including canonical timetable record, stale-save protection, widget-fit CSS consolidation and the three-page photo runtime. Do not revive the old photo scripts, CSS overlay or stale alternatives. Production parity is not implied by main adoption. Phases 2 and 3 are adopted (#62–#67). Final phase 3 main `af0939ccba5adbf7f65bd7cb6aabaaafd33f9bcc` passed architecture 47265624760 (15/15 checker fixtures) and browser 47265624662 (201/201), verified from post-merge job logs. Use the canonical calendar runtime, record validator and photo store in `apps/calendar/`; do not restore duplicate implementations. Phase 4: follow the existing TASK_POOL for bounded dependency, duplication, storage safety and CSS audits. No schema rewrite from inventory alone.
+## 当前基线与新功能入口
+
+第四阶段集中治理已收尾。功能开发从当前 `main` 建分支；本轮验收版本及 CI 证据见[交接记录](docs/architecture/PROGRESS.md#phase-4-handoff)。
+
+1. 修改已有功能，先从[模块地图](docs/architecture/ARCHITECTURE_MAP.md)找到所有者，查清调用方和存储键。
+2. 新增功能，按[开发指南](docs/architecture/AGENT_GUIDE.md)确定目录、公开接口、样式范围与测试。新增独立网页 App 可从[制作说明与可复制指令](app-templates/README.md)和[空白 HTML](app-templates/html-app-template.html)起步。
+3. 具体需求、缺陷或兼容性风险涉及历史模块时，从[维护任务池](docs/architecture/TASK_POOL.md#phase-4-maintenance)选取有关事项，沿用独立审查与 CI 门禁。
 
 ## Completion report
 For each task, report: branch and commit, files changed, behavior changed, tests actually run and results, tests not run and why, migration/rollback risks, and remaining tasks.

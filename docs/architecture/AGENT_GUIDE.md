@@ -76,7 +76,7 @@ This document is the operational architecture contract for humans and AI agents 
 
 #67：`apps/calendar/photo-store.js`（冻结的 snowfallCalendarPhotoStore）独占现有日历图片数据库 I/O；仅照片日历与 settings 使用，snow-only 入口不加载。普通写入走 save/clear，readRaw 返回 presence/value 快照；restoreRawForRollback 仅用于备份协调者原始数据补偿。检查器约束字面数据库名、已登记依赖加载顺序/模式及接口引用；不证明动态数据库名或特权方法的全部调用方。数据库版本、记录键及备份 v1 envelope 不变。补偿不等于跨标签页或跨存储原子事务。
 
-第四阶段候选（本批未验收前不视为 main 门禁）：在现有检查器中约束可识别的 window/globalThis 日历 API 引用（点号/简单未转义字符串下标）、照片 store 入口及当前 const alias 调用形态。有限词法扫描区分注释、普通字符串、模板文本和常见正则文本；模板插值仍作为代码检查。照片 UI 禁止所识别的照片 store 接收者引用 raw rollback，无关对象的同名方法不受限制。校验当前 runtime 的解构、事件/偏好 readData 参数、adapter 与 localStorage 两条 reminder 校验参数，以及 settings 三个 key 的实际 v/v/raw 委托；照片正常/特权方法检查已登记接收者与参数形态。不是完整 JS 解析器或作用域/数据流分析：斜杠语义识别有限，不证明任意别名、计算属性、转义标识符、死代码或运行时调用路径。原有字面存储所有权门禁保持不变。改变调用形态需同步检查器与正反例，不新增并行检查器。
+已在 #69 合入的日历门禁：在现有检查器中约束可识别的 window/globalThis 日历 API 引用（点号/简单未转义字符串下标）、照片 store 入口及当前 const alias 调用形态。有限词法扫描区分注释、普通字符串、模板文本和常见正则文本；模板插值仍作为代码检查。照片 UI 禁止所识别的照片 store 接收者引用 raw rollback，无关对象的同名方法不受限制。校验当前 runtime 的解构、事件/偏好 readData 参数、adapter 与 localStorage 两条 reminder 校验参数，以及 settings 三个 key 的实际 v/v/raw 委托；照片正常/特权方法检查已登记接收者与参数形态。不是完整 JS 解析器或作用域/数据流分析：斜杠语义识别有限，不证明任意别名、计算属性、转义标识符、死代码或运行时调用路径。原有字面存储所有权门禁保持不变。改变调用形态需同步检查器与正反例，不新增并行检查器。
 
 这些是有限的文本规则，不是完整 AST 或数据流分析。动态 URL/srcset、DOM 选择器、计算键、别名、备份通用写入、完整依赖图/循环、目录归属、CSS 作用域仍需契约测试与审查。所有新增功能必须遵守这些人工规范，不能因 CI 未覆盖就绕开。逐步将已验证的规则机器化，必须保留正反例测试，不降低已有检查。
 
@@ -189,17 +189,9 @@ Parallelize only work with clear file and ownership boundaries. Before delegatin
 
 Do not allow multiple agents to independently change the same storage owner, public interface, shared CSS contract or architecture decision. Integrate by reviewing commits and tests, not by concatenating competing implementations.
 
-## 9. Current execution order
+## 9. Feature work after the phase 4 handoff
 
-Use `TASK_POOL.md` as the authoritative backlog. The current safe sequence is:
-1. Adopt this guide and existing tested CI guardrails into main before independent feature work; enforce required checks in repository settings.
-2. Complete generated inventories for HTML script/style/iframe/local-asset references, storage read/write sites, global providers/consumers, and selectors/templates/CSS. `DEPENDENCY_INVENTORY.md` is a verified first-pass map, not yet exhaustive.
-3. Establish schema, migration, malformed-data, API-config and backup import/export contract tests before changing persisted-state boundaries.
-4. Resolve remaining generic backup restore seams (the main API owner apply/rollback integration is already adopted) through owner APIs and explicit compatibility tests.
-5. Continue duplicate implementation audits only where evidence shows identical behavior; preserve standalone contracts and delete replaced code only after caller migration.
-6. Add enforceable reference, storage-owner, global-interface and selector rules to CI only after their inventories are validated.
-
-Do not skip ahead to a storage rewrite because the duplication looks obvious.
+Use the placement table and delivery checklist above for each new feature. For changes to existing behavior, start with the owning module and its actual callers. The [maintenance backlog](TASK_POOL.md#phase-4-maintenance) tracks open work on dependency inventories, storage safety, duplicated implementations and CSS boundaries. Scope any related maintenance to the change or verified risk. Before changing a storage boundary, establish compatibility tests. Before tightening a static rule, verify its callers and add positive and negative fixtures.
 
 ## 10. Required handoff format
 
