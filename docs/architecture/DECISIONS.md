@@ -109,3 +109,7 @@
 
 ## Calendar photo store ownership (adopted #67)
 - One owner for existing database v1, images/background; no migration. Expose normal validated save/clear/readRaw and explicitly privileged restoreRawForRollback; distinguish absent records from stored malformed values including undefined with a presence/value snapshot. Await transaction completion and reject blocked opens. Existing UI protection, Blob encoding, backup preflight/confirmation/compensation remain with callers. Keep snow-only entrypoint independent. Revert isolated PR to roll back.
+
+## Theme preset commit boundary (Phase 4 candidate)
+- Existing theme-parts.js owns preset storage. Keep load/read cache private and use a detached JSON editing draft for create/rename/delete. Only publish successful storeSets writes and refresh the list after success. Failed writes must not become visible or leak into a later unrelated successful write. Keep the existing schema, limits, UI and unknown fields.
+- Separate from public section save (#70), desktop theme backup parity and validation of invalid draft values. No cross-tab atomicity claim. Reconcile isolated candidate against the accepted main and rerun CI before review/merge.

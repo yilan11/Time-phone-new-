@@ -72,7 +72,7 @@ This document is the operational architecture contract for humans and AI agents 
 
 #63、#66：两个独立日历入口共用 `apps/calendar/runtime.js`；`apps/calendar/record.js`（冻结的 snowfallCalendarRecord）在两入口以 classic 同步方式先于 runtime 加载，在主壳以 classic defer 先于 settings 加载。记录接受条件以领域契约为准；UI 编辑限制不是备份原值的校验规则。禁止恢复重复内联核心或独立的备份日期/记录校验。
 
-#64、#65：settings.js 是状态栏正常读写所有者；主题预览使用冻结的只读 `snowStatusBar.isShown()`。主题分区固定定义与现有公开 API 冻结，data() 返回独立 JSON 快照，保存后才发布脱离调用方引用的持久化记录。消费者不得依赖可变内部引用。检查器约束已登记依赖的加载顺序和 classic 执行模式，拒绝不兼容的 async、module、nomodule 或非执行 type 等变更；不声称静态证明所有公开接口均不可替换。
+#64、#65：settings.js 是状态栏正常读写所有者；主题预览使用冻结的只读 `snowStatusBar.isShown()`。主题分区固定定义与现有公开 API 冻结，data() 返回独立 JSON 快照，保存后才发布脱离调用方引用的持久化记录。消费者不得依赖可变内部引用。整套主题预设创建、改名、删除使用独立 JSON 草稿；持久化成功前不改变已提交缓存，失败时不刷新选择列表为未提交状态。检查器约束已登记依赖的加载顺序和 classic 执行模式，拒绝不兼容的 async、module、nomodule 或非执行 type 等变更；不声称静态证明所有公开接口均不可替换。
 
 #67：`apps/calendar/photo-store.js`（冻结的 snowfallCalendarPhotoStore）独占现有日历图片数据库 I/O；仅照片日历与 settings 使用，snow-only 入口不加载。普通写入走 save/clear，readRaw 返回 presence/value 快照；restoreRawForRollback 仅用于备份协调者原始数据补偿。检查器约束字面数据库名、已登记依赖加载顺序/模式及接口引用；不证明动态数据库名或特权方法的全部调用方。数据库版本、记录键及备份 v1 envelope 不变。补偿不等于跨标签页或跨存储原子事务。
 

@@ -240,3 +240,47 @@ test('unserializable or serialization-invalid theme save cannot overwrite storag
   expect(result.live).toEqual(JSON.parse(result.before));
   expect(result.styleUnchanged).toBe(true);
 });
+
+const SETS_KEY='snowfall-theme-sets-v1';
+for(const [action,button] of [['create','存为整套预设'],['rename','改名'],['delete','删除']]){
+  test('theme preset '+action+' quota failure never leaks into a later successful write',async({page})=>{
+    const initial={desk:[{name:'预设 A',data:{status:'color: #123456;',future:{keep:1}},at:1},{name:'预设 B',data:{},at:2}],comm:[{name:'通讯预设',data:{},at:3}],future:{keep:true}};
+    await page.goto('/index.html');
+    await page.evaluate(({key,initial})=>localStorage.setItem(key,JSON.stringify(initial)),{key:SETS_KEY,initial});
+    await page.reload();
+    await page.locator('[data-go="beauty"]').first().click();
+    await expect(page.locator('#beauty.active')).toBeVisible();
+    await page.locator('#beauty .theme-nav [aria-controls="themeDesktop"]').click();
+    const section=page.locator('#tp-desk .tp-sets'),select=section.locator('select');
+    await expect(section).toBeVisible();
+    const names=()=>select.locator('option').allTextContents();
+    expect(await names()).toEqual(['切换到…','预设 A','预设 B']);
+    if(action!=='create')await select.selectOption('0');
+    const before=await page.evaluate(key=>localStorage.getItem(key),SETS_KEY);
+    let promptValue='失败的修改',failures=0;
+    page.on('dialog',async d=>{
+      if(d.type()==='alert'&&d.message().includes('预设保存失败'))failures++;
+      await (d.type()==='prompt'?d.accept(promptValue):d.accept());
+    });
+    await page.evaluate(key=>{
+      const original=Storage.prototype.setItem;
+      window.__restorePresetSetItem=()=>{Storage.prototype.setItem=original};
+      Storage.prototype.setItem=function(k,v){if(k===key)throw new DOMException('quota','QuotaExceededError');return original.call(this,k,v)};
+    },SETS_KEY);
+    try{
+      await section.getByRole('button',{name:button,exact:true}).click();
+      expect(failures).toBe(1);
+      expect(await page.evaluate(key=>localStorage.getItem(key),SETS_KEY)).toBe(before);
+      expect(await names()).toEqual(['切换到…','预设 A','预设 B']);
+      if(action!=='create')await expect(select).toHaveValue('0');
+    }finally{await page.evaluate(()=>window.__restorePresetSetItem())}
+    promptValue='成功的新预设';
+    await section.getByRole('button',{name:'存为整套预设',exact:true}).click();
+    await expect(select.locator('option')).toHaveCount(4);
+    const committed=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SETS_KEY);
+    expect(committed.desk.map(x=>x.name)).toEqual(['预设 A','预设 B','成功的新预设']);
+    expect(committed.desk.slice(0,2)).toEqual(initial.desk);
+    expect(committed.comm).toEqual(initial.comm);
+    expect(committed.future).toEqual(initial.future);
+  });
+}
