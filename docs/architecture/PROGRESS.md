@@ -294,3 +294,11 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 
 - #74 merged at `e8e9bb5ad836c33536de9b68febb1a437123df43`. Independent review 6191895177 passed at `7ca55469f0b6e03f83ad1a417604cdb9d23e4ac8`. PR runs 47366611214 and 47366611144 passed 26 architecture fixtures and 223 browser tests. The merge and tested checkout share tree `48d13cc56064590ad73970833328c06f34ddd0bd`.
 - Separate follow-up from that merge replaces CSS-only compensation with an owner-captured callback. Real file-input fixtures cover a missing key, partial JSON with unknown fields, late section failure, exact raw and live state, retry, failed compensation and missing owner support. No data migration. Reverting this isolated change restores the former import behavior.
+
+## Phase 4 handoff
+
+第四阶段集中治理的开发交接基线为 `8a20ff3de8f4b3e3a701fb46bed840704cffb7ac`（#75 合入后的 `main`）。#69 收紧了日历存储接口的调用检查；#70–#73 统一了主题保存、预设编辑和备份校验的相关契约；#74 修复无背景图预设及空选择误操作；#75 让主题文件导入失败后能恢复原始桌面主题记录，包括原本缺失的键和含未知字段的历史 JSON。
+
+该基线合并后，架构自测 26/26、浏览器回归 228/228。验收范围是仓库代码与 CI。EdgeOne 发布另行安排。[架构日志](https://github.com/yilan11/Time-phone-new-/actions/runs/47369949072/job/145169825029) · [浏览器日志](https://github.com/yilan11/Time-phone-new-/actions/runs/47369948903/job/145169824349) · [独立审查](https://github.com/yilan11/Time-phone-new-/pull/75#pullrequestreview-6192099351)
+
+新功能从仓库根目录的 [AGENTS.md](../../AGENTS.md) 接手。七类后续事项保留在[维护任务池](TASK_POOL.md#phase-4-maintenance)，随功能开发或已确认的风险推进。

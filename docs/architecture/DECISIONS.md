@@ -121,12 +121,12 @@
 
 ## Theme preset commit boundary (adopted #72)
 - Existing theme-parts.js owns preset storage. Keep load/read cache private and use a detached JSON editing draft for create/rename/delete. Only publish successful storeSets writes and refresh the list after success. Failed writes must not become visible or leak into a later unrelated successful write. Keep the existing schema, limits, UI and unknown fields.
-- Separate from public section save (#70), desktop theme backup parity and validation of invalid draft values. No cross-tab atomicity claim. Reconcile isolated candidate against the accepted main and rerun CI before review/merge.
+- Separate from public section save (#70), desktop theme backup parity and validation of invalid draft values. No cross-tab atomicity claim. Accepted in #72 after independent review and CI.
 
-## Section and preset backup validation parity (Phase 4 candidate)
+## Section and preset backup validation parity (adopted #73)
 - Reuse validGroupData and validSets through frozen snowThemeParts.validRecord(key,value). Dispatch only the four existing owner keys; unknown key false. Delete parallel settings predicates, preserve the existing owner acceptance, unknown fields, raw restore and backup envelope. Existing empty background draft behavior and other validation tightening remain separate. Fail closed before confirmation if provider missing; retain classic defer/load timing. Extend existing token call-shape guard to verify both actual arguments and each registered literal key (not full dataflow). No migration or new framework.
 
-## Theme preset UI edge contracts (Phase 4 follow-up)
+## Theme preset UI edge contracts (adopted #74)
 - A blank communication background is represented by an absent optional `bgImage` property in preset drafts; do not weaken `validGroupData`/`validSets` to accept an empty persisted image. A cleared background also omits the property. Selection placeholder `''` is not numeric index zero: all change/rename/delete paths must reject empty, non-integer, negative and out-of-range indices before reading a preset. Keep schema, existing data, committed cache and storage ownership unchanged. Roll back this bounded UI fix by reverting its isolated PR.
 
 ## Global desktop theme rollback during theme-file import
