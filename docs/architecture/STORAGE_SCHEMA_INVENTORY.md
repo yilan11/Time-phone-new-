@@ -187,3 +187,5 @@ Phase 3 calendar record contract adopted by #66: `apps/calendar/record.js` owns 
 Phase 3 photo store adopted by #67: keep database v1/store/record unchanged; one IndexedDB owner returns a presence/value snapshot (count and get in one transaction), validates normal Blob save, clears explicitly, and restores exact structured-clone raw value only for compensation. Invalid stored falsy values now block export/normal replacement rather than being silently treated as missing. Neither the envelope nor valid-photo acceptance changes. Transactions resolve after commit; blocked opens reject. Cross-tab write conflicts remain a separate concern.
 
 `snowfall-reply-mode-v1` 由 `modules/reply-stream/index.js` 读写。可选字段 stream、keepAlive 为布尔值，缺失时分别取 true、false；编辑保留未知字段，异常原值暂停写入。settings 的 v1 备份随已有前缀规则收录此键，导入由所有者 validRecord 预检。
+
+IndexedDB `snowfall-reply-jobs-v1` / `jobs` 归 modules/reply-jobs；每条仅含 jobId、contactId、createdAt，用于同源恢复。任务不进个人备份。无法保存待取回记录时在 POST 前直连。Cloud Function 的 snowfall-reply-jobs Blob 存回复、状态、所有者摘要及时间，不存密钥或输入消息。完成交付后删除，遗留记录按 24 小时窗口机会性清理。

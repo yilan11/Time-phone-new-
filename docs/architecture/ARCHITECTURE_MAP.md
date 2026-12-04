@@ -67,3 +67,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 Resolved 2026-12-02 (branch `cleanup/duplicate-images-2026-12-02`): the nine unreferenced root-level copies and the unused `snowfall-assets/blue-panel-avatar.png` were deleted; all code references already pointed at `snowfall-assets/`. `scripts/check-architecture.mjs` now fails on byte-identical images and on missing local image references.
 
 The original baseline passed individual JS syntax checks. Current main has Playwright browser tests and two CI workflows; there is still no root package/build/lint configuration. See PROGRESS.md for commit-specific CI evidence. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Architecture-only changes may enter main through an explicitly authorized and validated PR.
+
+### #53 测试候选模块
+
+主壳的慢网启动归 modules/desktop-boot，浏览器返回归 modules/history-nav，流式偏好与直连归 modules/reply-stream，待取回列表和断线恢复归 modules/reply-jobs。app.js 继续拥有通讯写入。cloud-functions/api/reply-job.js 把 EdgeOne Blob 接到同目录树内的任务核心。公开接口、依赖顺序和回滚见 ADR-0006。

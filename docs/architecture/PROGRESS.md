@@ -302,3 +302,7 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 该基线合并后，架构自测 26/26、浏览器回归 228/228。验收范围是仓库代码与 CI。EdgeOne 发布另行安排。[架构日志](https://github.com/yilan11/Time-phone-new-/actions/runs/47369949072/job/145169825029) · [浏览器日志](https://github.com/yilan11/Time-phone-new-/actions/runs/47369948903/job/145169824349) · [独立审查](https://github.com/yilan11/Time-phone-new-/pull/75#pullrequestreview-6192099351)
 
 新功能从仓库根目录的 [AGENTS.md](../../AGENTS.md) 接手。七类后续事项保留在[维护任务池](TASK_POOL.md#phase-4-maintenance)，随功能开发或已确认的风险推进。
+
+### #53 保活测试候选
+
+从 f1a706877222853463dabb4f44dfb5284b95ac62 重放 f107ea8 的启动、导航、流式、保活。保留旧草稿用于对照。候选增加关页重开取回、偏好未知字段保留和本机待取回库不可写时的直连回归。维护者报告旧测试包已在模拟上游下验证关页继续、跨 30 秒、110 秒截止和 Blob 读写；测试站随后已换包。此次代码的 CI 与新包的站点验收分别记录。测试环境和生产环境由维护者发布。

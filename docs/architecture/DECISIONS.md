@@ -134,3 +134,13 @@
 `theme.js` captures the exact stored string (including absence) and its current in-memory theme before the importer writes global CSS. Its synchronous rollback callback restores storage first, then republishes the previous runtime theme and refreshes the desktop and form. A rejected forward save leaves the runtime reference intact and needs no compensating write. The importer restores attempted sections in reverse order, then invokes the callback even if a section failed to restore. It reports each key whose compensation failed.
 
 The callback accepts no raw input. It is scoped to the synchronous write phase of a single import. The existing v1 file format and normal owner setters continue to serve existing callers. Cross-tab coordination and crash recovery are separate concerns.
+
+## ADR-0006 — 从 #53 重放四项主壳改动（测试候选）
+
+基线 f1a7068，原型 f107ea8。四项分别提交。desktop-boot 在主壳解析前设置加载提示，DOMContentLoaded 解除；history-nav 通过 History API 及当前可见返回控件导航。两者独立于通讯传输。
+
+modules/reply-stream 独占流式偏好、设置界面和直连请求。普通通讯默认流式，服务商明确拒绝流式时降级一次。MCP 继续走原有发送逻辑。完整回复写入通讯，临时气泡只作显示。settings 的导入预检调用 snowReply.validRecord(value)。app.js 调用 snowReply.complete(options)，成功返回直连文本或已由通讯所有者交付的 null，失败抛错。
+
+modules/reply-stream/wire.js 提供两个传输模块共用的 SSE 解码及响应处理。wire、reply-jobs、reply-stream、app.js 依次使用 classic defer。保活默认关闭。开启后仅普通聊天可向同源 /api/reply-job 发送模型、输入消息和密钥。确认提交前先写本机待取回记录。网络断开且提交状态不明时查询原任务，避免盲目重复请求。页面再次打开或变为可见时取回；snowfallCommReply.deliver(contactId,text,createdAt) 在通讯所有者内执行，返回 saved、missing 或 retry。已保存的相同时间和文字用于重试去重。支持 Web Locks 的同源页面按 jobId 串行处理。
+
+云函数入口与依赖保留 EdgeOne 部署目录。配置运行上限 120 秒，上游截止 110 秒；Blob 强一致读写，进行中按文字变化限频保存。记录按进入码 cookie 摘要绑定；进入码的有效性由部署端私有门禁验证。同一进入码不区分设备。只允许在对整个 API 生效的测试门禁后试用。域名字符串检查不覆盖 DNS 解析层。日志与打包时均不得包含真实密钥。回滚前停止新任务并取回已有回复，再恢复上一份测试 ZIP（含函数路由及配置）；保留设备数据。
