@@ -88,3 +88,7 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Audit remaining duplicated validation, persistence, helpers and error handling by domain; migrate all real callers and delete replaced code before closure.
 - [ ] CSS: trace actual cascade and selectors before consolidation; maintain mobile appearance and existing intentional scopes.
 - [ ] Historical PR audit: compare actual content with current main; retain evidence, do not mass close or resurrect superseded implementations. Audit MCP proxy dependencies/lockfile and GitHub Actions Node.js 20 deprecation separately.
+
+### #53 测试站复验
+
+按候选完整 SHA 打包，带上 modules/、cloud-functions/（含固定 Blob 依赖）和 edgeone.json。先核对测试项目和 API 门禁，再用模拟上游复测关页、超过 30 秒、110 秒截止、Blob 取回；确认一次发送只入库一次。之后用真实服务商、小米真机、国内无代理网络验证。真实密钥仅从测试机设置输入。

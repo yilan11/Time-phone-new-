@@ -7,7 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('../../scripts/check-architecture.mjs', import.meta.url));
-const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'apps/calendar/record.js', 'apps/calendar/photo-store.js', 'settings.js', 'schedule-widget.js', 'desktop-widgets.js', 'widgets-ins.js', 'desktop.js', 'theme.js', 'theme-parts.js', 'theme-preview.js'];
+const replyScripts = ['modules/reply-stream/wire.js', 'modules/reply-jobs/index.js', 'modules/reply-stream/index.js'];
+const order = [...replyScripts, 'comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'apps/calendar/record.js', 'apps/calendar/photo-store.js', 'settings.js', 'schedule-widget.js', 'desktop-widgets.js', 'widgets-ins.js', 'desktop.js', 'theme.js', 'theme-parts.js', 'theme-preview.js'];
 const shell = scripts => scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
 // These fixtures isolate false positives from false negatives. The source-token
 // checks intentionally do not claim full scope or execution analysis.
@@ -22,6 +23,8 @@ function runFixture(changes = {}) {
     'pages/tool.html': '<link rel="stylesheet" href="../styles.css"><div style="background:url(../asset.svg)"></div><script>const value = 1;</script>',
     'styles.css': '/* url(missing.svg) */ @import "nested.css"; .x { background: url(asset.svg); }',
     'nested.css': '', 'asset.svg': '<svg/>',
+    [replyScripts[0]]: '', [replyScripts[1]]: '',
+    [replyScripts[2]]: 'const MODE_KEY = "snowfall-reply-mode-v1";',
     'app.js': 'const API_CONFIG_KEY="little-phone-api-v1"; window.snowfallApiConfig={restoreRaw(){},restoreRawForRollback(){}};',
     'settings.js': validCalendarSettings,
     'apps/schedule/record.js': 'window.snowfallTimetableRecord={key:"snowfall-app-timetable-v1"};',
@@ -324,4 +327,14 @@ test('theme parts backup delegates every owned key and actual value',()=>{
       assert.ok(r.output.includes('theme parts backup preflight must delegate '+key),r.output);
     }
   }
+});
+
+test('reply scripts load in dependency order and preference writes stay with the owner', () => {
+  const result = runFixture({
+    'index.html': shell([...replyScripts].reverse().concat(order.slice(replyScripts.length))),
+    'other.js': 'localStorage.removeItem("snowfall-reply-mode-v1");'
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.output, /script order must be modules\/reply-stream\/wire.js -> modules\/reply-jobs\/index.js/);
+  assert.match(result.output, /snowfall-reply-mode-v1 belongs to modules\/reply-stream\/index.js/);
 });
