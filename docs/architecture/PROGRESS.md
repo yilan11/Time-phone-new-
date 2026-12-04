@@ -283,3 +283,5 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 
 ## Phase 4 — theme preset UI edge guards
 - Main after #73 merge `2aae960a9547bcc4047391c1e5fa27a03d996da0`: architecture run 47359336639 passed 26/26; browser run 47359336712 was still running at checkpoint. #73 independently passed review 6191056167 (COMMENTED) at head `a403cb817afc64bfff54850a03a2d98b0b8d5970`, PR CI 47349628438 (26/26), 47349628500 (221/221); merged `2aae960a9547bcc4047391c1e5fa27a03d996da0`, identical tested tree, branch protection retained. Next bounded candidate: omit invalid/empty comm bgImage from preset draft; reject placeholder selection before index coercion in switch/rename/delete; add two browser regressions and docs. Exact raw global theme rollback remains a separate owner-scoped compensation task. No deployment.
+
+- PR #74 first browser run 47360764772: 222/223. Both new scenarios otherwise executed; failure was the test querying `.tp-status` inside `.tp-sets` although the status paragraph is a sibling in `.tp-box`. Corrected only the test locator to the actual owner DOM structure; app logic unchanged. Fresh PR CI required.
