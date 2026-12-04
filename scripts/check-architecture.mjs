@@ -211,11 +211,11 @@ function runtimeValidationSites(tokens) {
     hasRootShape(tokens,['const','value','=','await','window','.','rain','?.','storage','?.','get','?.','(','REMIND_KEY',')',';','if','(','value','!=','null',')','{','if','(','!','validReminder','(','value',')',')'])&&
     hasRootShape(tokens,['const','raw','=','localStorage','.','getItem','(','REMIND_KEY',')',';','if','(','raw','!==','null',')','{','if','(','!','validReminder','(','raw',')',')']);
 }
-function backupValidationSite(tokens,key,method,arg) {
+function backupValidationSite(tokens,key,method,arg,provider='snowfallCalendarRecord') {
   const prefix=['if','(','k','===','string:'+key,')','return','Boolean','('];
   return tokens.some((_,i)=>{
     if(!matchesAt(tokens,i,prefix))return false;
-    const end=globalAt(tokens,i+prefix.length,'snowfallCalendarRecord');
+    const end=globalAt(tokens,i+prefix.length,provider);
     if(end===null)return false;
     const member=memberAt(tokens,end);
     return member?.name===method&&matchesAt(tokens,member.end,['(',arg,')',')',';']);
@@ -437,7 +437,12 @@ for(const [page,consumers] of [
     }
   }
 }
-const previewSource = paths.has('theme-preview.js') ? textOf('theme-preview.js') : '';
+// The existing theme owner is initialized before the load-event backup UI runs.
+ // Check the actual registered literal call shape, not the mere API name.
+ if(!backupValidationSite(calendarBackupTokens,'little-phone-beauty-v1','validRecord','v','snowfallTheme')){
+   errors.push('theme backup preflight must delegate little-phone-beauty-v1 to snowfallTheme.validRecord');
+ }
+ const previewSource = paths.has('theme-preview.js') ? textOf('theme-preview.js') : '';
 if (!/\bwindow\s*\.\s*snowStatusBar\s*(?:\?\.|\.)\s*isShown\s*\(/.test(previewSource) || previewSource.includes('snowfall-statusbar-v1') ||
     !/\bwindow\s*\.\s*snowStatusBar\s*=\s*Object\s*\.\s*freeze\s*\(\s*\{\s*isShown\s*:/.test(paths.has('settings.js') ? textOf('settings.js') : '')) {
   errors.push('theme-preview.js must use the settings-owned snowStatusBar read contract');
