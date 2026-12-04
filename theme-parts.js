@@ -369,14 +369,15 @@ async function importFile(f){
   const owner=window.snowfallTheme;
   if(globalProvided){
     if(typeof b.desk.global!=='string')throw Error('桌面全局 CSS 必须是文本，未执行任何写入');
-    if(!owner||typeof owner.setGlobalCSS!=='function'||typeof owner.getGlobalCSS!=='function')throw Error('主题存储接口未加载，未执行任何写入');
+    if(!owner||typeof owner.setGlobalCSS!=='function'||typeof owner.captureGlobalCSSRollback!=='function')throw Error('主题存储接口未加载，未执行任何写入');
   }
   if(!confirm('导入会覆盖当前的分区美化（桌面配色也会一起换），继续吗？'))throw Error('已取消');
 
   const previousRaw={},previousData={};for(const g of Object.keys(staged)){previousRaw[g]=localStorage.getItem(GROUPS[g].key);previousData[g]=data[g]}
-  const previousGlobal=globalProvided?owner.getGlobalCSS():null,attempted=[];let globalApplied=false;
+  const restoreGlobal=globalProvided?owner.captureGlobalCSSRollback():null,attempted=[];
+  if(globalProvided&&typeof restoreGlobal!=='function')throw Error('主题存储回滚接口不可用，未执行任何写入');
   try{
-    if(globalProvided){const error=owner.setGlobalCSS(globalCSS);if(error)throw new Error('桌面配色：'+error);globalApplied=true}
+    if(globalProvided){const error=owner.setGlobalCSS(globalCSS);if(error)throw new Error('桌面配色：'+error)}
     for(const g of Object.keys(staged)){
       attempted.push(g);
       const error=saveGroup(g,staged[g]);if(error)throw new Error(error);
@@ -391,7 +392,7 @@ async function importFile(f){
         data[g]=previousData[g];apply(g);fill(g,previousData[g]);
       }catch{rollbackFailures.push(GROUPS[g].key)}
     }
-    if(globalApplied){try{const error=owner.setGlobalCSS(previousGlobal);if(error)rollbackFailures.push('little-phone-beauty-v1')}catch{rollbackFailures.push('little-phone-beauty-v1')}}
+    if(restoreGlobal){try{restoreGlobal()}catch{rollbackFailures.push('little-phone-beauty-v1')}}
     if(rollbackFailures.length)throw new Error('导入失败，回滚也未完全成功：'+rollbackFailures.join('、')+'。请立即导出当前数据并人工恢复。');
     throw new Error('导入失败，已恢复原有数据：'+(error.message||'未知错误'));
   }

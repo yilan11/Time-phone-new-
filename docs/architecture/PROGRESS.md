@@ -289,3 +289,8 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 - PR #74 second browser run 47362344073: 222/223. The test still used an incorrect DOM path: `#tp-comm` is the `.tp-box` itself, not a parent containing `.tp-box`. App behavior remained correct up to the status assertion; the next attempted locator was `#tp-comm > .tp-status`. This is the second test-only locator correction; fresh CI required. No application assertion weakened.
 
 - PR #74 browser run 47363863232 at `120e9f9`: 222/223. Both direct status paragraphs matched. In `build(g)`, preset handlers write the paragraph immediately following `.tp-io`; section-save handlers write a separate paragraph after `.tp-actions`. Scope the assertion to the preset result. Keep the dialog, edited CSS and byte-for-byte stored preset assertions.
+
+## Theme-file import and raw desktop theme recovery
+
+- #74 merged at `e8e9bb5ad836c33536de9b68febb1a437123df43`. Independent review 6191895177 passed at `7ca55469f0b6e03f83ad1a417604cdb9d23e4ac8`. PR runs 47366611214 and 47366611144 passed 26 architecture fixtures and 223 browser tests. The merge and tested checkout share tree `48d13cc56064590ad73970833328c06f34ddd0bd`.
+- Separate follow-up from that merge replaces CSS-only compensation with an owner-captured callback. Real file-input fixtures cover a missing key, partial JSON with unknown fields, late section failure, exact raw and live state, retry, failed compensation and missing owner support. No data migration. Reverting this isolated change restores the former import behavior.

@@ -93,7 +93,7 @@ Do not rename IDs, classes, `data-*` attributes or iframe routes without searchi
 - `desktop.js` is now the sole runtime owner of `snowfall-desktop-layout-v4`, including retired-widget cleanup. `widgets-ins.js` no longer mutates the desktop layout. The adopted checker enforces literal desktop-layout key writes; dynamic paths require tests and review.
 - `desktop.css` and `ins.css` both style desktop/widget surfaces; ownership is not yet cleanly partitioned.
 - The `#app-calendar` iframe is read by `desktop.js` to update the calendar widget.
-- `theme.js` is now the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses `window.snowfallTheme.getGlobalCSS()` / `setGlobalCSS()` for bundle import/export.
+- `theme.js` is now the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses `window.snowfallTheme.getGlobalCSS()` for export and `setGlobalCSS()` for theme-file import. For a file with global CSS, it obtains `captureGlobalCSSRollback()` before the first write and invokes the callback if the import fails.
 - `theater.html` reuses the shared `docx-reader.js`; this shared script is not an app-shell-only dependency.
 - `calendar.html` and `calendar-snow.html` have overlapping styling/markup but remain separate behavior contracts.
 

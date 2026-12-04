@@ -381,6 +381,19 @@
   getQuote:()=>({title:saved.title,subtitle:saved.subtitle}),
   setQuote(title,subtitle){const status={textContent:''};const next={...saved,title:asText(title,30).trim()||defaults.title,subtitle:asText(subtitle,60)};if(!save(next,status,'ok'))return status.textContent||'保存失败';applyDesktop();fillDesktop();return '';},
   getGlobalCSS:()=>saved.css,
+  captureGlobalCSSRollback(){
+   const raw=localStorage.getItem(key),previous=saved;
+   // Normal writes replace saved only after persistence succeeds. A rejected
+   // CSS update therefore needs no compensating storage write.
+   return ()=>{
+    if(saved===previous)return;
+    if(raw===null)localStorage.removeItem(key);
+    else localStorage.setItem(key,raw);
+    saved=previous;
+    applyDesktop();
+    fillDesktop();
+   };
+  },
   setGlobalCSS(css){
    const status={textContent:''};
    if(typeof css!=='string')return '桌面 CSS 必须是文本。';
