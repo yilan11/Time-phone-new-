@@ -41,3 +41,5 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Latest PR #4 browser smoke workflow passed at `3721f5f`.
 - [ ] User Android/mobile acceptance of backup/restore, communications preservation, desktop 4×6 layout and viewport behavior.
 - [ ] Final PR review and explicit user approval before merge; PR #4 remains Draft and `main` remains untouched.
+
+- [ ] 聊天回复与输入栏的发布候选待独立审查及测试站验收。

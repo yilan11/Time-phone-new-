@@ -10,16 +10,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="雪落机">
   <title>雪落机</title>
-  <link rel="stylesheet" href="style.css?v=world-2">
+  <link rel="stylesheet" href="style.css?v=chat-reply-1">
   <script src="kk-knowledge.js?v=4" defer></script>
   <script src="settings.js?v=set-2" defer></script>
   <script src="mcp.js?v=mcp-2" defer></script>
   <script src="comm-idb.js?v=1" defer></script>
-  <script src="app.js?v=idb-1" defer></script>
+  <script src="app.js?v=chat-reply-1" defer></script>
   <script src="comm-read-contract.js?v=1" defer></script>
   <script src="docx-reader.js?v=1" defer></script>
-  <script src="worldbook.js?v=2" defer></script>
-  <script src="memory.js?v=5" defer></script>
+  <script src="worldbook.js?v=chat-reply-1" defer></script>
+  <script src="memory.js?v=chat-reply-1" defer></script>
   <script src="wardrobe.js?v=2" defer></script>
   <link rel="stylesheet" href="snowfall.css?v=1">
   <script src="snowfall.js?v=1" defer></script>
@@ -33,7 +33,7 @@
 <script defer src="profiles.js?v=ref-1"></script>
 <script defer src="masks.js?v=1"></script>
 <script defer src="nav.js?v=1"></script>
-<script defer src="chat-tools.js?v=2"></script>
+<script defer src="chat-tools.js?v=chat-reply-1"></script>
 <link rel="stylesheet" href="desktop.css?v=tap-4">
 <script defer src="music.js?v=vinyl-1"></script>
 <script defer src="desktop-widgets.js?v=tap-2"></script>
@@ -49,7 +49,7 @@
 <script defer src="gomoku.js?v=1"></script>
 <script defer src="image-picker.js?v=pick-2"></script>
 <link rel="stylesheet" href="html-apps.css?v=2">
-<link rel="stylesheet" href="ins.css?v=15">
+<link rel="stylesheet" href="ins.css?v=chat-reply-1">
 <link rel="stylesheet" href="schedule-widget.css?v=1">
 <link rel="stylesheet" href="widget-fit.css?v=2">
 </head>
@@ -102,10 +102,29 @@
     </section>
     <section class="screen" id="app-widgets"><header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>小组件</b></header><div class="scroll widget-manager"><p class="hint" id="widgetIntro">同一种小组件可以添加多个，每个的内容、尺寸和位置独立保存。长按桌面上的小组件，点齿轮编辑，点 × 移除；移除后可在列表中恢复。</p><div id="widgetCatalog"></div><section id="widgetEditor" class="widget-editor" aria-label="编辑小组件" hidden></section><p id="widgetStatus" role="status" aria-live="polite"></p></div></section>
     <section class="screen" id="chat">
-      <header><button class="back" data-go="home" aria-label="返回桌面">‹</button><div><b>阿遥</b><small><span id="chatStatus">演示模式 · 尚未配置接口</span></small></div><button id="chatEditRole" class="header-action" type="button" hidden>资料</button></header>
+      <header><button class="back" data-go="home" aria-label="返回桌面">‹</button><div><b>阿遥</b><small><span id="chatStatus" role="status">演示模式 · 尚未配置接口</span></small></div><button id="chatEditRole" class="header-action" type="button" hidden>资料</button></header>
       <div class="scroll chat-messages" id="messages" aria-live="polite"></div>
-      <form id="chatForm" class="composer"><input id="chatInput" placeholder="给阿遥发消息…" autocomplete="off" required maxlength="1000"><button type="submit">发送</button></form>
+      <div class="chat-action-area">
+        <form id="chatForm" class="composer">
+          <button id="chatPlus" type="button" aria-label="更多聊天功能" aria-expanded="false" aria-controls="chatActions">+</button>
+          <input id="chatInput" aria-label="聊天消息" placeholder="给阿遥发消息…" autocomplete="off" maxlength="1000">
+          <button id="chatSend" type="submit" aria-label="发送" title="发送">↑</button>
+        </form>
+        <div id="chatActions" class="chat-actions" aria-label="聊天功能" hidden>
+          <button id="chatRegenerate" type="button"><span aria-hidden="true">↻</span>重新生成</button>
+          <button id="chatGift" type="button"><span class="chat-gift-icon" aria-hidden="true"></span>发红包</button>
+        </div>
+      </div>
     </section>
+    <dialog id="chatGiftDialog" aria-labelledby="chatGiftTitle">
+      <form id="chatGiftForm" class="api-form">
+        <h3 id="chatGiftTitle">发红包</h3>
+        <label>金额（元）<input id="chatGiftAmount" type="number" inputmode="decimal" min="0.01" max="9999.99" step="0.01" required></label>
+        <label>祝福语<input id="chatGiftGreeting" maxlength="40" placeholder="祝你今天开心"></label>
+        <p class="hint">虚拟红包，仅在当前聊天里显示。</p>
+        <div class="chat-gift-buttons"><button id="chatGiftCancel" class="secondary" type="button">取消</button><button type="submit">发送红包</button></div>
+      </form>
+    </dialog>
     <span id="badge" hidden></span>
     <section class="screen" id="feed">
       <header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>动态</b></header>
