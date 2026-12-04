@@ -100,7 +100,7 @@ async function mockAI(page, responseFor) {
   return calls;
 }
 
-test('streaming defaults on, keep-alive off, and turning streaming off persists after reload', async ({ page }) => {
+test('streaming and background keep-alive default on, and turning streaming off persists after reload', async ({ page }) => {
   await page.goto('/index.html');
   await openTextSettings(page);
   const stream = page.locator('#replyStream');
@@ -111,16 +111,17 @@ test('streaming defaults on, keep-alive off, and turning streaming off persists 
   await expect(stream).toHaveAttribute('role', 'switch');
   await expect(keepAlive).toHaveAttribute('role', 'switch');
   await expect(stream).toBeChecked();
-  await expect(keepAlive).not.toBeChecked();
+  await expect(keepAlive).toBeChecked();
+  await expect(page.locator('.reply-keepalive legend')).toHaveText('后台保活');
 
   await stream.uncheck();
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)), MODE_KEY))
-    .toEqual({ stream: false, keepAlive: false });
+    .toEqual({ stream: false, keepAlive: true });
 
   await page.reload();
   await openTextSettings(page);
   await expect(stream).not.toBeChecked();
-  await expect(keepAlive).not.toBeChecked();
+  await expect(keepAlive).toBeChecked();
 });
 
 test('malformed reply mode is preserved and both controls are disabled', async ({ page }) => {
