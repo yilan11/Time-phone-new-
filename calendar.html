@@ -259,11 +259,13 @@ body.modal-open{overflow:hidden}
 <div class="toastbox" id="toast"></div>
 <script src="apps/calendar/record.js?v=1"></script>
 <script src="apps/calendar/runtime.js?v=2"></script>
+<script src="apps/calendar/photo-store.js?v=1"></script>
 <script>
 // Personal photos live in a separate local database; calendar events and preferences are untouched.
 (() => {
   const get=id=>document.getElementById(id), img=document.querySelector('.snow-art img');
   const original=img.getAttribute('src'), pick=get('bgPick'), reset=get('bgReset'), input=get('bgFile'), status=get('bgStatus');
+  const photoStore=window.snowfallCalendarPhotoStore;
   let currentURL=null, locked=false, photoStorageReadable=true;
   function busy(on){ locked=on; pick.disabled=on||!photoStorageReadable; reset.disabled=on; }
   function photoStorageWarning(){
@@ -312,23 +314,6 @@ body.modal-open{overflow:hidden}
     }catch{/* Keep the selected background even when colour sampling is unavailable. */}
     return false;
   }
-  function photoStore(action,blob){
-    if(action==='put'&&!photoStorageReadable)return Promise.reject(new Error('背景图片数据处于保护状态，未写入。'));
-    return new Promise((resolve,reject)=>{
-      const open=indexedDB.open('snowfall-calendar-photo-v1',1);
-      open.onupgradeneeded=()=>open.result.createObjectStore('images');
-      let blocked=false;
-      open.onblocked=()=>{blocked=true;reject(new Error('storage blocked'));}; open.onerror=()=>reject(open.error);
-      open.onsuccess=()=>{
-        const db=open.result;if(blocked){db.close();return;}
-        try{
-          const tx=db.transaction('images',action==='get'?'readonly':'readwrite'),store=tx.objectStore('images');
-          const req=action==='get'?store.get('background'):action==='put'?store.put(blob,'background'):store.delete('background');
-          tx.oncomplete=()=>{db.close();resolve(req.result);};tx.onabort=()=>{db.close();reject(tx.error||new Error('storage aborted'));};
-        }catch(e){db.close();reject(e);}
-      };
-    });
-  }
   async function prepare(file){
     if(file.size>20*1024*1024)throw new Error('照片超过 20 MB，请选小一点的图片。');
     if(!(file.type?/^image\/(jpeg|png|webp)$/i.test(file.type):/\.(jpe?g|png|webp)$/i.test(file.name)))throw new Error('请选择 JPG、PNG 或 WebP 图片。');
@@ -345,7 +330,7 @@ body.modal-open{overflow:hidden}
     const file=input.files[0];input.value='';if(!file||locked||!photoStorageReadable)return;busy(true);status.textContent='正在处理照片…';
     try{
       const blob=await prepare(file);
-      try{await photoStore('put',blob);}catch{throw new Error('照片未保存，原背景没变。请检查浏览器存储空间或权限。');}
+      try{if(!photoStorageReadable)throw new Error('背景图片数据处于保护状态，未写入。');await photoStore.save(blob);}catch{throw new Error('照片未保存，原背景没变。请检查浏览器存储空间或权限。');}
       const tinted=await show(blob);status.textContent=tinted?'背景已保存在此浏览器，日程卡片右侧已配色。':'背景已保存；未能取色，日程卡片保留原色。';
     }catch(e){status.textContent=e.message||'更换失败，原背景没变。';}finally{busy(false);}
   };
@@ -353,12 +338,12 @@ body.modal-open{overflow:hidden}
     if(locked)return;
     if(!confirm('这会删除本机保存的日历背景图片并恢复默认雪山，且不可撤销。建议先导出备份。确定吗？'))return;
     busy(true);
-    try{await photoStore('delete');photoStorageReadable=true;await show(null);status.textContent='已恢复默认雪山和山脊线稿。';pick.focus();}
+    try{await photoStore.clear();photoStorageReadable=true;await show(null);status.textContent='已恢复默认雪山和山脊线稿。';pick.focus();}
     catch{photoStorageWarning();status.textContent='未能重置背景图片，请检查浏览器存储权限。';}finally{busy(false);if(reset.hidden)pick.focus();}
   };
-  busy(true);photoStore('get').then(async b=>{
-    if(b==null)return;
-    if(!(b instanceof Blob)||!['image/webp','image/jpeg','image/png'].includes(b.type)||b.size>20*1024*1024){photoStorageWarning();return;}
+  busy(true);Promise.resolve().then(()=>photoStore.readRaw()).then(async b=>{
+    if(b===undefined)return;
+    if(!photoStore.validBlob(b)){photoStorageWarning();return;}
     if(!await show(b))status.textContent='未能从背景取色，日程卡片保留原色。';
   }).catch(()=>photoStorageWarning()).finally(()=>busy(false));
 })();

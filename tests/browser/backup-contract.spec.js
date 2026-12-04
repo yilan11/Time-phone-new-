@@ -613,3 +613,38 @@ for(const [label,key,value] of [
    expect(await page.evaluate(k=>localStorage.getItem(k),API_KEY)).toBeNull();
  });
 }
+
+test('backup export rejects stored falsy invalid calendar photo records instead of treating them as absent',async({page})=>{
+ await openBackupView(page);
+ let downloaded=false;page.on('download',()=>{downloaded=true});
+ for(const raw of [false,0,'',null]){
+   await page.evaluate(async raw=>{
+     const db=await new Promise((ok,no)=>{const r=indexedDB.open('snowfall-calendar-photo-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('images');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+     try{await new Promise((ok,no)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(raw,'background');tx.oncomplete=ok;tx.onabort=()=>no(tx.error)})}finally{db.close()}
+     document.getElementById('setDataStatus').textContent='';
+   },raw);
+   await page.locator('#setExport').click();
+   await expect(page.locator('#setDataStatus')).toContainText('日历背景图片数据无法识别');
+   expect(await page.evaluate(()=>window.snowfallCalendarPhotoStore.readRaw())).toEqual(raw);
+   expect(downloaded).toBe(false);
+ }
+});
+
+test('failed photo restore preserves an existing damaged falsy raw record during compensation',async({page})=>{
+ await openBackupView(page);
+ await page.evaluate(async()=>{
+   const db=await new Promise((ok,no)=>{const r=indexedDB.open('snowfall-calendar-photo-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('images');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+   try{await new Promise((ok,no)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(false,'background');tx.oncomplete=ok;tx.onabort=()=>no(tx.error)})}finally{db.close()}
+   const put=IDBObjectStore.prototype.put;
+   let failed=false;
+   IDBObjectStore.prototype.put=function(...args){
+     if(!failed&&this.name==='images'&&this.transaction.db.name==='snowfall-calendar-photo-v1'){failed=true;throw new DOMException('fixture write failure','QuotaExceededError')}
+     return put.apply(this,args);
+   };
+ });
+ const payload={app:'雪落机',version:1,includesKeys:false,data:{},calendarPhoto:{type:'image/webp',dataUrl:'data:image/webp;base64,AQIDBA=='}};
+ page.on('dialog',d=>d.accept());
+ await page.locator('#setImport').setInputFiles({name:'photo-rollback.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+ await expect(page.locator('#setDataStatus')).toContainText('已恢复导入前的数据');
+ expect(await page.evaluate(()=>window.snowfallCalendarPhotoStore.readRaw())).toBe(false);
+});

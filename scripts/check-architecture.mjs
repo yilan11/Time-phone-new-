@@ -78,6 +78,7 @@ const photoRuntime = 'widgets/photo-widget-runtime.js';
 const calendarPages = ['calendar.html', 'calendar-snow.html'];
 const calendarRuntime = 'apps/calendar/runtime.js';
 const calendarContract = 'apps/calendar/record.js';
+const calendarPhotoStore = 'apps/calendar/photo-store.js';
 // Narrow guardrails for established contracts. This is not an AST or a complete
 // data-flow analysis: aliases, computed keys and generic backup writes require
 // domain tests and review. Do not mistake literal-key enforcement for that.
@@ -94,6 +95,7 @@ const owners = new Map([
 ]);
 function checkStorageWrites(source, from) {
   if (/^(?:tests|scripts|vendor|mcp-proxy)\//.test(from)) return;
+  if (from !== calendarPhotoStore && source.includes('snowfall-calendar-photo-v1')) errors.push('calendar photo database literal belongs to '+calendarPhotoStore+': '+from);
   for (const m of source.matchAll(/\blocalStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*(['"])([^'"]+)\1/g)) {
     const owner = owners.get(m[2]);
     if (owner && owner !== from) errors.push('storage owner violation in ' + from + ': ' + m[2] + ' belongs to ' + owner);
@@ -124,6 +126,7 @@ for (const file of files) {
   htmlCount++;
   const source = readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   let photoScriptCount = 0;
+  let photoStoreLoaded = false, photoStoreConsumer = false;
   // Strip script/style bodies before inspecting markup; strings inside JavaScript
   // are not literal HTML resources. Dynamic templates remain a browser concern.
   const markup = source
@@ -138,7 +141,14 @@ for (const file of files) {
           errors.push('photo widget must use its canonical runtime and page variant in ' + from);
         }
       }
+      if (from === 'calendar.html' && attrs.has('src')) {
+        try { if (localTarget(attrs.get('src'),from) === calendarPhotoStore && scriptMode(attrs) === 'sync') photoStoreLoaded = true; } catch {}
+      }
       if (!attrs.has('src') && jsTypes.has(type)) {
+        if (from === 'calendar.html' && /\bwindow\s*\.\s*snowfallCalendarPhotoStore\b/.test(body)) {
+          photoStoreConsumer = true;
+          if (!photoStoreLoaded) errors.push('calendar photo owner must load before inline consumer');
+        }
         inlineCount++;
         checkStorageWrites(body, from);
         if (calendarPages.includes(from) && /\b(?:schedule\.calendar\.v1|schedule\.calendar\.preferences\.v1|schedule\.reminded\.date)\b/.test(body)) {
@@ -180,6 +190,7 @@ for (const file of files) {
     }
     if (attrs.has('style')) checkCss(attrs.get('style'), from);
   }
+  if (from === 'calendar.html' && !photoStoreConsumer) errors.push('calendar photo page must use canonical snowfallCalendarPhotoStore');
   if (photoPages.has(from) && photoScriptCount !== 1) errors.push('photo widget must have exactly one executable script in ' + from);
   if (new Set(pageScripts).size !== pageScripts.length) errors.push('duplicate script reference in ' + from);
   scriptsByPage.set(from, pageScripts);
@@ -192,6 +203,13 @@ for (const page of calendarPages) {
   }
 }
 for (const page of calendarPages) requireScriptMode(page, calendarRuntime, 'sync');
+requireScriptMode('calendar.html',calendarPhotoStore,'sync');
+requireScriptMode('index.html',calendarPhotoStore,'defer');
+if((scriptsByPage.get('calendar-snow.html')||[]).includes(calendarPhotoStore)) errors.push('snow calendar must not load photo store');
+const photoShell=scriptsByPage.get('index.html')||[];
+if(photoShell.indexOf(calendarPhotoStore)<0||photoShell.indexOf('settings.js')<=photoShell.indexOf(calendarPhotoStore)) errors.push('script order in index.html must be '+calendarPhotoStore+' -> settings.js');
+if(!paths.has('settings.js')||!/\bwindow\s*\.\s*snowfallCalendarPhotoStore\b/.test(textOf('settings.js'))) errors.push('settings.js must use canonical snowfallCalendarPhotoStore');
+if(!paths.has(calendarPhotoStore)||!textOf(calendarPhotoStore).includes('snowfall-calendar-photo-v1')||!/\bwindow\s*\.\s*snowfallCalendarPhotoStore\s*=\s*Object\s*\.\s*freeze\s*\(/.test(textOf(calendarPhotoStore))) errors.push('missing frozen canonical snowfallCalendarPhotoStore');
 for (const [page,consumer,mode] of [...calendarPages.map(page=>[page,calendarRuntime,'sync']),['index.html','settings.js','defer']]) {
   const scripts=scriptsByPage.get(page)||[];
   requireScriptMode(page,calendarContract,mode);

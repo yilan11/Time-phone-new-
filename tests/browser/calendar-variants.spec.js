@@ -51,3 +51,23 @@ test('both calendar entrypoints load one shared runtime and exchange edits throu
   await expect(page.locator('#bgPick')).toBeAttached();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('schedule.calendar.preferences.v1')).futureField)).toBe('keep');
 });
+
+test('photo owner shares committed bytes between settings and photo calendar, without loading in snow variant',async({page})=>{
+ await page.goto('/index.html');
+ const saved=await page.evaluate(async()=>{
+   const owner=window.snowfallCalendarPhotoStore;
+   await owner.save(new Blob([new Uint8Array([9,8,7])],{type:'image/webp'}));
+   const raw=await owner.readRaw();
+   return {frozen:Object.isFrozen(owner),bytes:Array.from(new Uint8Array(await raw.arrayBuffer())),type:raw.type};
+ });
+ expect(saved).toEqual({frozen:true,bytes:[9,8,7],type:'image/webp'});
+ await page.goto('/calendar.html');
+ await expect(page.locator('#bgPick')).toBeEnabled();
+ const loaded=await page.evaluate(async()=>Array.from(new Uint8Array(await (await window.snowfallCalendarPhotoStore.readRaw()).arrayBuffer())));
+ expect(loaded).toEqual([9,8,7]);
+ await page.goto('/calendar-snow.html');
+ expect(await page.evaluate(()=>typeof window.snowfallCalendarPhotoStore)).toBe('undefined');
+ await page.goto('/index.html');
+ await page.evaluate(()=>window.snowfallCalendarPhotoStore.clear());
+ expect(await page.evaluate(async()=> (await window.snowfallCalendarPhotoStore.readRaw())===undefined)).toBe(true);
+});
