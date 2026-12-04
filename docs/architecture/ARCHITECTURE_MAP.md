@@ -33,7 +33,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 - `profiles.js` consumes `snowRefEditor` from `masks.js`, but profiles loads first; verify call timing.
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
 - `desktop.js` owns desktop layout persistence; `widgets-ins.js` supplies widget factories.
-- `theme.js` owns global CSS persistence; `theme-parts.js` owns section records and complete-theme sets; `css-presets.js` owns CSS presets; theme-parts, uses the global CSS owner API, exposes frozen definitions/APIs and detached JSON data snapshots. `theme-preview.js` reads statusbar visibility through the settings-owned API.
+- `theme.js` owns global CSS persistence; `theme-parts.js` owns section records and complete-theme sets; `css-presets.js` owns CSS presets. `theme-parts.js` uses the global CSS owner API, exposes frozen definitions/APIs and detached JSON data snapshots. `theme-preview.js` reads statusbar visibility through the settings-owned API.
 - `worldbook.js`, `memory.js` and `wardrobe.js` use `snowfallCommRead` instead of direct communications state.
 - `app.js` coordinates communications startup/persistence and backup; `comm-idb.js` implements full-history IndexedDB I/O and snapshot helpers. The read bridge does not own writes.
 
