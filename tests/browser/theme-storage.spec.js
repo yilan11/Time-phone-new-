@@ -426,7 +426,7 @@ test('empty preset selection never targets or applies the first preset',async({p
   await page.locator('[data-go="beauty"]').first().click();
   await expect(page.locator('#beauty.active')).toBeVisible();
   await page.locator('#beauty .theme-nav [aria-controls="themeComm"]').click();
-  const section=page.locator('#tp-comm .tp-sets'),select=section.locator('select'),status=page.locator('#tp-comm .tp-box > .tp-status').first();
+  const section=page.locator('#tp-comm .tp-sets'),select=section.locator('select'),status=page.locator('#tp-comm > .tp-status');
   await expect(section).toBeVisible();
   expect(await select.inputValue()).toBe('');
   const dialogs=[];
