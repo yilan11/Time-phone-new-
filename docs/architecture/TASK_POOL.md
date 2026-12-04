@@ -72,3 +72,4 @@ A task is complete only after callers migrate, replaced code is removed where sa
 ## Phase 3
 - [ ] Theme section owner encapsulation: freeze definitions/APIs, detach data snapshots and persisted save input; preserve public names, JSON fields and owner save/preview behavior. Candidate review/CI pending.
 - [ ] Calendar/backup validation parity: characterize date, Unicode length, ID, createdAt and color validation differences; establish owner record contract and compatibility fixtures before any behavior changes.
+- [ ] Calendar record candidate: owner predicates shared with backup; exact stored schema/keys retained, legacy owner-valid raw restore accepted, owner-invalid restore rejected preflight. Fresh CI and review required. Adapter cross-store atomicity and photo DB duplication remain separate.

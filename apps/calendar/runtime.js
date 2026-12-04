@@ -5,13 +5,7 @@ const $=id=>document.getElementById(id);
 const EVENT_KEY='schedule.calendar.v1', PREF_KEY='schedule.calendar.preferences.v1', REMIND_KEY='schedule.reminded.date';
 const DEFAULT_CAPTION='˶ᗜ - ᗜ˶';
 const MONTHS=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
-const makeDate=(y,m,d)=>{const v=new Date(0);v.setHours(12,0,0,0);v.setFullYear(y,m,d);return v};
-const dateKey=d=>`${String(d.getFullYear()).padStart(4,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-function parseDate(k){
- if(typeof k!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(k))return null;
- const [y,m,d]=k.split('-').map(Number),v=makeDate(y,m-1,d);
- return y>=1&&y<=9999&&dateKey(v)===k?v:null;
-}
+const {makeDate,dateKey,parseDate,validEvents,validPrefs,validReminder}=window.snowfallCalendarRecord;
 const monthOf=d=>makeDate(d.getFullYear(),d.getMonth(),1);
 const defaults=()=>({version:1,caption:DEFAULT_CAPTION,manualDate:null,decorations:{}});
 let today=dateKey(new Date()),selected=today,view=monthOf(new Date()),events=[],prefs=defaults();
@@ -20,16 +14,6 @@ const blocked=new Set(),modalIds=['modalWrap','captionWrap','dateWrap','decorati
 const length=s=>Array.from(s).length;
 function toast(msg){const t=$('toast');clearTimeout(toastTimer);t.textContent=msg;t.style.display='block';toastTimer=setTimeout(()=>t.style.display='none',3400);try{window.rain?.toast?.(msg)}catch{}}
 function decode(v){return typeof v==='string'?JSON.parse(v):v}
-function validEvents(v){return Array.isArray(v)&&v.every(e=>e&&typeof e==='object'&&!Array.isArray(e)&&typeof e.id==='string'&&!!e.id&&parseDate(e.date)&&typeof e.title==='string'&&(e.note==null||typeof e.note==='string')&&(e.createdAt===undefined||Number.isFinite(e.createdAt)))}
-function validPrefs(v){
- return !!v&&typeof v==='object'&&!Array.isArray(v)&&
-  (v.version===undefined||v.version===1)&&(v.caption===undefined||typeof v.caption==='string')&&
-  (v.manualDate===undefined||v.manualDate===null||v.manualDate===''||!!parseDate(v.manualDate))&&
-  (v.decorations===undefined||(v.decorations&&typeof v.decorations==='object'&&!Array.isArray(v.decorations)&&
-   Object.entries(v.decorations).every(([key,d])=>!!parseDate(key)&&d&&typeof d==='object'&&!Array.isArray(d)&&
-    (d.emoji===undefined||typeof d.emoji==='string')&&(d.color===undefined||d.color===null||(typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)))&&
-    (d.bold===undefined||typeof d.bold==='boolean')&&(d.dot===undefined||typeof d.dot==='boolean')&&(d.note===undefined||typeof d.note==='string'))));
-}
 let calendarStorageWarning=null;
 function showCalendarStorageWarning(){
  if(!blocked.size)return;
@@ -208,8 +192,8 @@ $('dismissRemind').onclick=()=>{$('remindWrap').classList.remove('show')};
 async function checkDailyReminders(){
  const realToday=dateKey(new Date()),due=events.filter(e=>e.date===realToday);if(!due.length||blocked.has(REMIND_KEY))return;
  let last='',unreadable=false,damaged=false;
- try{const value=await window.rain?.storage?.get?.(REMIND_KEY);if(value!=null){if(typeof value!=='string'||(value!==''&&!parseDate(value)))damaged=true;else last=value}}catch{unreadable=true}
- try{const raw=localStorage.getItem(REMIND_KEY);if(raw!==null){if(raw!==''&&!parseDate(raw))damaged=true;else if(!last)last=raw}}catch{unreadable=true}
+ try{const value=await window.rain?.storage?.get?.(REMIND_KEY);if(value!=null){if(!validReminder(value))damaged=true;else last=value}}catch{unreadable=true}
+ try{const raw=localStorage.getItem(REMIND_KEY);if(raw!==null){if(!validReminder(raw))damaged=true;else if(!last)last=raw}}catch{unreadable=true}
  if(damaged||unreadable){blocked.add(REMIND_KEY);showCalendarStorageWarning();toast('今日提醒标记无法安全读取，已暂停写入。');return}
  if(last===realToday)return;
  let saved=false;

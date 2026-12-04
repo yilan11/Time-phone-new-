@@ -283,7 +283,6 @@ function build(){
   }
   return true;
  }
- function validBackupDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const [y,m,d]=v.split('-').map(Number),date=new Date(Date.UTC(y,m-1,d));return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d}
  function validBackupLayout(v){
   if(!backupRecord(v)||![3,4].includes(v.version)||!Number.isInteger(v.pages)||v.pages<1||v.pages>1000||!backupRecord(v.items))return false;
   if(v.current!==undefined&&(!Number.isInteger(v.current)||v.current<0||v.current>=v.pages))return false;
@@ -311,13 +310,6 @@ function build(){
     (a.shapeCSS===undefined||(typeof a.shapeCSS==='string'&&a.shape==='custom'))&&(a.shape!=='custom'||typeof a.shapeCSS==='string'))))return false;
   return true;
  }
- function validBackupCalendarPrefs(v){
-  return backupRecord(v)&&(v.version===undefined||v.version===1)&&(v.caption===undefined||(typeof v.caption==='string'&&v.caption.length<=120))&&
-   (v.manualDate===undefined||v.manualDate===null||v.manualDate===''||validBackupDate(v.manualDate))&&
-   (v.decorations===undefined||(backupRecord(v.decorations)&&Object.entries(v.decorations).every(([date,d])=>validBackupDate(date)&&backupRecord(d)&&
-    (d.emoji===undefined||typeof d.emoji==='string')&&(d.color===undefined||d.color===null||/^#[0-9a-f]{6}$/i.test(d.color))&&
-    (d.bold===undefined||typeof d.bold==='boolean')&&(d.dot===undefined||typeof d.dot==='boolean')&&(d.note===undefined||typeof d.note==='string'))));
- }
  function validBackupJSON(k,v){
   if(k.startsWith('tarot_')&&v===null)return true;
   if(k===LOG_KEY||Object.values(CFG_KEY).includes(k)||k===PRESET_KEY||k===PROVIDER_KEY||k===TIME_KEY||k===STATUS_KEY)return validStored(k,v);
@@ -335,8 +327,8 @@ function build(){
   if(k==='snowfall-css-presets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=50&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&x.name.length<=30&&typeof x.css==='string'&&(x.at===undefined||Number.isFinite(x.at))));
   if(k==='snowfall-theme-sets-v1')return backupRecord(v)&&Object.values(v).every(list=>Array.isArray(list)&&list.length<=30&&list.every(x=>backupRecord(x)&&typeof x.name==='string'&&backupRecord(x.data)));
   if(['snowfall-desktop-parts-v1','snowfall-comm-parts-v1','snowfall-encounter-parts-v1'].includes(k))return backupRecord(v)&&Object.entries(v).every(([key,value])=>key==='bgImage'?k==='snowfall-comm-parts-v1'&&backupImage(value):typeof value==='string');
-  if(k==='schedule.calendar.v1')return Array.isArray(v)&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&validBackupDate(x.date)&&typeof x.title==='string'&&(x.note===undefined||x.note===null||typeof x.note==='string'));
-  if(k==='schedule.calendar.preferences.v1')return validBackupCalendarPrefs(v);
+  if(k==='schedule.calendar.v1')return Boolean(window.snowfallCalendarRecord?.validEvents(v));
+  if(k==='schedule.calendar.preferences.v1')return Boolean(window.snowfallCalendarRecord?.validPrefs(v));
   if(k==='tarot_history_v1')return Array.isArray(v)&&v.length<=30&&v.every(x=>backupRecord(x)&&Number.isFinite(x.ts)&&typeof x.spread==='string'&&typeof x.q==='string'&&Array.isArray(x.cards)&&x.cards.length<=12&&x.cards.every(c=>backupRecord(c)&&typeof c.key==='string'&&typeof c.pos==='string'&&typeof c.rev==='boolean'));
   if(k==='tarot_daily_v1')return backupRecord(v)&&typeof v.date==='string'&&typeof v.key==='string'&&typeof v.rev==='boolean';
   if(k==='tarot_flip_v1')return v==='manual'||v==='auto';
@@ -357,7 +349,7 @@ function build(){
   if(k==='nwColor')return /^#[0-9a-f]{6}$/i.test(raw);
   if(/^wkDone-/.test(k))return /^[01]{7}$/.test(raw);
   if(/^(dcImg|plImg|pwImg)\d+$/i.test(k))return raw===''||backupImage(raw);
-  if(k==='schedule.reminded.date')return raw===''||validBackupDate(raw);
+  if(k==='schedule.reminded.date')return Boolean(window.snowfallCalendarRecord?.validReminder(raw));
   if(k==='tarot_flip_v1'&&(raw==='manual'||raw==='auto'))return true;
   let value;try{value=JSON.parse(raw)}catch{return false}
   return validBackupJSON(k,value);
