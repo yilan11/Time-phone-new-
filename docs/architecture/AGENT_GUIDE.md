@@ -66,15 +66,15 @@ This document is the operational architecture contract for humans and AI agents 
 
 统一命令：node scripts/check-architecture.mjs；检查器自测：node --test tests/architecture/check-architecture.test.mjs。两个工作流覆盖所有分支 push、PR 和手动执行。合并门禁使用作业名 static-architecture-check 与 browser-smoke，必须在 GitHub main 分支保护或 ruleset 中设置为必需检查；工作流自动运行本身不等于强制阻止合并。管理员需配置并核验设置。
 
-目前检查器拒绝：缺失的字面本地 HTML 资源、CSS url()/@import、重复本地脚本引用、JS/内联脚本语法错误、字节相同图片及已覆盖的缺失图片引用；非所有者对已登记的十三个键（桌面 v4、主题、主 API、课程表及九个照片组件键）的字面 localStorage setItem/removeItem 写入；三个只读通讯消费者绕过指定接口；通讯脚本加载顺序错误、缺失已检查的 API 恢复/回滚约定。
+截至已验收 main `af0939ccba5adbf7f65bd7cb6aabaaafd33f9bcc`，检查器拒绝：缺失的字面本地 HTML 资源、CSS url()/@import、重复本地脚本引用、JS/内联脚本语法错误、字节相同图片及已覆盖的缺失图片引用；非所有者对已登记的十七个键（桌面 v4、主题、主 API、课程表、状态栏、三个日历核心键及九个照片组件键）的字面 localStorage setItem/removeItem 写入；三个只读通讯消费者绕过指定接口；通讯加载顺序错误及已检查的 API 恢复/回滚约定。#62 已将同一字面检查扩展至可执行内联 script。
 
-课程表整合候选另加入第四个字面写入所有权约束（snowfall-app-timetable-v1 → schedule.js）与两个入口的领域契约加载顺序、三个调用方的接口引用检查。备份协调者仍是特权写入方，实际数据校验由课程表契约统一承担。候选通过 CI 并归入 main 后方可视为正式门禁。
+#59、#60、#61 已纳入 main：课程表共享记录契约与加载顺序、禁止恢复 widget-fit.css 覆盖层、pw/pl/dc 唯一运行时与 variant 及九个存储键所有权均是正式门禁。课程表正常写入归 schedule.js；页面、只读桌面组件与 settings.js 备份预检使用 `apps/schedule/record.js` 的权威校验，备份协调者保留特权恢复接口。
 
-#59、#60、#61 已纳入 main：课程表共享记录契约与加载顺序、禁止恢复 widget-fit.css 覆盖层、pw/pl/dc 唯一运行时与 variant 及九个存储键所有权均是正式门禁。第二阶段本候选复用同一字面写入检查器覆盖外部 JS 与可执行内联 script；不覆盖事件属性、别名、计算键、动态脚本或通用备份写入。
+#63、#66：两个独立日历入口共用 `apps/calendar/runtime.js`；`apps/calendar/record.js`（冻结的 snowfallCalendarRecord）在两入口以 classic 同步方式先于 runtime 加载，在主壳以 classic defer 先于 settings 加载。记录接受条件以领域契约为准；UI 编辑限制不是备份原值的校验规则。禁止恢复重复内联核心或独立的备份日期/记录校验。
 
-日历公共核心候选要求两个独立日历入口都使用 `apps/calendar/runtime.js`，不再恢复旧内联核心或非所有者的三个日历核心键字面写入；普通日历独有背景与取色逻辑仍保持原归属。候选合并后才成为正式门禁。
+#64、#65：settings.js 是状态栏正常读写所有者；主题预览使用冻结的只读 `snowStatusBar.isShown()`。主题分区固定定义与现有公开 API 冻结，data() 返回独立 JSON 快照，保存后才发布脱离调用方引用的持久化记录。消费者不得依赖可变内部引用。检查器约束已登记依赖的加载顺序和 classic 执行模式，拒绝不兼容的 async、module、nomodule 或非执行 type 等变更；不声称静态证明所有公开接口均不可替换。
 
-桌面/主题/设置边界候选：settings.js 独占状态栏键的正常读写；主题预览调用冻结的只读 `snowStatusBar.isShown()`，不要自行解析原始键。检查器约束实际工厂与主题预览依赖加载顺序及执行模式：已登记主壳/课程表依赖保持 classic defer，日历与照片组件核心保持原位置 classic 同步执行，拒绝 async、module、nomodule、非执行 type 等模式变更。保留已有门禁。候选合并后生效。
+#67：`apps/calendar/photo-store.js`（冻结的 snowfallCalendarPhotoStore）独占现有日历图片数据库 I/O；仅照片日历与 settings 使用，snow-only 入口不加载。普通写入走 save/clear，readRaw 返回 presence/value 快照；restoreRawForRollback 仅用于备份协调者原始数据补偿。检查器约束字面数据库名、已登记依赖加载顺序/模式及接口引用；不证明动态数据库名或特权方法的全部调用方。数据库版本、记录键及备份 v1 envelope 不变。补偿不等于跨标签页或跨存储原子事务。
 
 这些是有限的文本规则，不是完整 AST 或数据流分析。动态 URL/srcset、DOM 选择器、计算键、别名、备份通用写入、完整依赖图/循环、目录归属、CSS 作用域仍需契约测试与审查。所有新增功能必须遵守这些人工规范，不能因 CI 未覆盖就绕开。逐步将已验证的规则机器化，必须保留正反例测试，不降低已有检查。
 
