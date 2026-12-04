@@ -441,5 +441,12 @@ test('empty preset selection never targets or applies the first preset',async({p
   await top.fill('color: #abcdef;');
   await select.selectOption('');
   await expect(top).toHaveValue('color: #abcdef;');
+  // A stale option can refer to a row beyond the current preset list.
+  await select.evaluate(el => el.add(new Option('已移除的预设', '2')));
+  await select.selectOption('2');
+  await section.getByRole('button',{name:'改名',exact:true}).click();
+  await section.getByRole('button',{name:'删除',exact:true}).click();
+  expect(dialogs).toEqual([]);
+  await expect(top).toHaveValue('color: #abcdef;');
   expect(await page.evaluate(key=>localStorage.getItem(key),SETS_KEY)).toBe(JSON.stringify(initial));
 });
