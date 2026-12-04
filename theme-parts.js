@@ -168,6 +168,7 @@ const loadSets=()=>{
  try{const raw=localStorage.getItem(SETS);if(raw===null){setsCache={};return setsCache}const v=JSON.parse(raw);if(!validSets(v)){storageReadable=false;storageIssue='整套主题预设结构无法识别';showStorageWarning();return {}}setsCache=v;return v}
  catch{storageReadable=false;storageIssue='整套主题预设无法解析或读取';showStorageWarning();return {}}
 };
+const editSets=()=>JSON.parse(JSON.stringify(loadSets()));
 const storeSets=v=>{
  if(!storageReadable){showStorageWarning();return false}
  if(!validSets(v)){storageReadable=false;storageIssue='整套主题预设校验失败';showStorageWarning();return false}
@@ -193,10 +194,10 @@ function build(g){
   const st=el('p','theme-note tp-status');st.setAttribute('role','status');
   function refreshSets(pick){const list=loadSets()[g]||[];sel.replaceChildren(el('option','',list.length?'切换到…':'还没有整套预设'));sel.options[0].value='';list.forEach((s,i)=>{const o=el('option','',s.name);o.value=i;sel.append(o)});sel.value=pick!==undefined?String(pick):''}
   sel.onchange=()=>{const list=loadSets()[g]||[];const s=list[+sel.value];if(!s)return;fill(g,s.data);st.textContent=`已切换到「${s.name}」，预览里看看，满意就点保存。`};
-  sv.onclick=()=>{const all=loadSets();const list=all[g]||[];const def=`${G.name}预设 ${list.length+1} · ${stamp()}`;const name=prompt('预设名字（不改就用默认名字）',def);if(name===null)return;
+  sv.onclick=()=>{const all=editSets();const list=all[g]||[];const def=`${G.name}预设 ${list.length+1} · ${stamp()}`;const name=prompt('预设名字（不改就用默认名字）',def);if(name===null)return;
     const d=draft(g);if(g==='desk'&&$('beautyGlobalCSS'))d.global=$('beautyGlobalCSS').value;list.push({name:(name.trim()||def).slice(0,30),data:d,at:Date.now()});all[g]=list.slice(-30);if(storeSets(all)){refreshSets(all[g].length-1);st.textContent='已存为整套预设。'}};
-  rn.onclick=()=>{const all=loadSets();const s=(all[g]||[])[+sel.value];if(!s){st.textContent='先在下拉框选一个预设';return}const v=prompt('新名字',s.name);if(v&&v.trim()){s.name=v.trim().slice(0,30);storeSets(all);refreshSets(+sel.value)}};
-  dl.onclick=()=>{const all=loadSets();const i=+sel.value;const s=(all[g]||[])[i];if(!s){st.textContent='先在下拉框选一个预设';return}if(!confirm(`删除整套预设「${s.name}」？`))return;all[g].splice(i,1);storeSets(all);refreshSets()};
+  rn.onclick=()=>{const all=editSets();const s=(all[g]||[])[+sel.value];if(!s){st.textContent='先在下拉框选一个预设';return}const v=prompt('新名字',s.name);if(v&&v.trim()){s.name=v.trim().slice(0,30);if(storeSets(all))refreshSets(+sel.value)}};
+  dl.onclick=()=>{const all=editSets();const i=+sel.value;const s=(all[g]||[])[i];if(!s){st.textContent='先在下拉框选一个预设';return}if(!confirm(`删除整套预设「${s.name}」？`))return;all[g].splice(i,1);if(storeSets(all))refreshSets()};
   inp.onchange=async()=>{const f=inp.files[0];inp.value='';if(!f)return;try{await importFile(f);st.textContent='导入好了，已经应用。'}catch(e){st.textContent='导入失败：'+(e.message||e)}};
   box.append(sets,io,st);
   // 总 CSS（通讯 / 相遇才需要新建；桌面用原来的全局主题 CSS 框）
