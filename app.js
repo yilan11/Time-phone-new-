@@ -70,7 +70,7 @@ if(apiConfig.enabled&&!apiConfig.key){apiStatus('请重新填写密钥并保存�
 message(text,true);input.value='';
 if(!apiConfig.enabled){message('【演示回复】我看到了你的消息。请在设置中连接 AI，启用真实回复。',false);return}
 chatBusy=true;const button=$('chatForm').querySelector('button');button.disabled=true;input.disabled=true;apiStatus('正在请求 AI…');
-const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),window.snowMcp&&window.snowMcp.active()?150000:60000);
+const controller=new AbortController();let timer=setTimeout(()=>controller.abort(),window.snowMcp&&window.snowMcp.active()?150000:60000);
 try{
 const endpoint=apiConfig.base.endsWith('/chat/completions')?apiConfig.base:apiConfig.base+'/chat/completions';
 const history=state.messages.filter(m=>!m.text.startsWith('【演示回复】')).slice(-30).map(m=>({role:m.mine?'user':'assistant',content:m.text}));
@@ -93,9 +93,14 @@ try{reply=await window.snowMcp.chat({endpoint,key:apiConfig.key,model:apiConfig.
 catch(err){if(err.status)throw new Error(err.message+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||''));throw err}
 message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
 }else{
-const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
-if(!response.ok)throw new Error('接口返回 HTTP '+response.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[response.status]||'请检查服务商状态。'));
-const data=await response.json();const reply=data?.choices?.[0]?.message?.content;if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
+// Partial replies are display-only. Persist the completed message once.
+let live=null;const dropLive=()=>{if(live){live.remove();live=null}};
+const onDelta=t=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),60000);const box=$('messages');if(!box)return;if(!live||!live.isConnected){live=el('div','bubble streaming');box.append(live)}live.textContent=t;box.scrollTop=box.scrollHeight};
+const onStatus=t=>{$('apiStatus').textContent=t;if($('chatStatus'))$('chatStatus').textContent=t};
+let reply;
+try{reply=await window.snowReply.complete({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,onDelta,onStatus})}
+catch(err){dropLive();if(err&&err.status)throw new Error('接口返回 HTTP '+err.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||'请检查服务商状态。'));throw err}
+dropLive();if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
 message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
 }
 }catch(err){const reason=err.name==='AbortError'?'请求超时（60 秒）。':err instanceof TypeError?'网络请求失败，可能是跨域限制、地址错误或网络不可用。':err.message;apiStatus('回复失败：'+reason);alert('AI 回复失败：'+reason+'\n你的消息已保留，未生成模拟回复。')}finally{clearTimeout(timer);chatBusy=false;button.disabled=false;input.disabled=false;apiStatus($('apiStatus').textContent)}

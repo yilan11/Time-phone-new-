@@ -290,6 +290,7 @@ function build(){
   return Object.entries(v.widgets).every(([id,w])=>id.startsWith('widget:')&&backupRecord(w)&&typeof w.typeId==='string'&&w.typeId.length>0&&Number.isInteger(w.w)&&w.w>=1&&w.w<=4&&Number.isInteger(w.h)&&w.h>=1&&w.h<=6&&typeof w.removed==='boolean'&&position(w,false)&&(w.settings===undefined||backupRecord(w.settings)));
  }
  function validBackupJSON(k,v){
+  if(k==='snowfall-reply-mode-v1')return Boolean(window.snowReply?.validRecord(v));
   if(k.startsWith('tarot_')&&v===null)return true;
   if(k===LOG_KEY||Object.values(CFG_KEY).includes(k)||k===PRESET_KEY||k===PROVIDER_KEY||k===TIME_KEY||k===STATUS_KEY)return validStored(k,v);
   if(k==='little-phone-api-v1')return backupRecord(v)&&(v.enabled===undefined||typeof v.enabled==='boolean')&&['base','model','key'].every(x=>v[x]===undefined||typeof v[x]==='string')&&(v.remember===undefined||typeof v.remember==='boolean');
