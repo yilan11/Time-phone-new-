@@ -23,9 +23,12 @@ function transact(action,value){
     tx=db.transaction(STORE,action==='get'?'readonly':'readwrite');
     const store=tx.objectStore(STORE);
     const request=action==='get'?store.get(KEY):action==='put'?store.put(value,KEY):store.delete(KEY);
+    // IndexedDB get() cannot distinguish a missing key from a stored undefined.
+    // Read presence and value within the same readonly transaction.
+    const presence=action==='get'?store.count(KEY):null;
     let requestError;
-    request.onerror=()=>{requestError=request.error||new Error('日历图片存储操作失败')};
-    tx.oncomplete=()=>{db.close();if(requestError)reject(requestError);else resolve(request.result)};
+    for(const req of [request,presence].filter(Boolean))req.onerror=()=>{requestError=req.error||new Error('日历图片存储操作失败')};
+    tx.oncomplete=()=>{db.close();if(requestError)reject(requestError);else resolve(presence?{present:presence.result===1,value:request.result}:request.result)};
     tx.onabort=()=>{db.close();reject(tx.error||requestError||new Error('日历图片存储事务中断'))};
    }catch(error){try{tx?.abort()}catch{}db.close();reject(error)}
   };
@@ -37,6 +40,6 @@ function save(blob){
  if(!validBlob(blob))return Promise.reject(new Error('日历背景图片数据无法识别或超过 20 MB'));
  return transact('put',blob);
 }
-function restoreRawForRollback(raw){return raw===undefined?clear():transact('put',raw)}
+function restoreRawForRollback(snapshot){return snapshot.present?transact('put',snapshot.value):clear()}
 window.snowfallCalendarPhotoStore=Object.freeze({validBlob,readRaw,save,clear,restoreRawForRollback});
 })();

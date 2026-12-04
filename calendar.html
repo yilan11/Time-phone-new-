@@ -341,8 +341,8 @@ body.modal-open{overflow:hidden}
     try{await photoStore.clear();photoStorageReadable=true;await show(null);status.textContent='已恢复默认雪山和山脊线稿。';pick.focus();}
     catch{photoStorageWarning();status.textContent='未能重置背景图片，请检查浏览器存储权限。';}finally{busy(false);if(reset.hidden)pick.focus();}
   };
-  busy(true);Promise.resolve().then(()=>photoStore.readRaw()).then(async b=>{
-    if(b===undefined)return;
+  busy(true);Promise.resolve().then(()=>photoStore.readRaw()).then(async ({present,value:b})=>{
+    if(!present)return;
     if(!photoStore.validBlob(b)){photoStorageWarning();return;}
     if(!await show(b))status.textContent='未能从背景取色，日程卡片保留原色。';
   }).catch(()=>photoStorageWarning()).finally(()=>busy(false));
