@@ -119,19 +119,41 @@ function apply(g,src){
   st.textContent=cssFor(g,src||data[g]);
 }
 for(const g in GROUPS)apply(g);
-function saveGroup(g,next){
- if(!storageReadable){showStorageWarning();return '分区美化数据读取异常，已暂停写入。'}
- if(!validGroupData(g,next)){storageReadable=false;storageIssue='待保存的分区数据校验失败';showStorageWarning();return '分区数据校验失败，原始数据未覆盖。'}
- const merged={...next};const known=new Set([...GROUPS[g].parts.map(p=>p.id),'bgImage','global']);
- Object.entries(data[g]).forEach(([key,value])=>{if(!known.has(key))merged[key]=value});
- // Commit the same detached JSON record that is persisted, not caller-owned references.
- let raw,committed;
- try{raw=JSON.stringify(merged);committed=JSON.parse(raw)}catch{return '分区数据无法序列化，原始数据未覆盖。'}
- if(!validGroupData(g,committed))return '分区数据校验失败，原始数据未覆盖。';
- try{localStorage.setItem(GROUPS[g].key,raw)}catch{return '保存失败：存储空间不足（背景图太大可以换一张小一点的）'}
- data[g]=committed;apply(g);return '';
-}
-function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel)o.bgImage=bgDraft[g]!==undefined?bgDraft[g]:(data[g].bgImage||'');return o}
+// Public save accepts plain JSON data only. Snapshot descriptors before validation;
+ // never invoke caller getters or custom serialization hooks.
+ function copyJSONInput(value,ancestors=new Set()){
+  if(value===null||typeof value==='string'||typeof value==='boolean'||Number.isFinite(value))return value;
+  if(typeof value!=='object'||ancestors.has(value))throw Error('Expected JSON data');
+  const array=Array.isArray(value),proto=Object.getPrototypeOf(value);
+  if(array?proto!==Array.prototype:proto!==Object.prototype&&proto!==null)throw Error('Expected plain JSON data');
+  const descriptors=Object.getOwnPropertyDescriptors(value),keys=Reflect.ownKeys(descriptors);
+  const result=array?[]:Object.create(null);
+  if(array&&(keys.length!==descriptors.length.value+1||keys.some(k=>k!=='length'&&(typeof k!=='string'||!/^\d+$/.test(k)||String(Number(k))!==k||Number(k)>=descriptors.length.value))))throw Error('Expected dense JSON array');
+  ancestors.add(value);
+  for(const key of keys){
+   if(array&&key==='length')continue;
+   const descriptor=descriptors[key];
+   if(typeof key!=='string'||!descriptor.enumerable||!Object.prototype.hasOwnProperty.call(descriptor,'value'))throw Error('Expected JSON data property');
+   result[key]=copyJSONInput(descriptor.value,ancestors);
+  }
+  ancestors.delete(value);
+  return result;
+ }
+ function saveGroup(g,next){
+  if(!storageReadable){showStorageWarning();return '分区美化数据读取异常，已暂停写入。'}
+  let merged;
+  try{merged=copyJSONInput(next)}catch{return '分区数据无法序列化，原始数据未覆盖。'}
+  if(!validGroupData(g,merged)){storageReadable=false;storageIssue='待保存的分区数据校验失败';showStorageWarning();return '分区数据校验失败，原始数据未覆盖。'}
+  const known=new Set([...GROUPS[g].parts.map(p=>p.id),'bgImage','global']);
+  Object.entries(data[g]).forEach(([key,value])=>{if(!known.has(key))merged[key]=value});
+  // Commit the same detached JSON record that is persisted, not caller-owned references.
+  let raw,committed;
+  try{raw=JSON.stringify(merged);committed=JSON.parse(raw)}catch{return '分区数据无法序列化，原始数据未覆盖。'}
+  if(!validGroupData(g,committed))return '分区数据校验失败，原始数据未覆盖。';
+  try{localStorage.setItem(GROUPS[g].key,raw)}catch{return '保存失败：存储空间不足（背景图太大可以换一张小一点的）'}
+  data[g]=committed;apply(g);return '';
+ }
+ function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel)o.bgImage=bgDraft[g]!==undefined?bgDraft[g]:(data[g].bgImage||'');return o}
 const bgDraft={};
 // Preserve legacy API names/shape; callers can only mutate their own detached snapshots.
 window.snowThemeParts=Object.freeze({GROUPS,parse,apply,draft,cssFor,data:()=>JSON.parse(JSON.stringify(data)),save:saveGroup});

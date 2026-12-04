@@ -240,3 +240,67 @@ test('unserializable or serialization-invalid theme save cannot overwrite storag
   expect(result.live).toEqual(JSON.parse(result.before));
   expect(result.styleUnchanged).toBe(true);
 });
+
+test('theme section save rejects executable input without invoking accessors or serialization hooks',async({page})=>{
+  const key='snowfall-desktop-parts-v1';
+  const initial={status:'color: #123456;',future:{nested:[{name:'keep'}]}};
+  await page.addInitScript(({key,initial})=>localStorage.setItem(key,JSON.stringify(initial)),{key,initial});
+  await page.goto('/index.html');
+  const result=await page.evaluate(key=>{
+    const api=window.snowThemeParts,before=localStorage.getItem(key),style=document.getElementById('snowParts-desk').textContent;
+    let calls=0;
+    const getter=Object.defineProperty({status:'color: #abcdef;'},'future',{enumerable:true,get(){calls++;throw Error('getter invoked')}});
+    const hook=()=>{calls++;return {status:'color: #abcdef;'}};
+    const inputs=[{status:'color: #abcdef;',toJSON:hook},{status:'color: #abcdef;',newFuture:{toJSON:hook}},getter,{status:'color: #abcdef;',newFuture:undefined}];
+    const failures=inputs.map(input=>api.save('desk',input));
+    return {calls,failures,raw:localStorage.getItem(key),before,live:api.data().desk,styleUnchanged:document.getElementById('snowParts-desk').textContent===style,warning:!!document.getElementById('themePartsStorageWarning')};
+  },key);
+  expect(result.calls).toBe(0);
+  expect(result.failures.every(Boolean)).toBe(true);
+  expect(result.raw).toBe(result.before);
+  expect(result.live).toEqual(initial);
+  expect(result.styleUnchanged).toBe(true);
+  expect(result.warning).toBe(false);
+});
+
+test('theme section save retains JSON unknown fields including prototype-shaped keys with existing precedence',async({page})=>{
+  const key='snowfall-desktop-parts-v1';
+  const raw='{"status":"color: #123456;","future":{"nested":[1,{"keep":true}]},"__proto__":{"old":true}}';
+  await page.addInitScript(({key,raw})=>localStorage.setItem(key,raw),{key,raw});
+  await page.goto('/index.html');
+  const result=await page.evaluate(key=>{
+    const api=window.snowThemeParts;
+    const input=JSON.parse('{"status":"color: #abcdef;","future":"ignored","__proto__":{"new":true},"newFuture":{"__proto__":{"nested":true},"list":[null,false,7]}}');
+    const error=api.save('desk',input);
+    return {error,raw:localStorage.getItem(key),live:JSON.stringify(api.data().desk),polluted:Object.prototype.old!==undefined||Object.prototype.nested!==undefined};
+  },key);
+  const expected=JSON.parse('{"status":"color: #abcdef;","future":{"nested":[1,{"keep":true}]},"__proto__":{"old":true},"newFuture":{"__proto__":{"nested":true},"list":[null,false,7]}}');
+  expect(result.error).toBe('');
+  expect(JSON.parse(result.raw)).toEqual(expected);
+  expect(result.live).toBe(result.raw);
+  expect(result.polluted).toBe(false);
+});
+
+test('theme section quota failure preserves raw storage, live data and applied style and permits retry',async({page})=>{
+  const key='snowfall-desktop-parts-v1';
+  await page.goto('/index.html');
+  const result=await page.evaluate(key=>{
+    const api=window.snowThemeParts,initialError=api.save('desk',{status:'color: #123456;',future:{keep:1}});
+    const before=localStorage.getItem(key),style=document.getElementById('snowParts-desk').textContent;
+    const original=Storage.prototype.setItem;
+    let error,unchanged;
+    try{
+      Storage.prototype.setItem=function(k,v){if(k===key)throw new DOMException('quota','QuotaExceededError');return original.call(this,k,v)};
+      error=api.save('desk',{status:'color: #abcdef;'});
+      unchanged=localStorage.getItem(key)===before&&JSON.stringify(api.data().desk)===before&&document.getElementById('snowParts-desk').textContent===style;
+    }finally{Storage.prototype.setItem=original}
+    const retry=api.save('desk',{status:'color: #abcdef;'});
+    return {initialError,error,unchanged,retry,live:api.data().desk,raw:localStorage.getItem(key)};
+  },key);
+  expect(result.initialError).toBe('');
+  expect(result.error).toContain('保存失败');
+  expect(result.unchanged).toBe(true);
+  expect(result.retry).toBe('');
+  expect(result.live).toEqual({status:'color: #abcdef;',future:{keep:1}});
+  expect(JSON.parse(result.raw)).toEqual(result.live);
+});
