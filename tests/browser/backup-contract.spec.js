@@ -667,3 +667,52 @@ test('photo rollback snapshot distinguishes missing key from stored undefined',a
  });
  expect(states).toEqual({absent:false,damaged:true,restored:true,undefinedValue:true,cleared:true});
 });
+
+const APPEARANCE_KEY='little-phone-beauty-v1';
+for(const [label,value] of [
+  ['disallowed global CSS',{css:'background-image: url(https://example.invalid/x);'}],
+  ['SVG wallpaper',{bg:'custom',wallpaper:'data:image/svg+xml;base64,PHN2Zy8+'}],
+  ['invalid app ID',{apps:{'bad/id':{}}}],
+  ['empty custom shape',{apps:{clock:{shape:'custom',shapeCSS:''}}}],
+  ['oversized icon',{apps:{clock:{image:'data:image/png;base64,'+'A'.repeat(115001)}}}]
+]){
+  test('backup preflight rejects theme owner-invalid '+label,async({page})=>{
+    await page.goto('/index.html');
+    const oldTheme=JSON.stringify({title:'原有主题',future:{keep:true}});
+    const oldWorld=JSON.stringify({books:[{id:'old',name:'原有世界书'}]});
+    await page.evaluate(({themeKey,worldKey,oldTheme,oldWorld})=>{localStorage.setItem(themeKey,oldTheme);localStorage.setItem(worldKey,oldWorld)},{themeKey:APPEARANCE_KEY,worldKey:WORLD_KEY,oldTheme,oldWorld});
+    await openBackupView(page);
+    expect(await page.evaluate(v=>window.snowfallTheme.validRecord(v),value)).toBe(false);
+    let dialogs=0;page.on('dialog',async d=>{dialogs++;await d.accept()});
+    const payload={app:'雪落机',version:1,includesKeys:true,data:{[WORLD_KEY]:JSON.stringify({books:[]}),[APPEARANCE_KEY]:JSON.stringify(value)}};
+    await page.locator('#setImport').setInputFiles({name:'invalid-theme-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+    await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+    await expect(page.locator('#setDataStatus')).toContainText(APPEARANCE_KEY);
+    expect(dialogs).toBe(0);
+    expect(await page.evaluate(({themeKey,worldKey})=>[localStorage.getItem(themeKey),localStorage.getItem(worldKey)],{themeKey:APPEARANCE_KEY,worldKey:WORLD_KEY})).toEqual([oldTheme,oldWorld]);
+  });
+}
+test('theme owner-valid raw legacy and unknown fields survive settings restore unchanged',async({page})=>{
+  await openBackupView(page);
+  const raw='{ "title": "兼容主题", "css": "--theme-accent: #123456;", "apps": {"clock":{"shape":"default","future":[1,true]}}, "future":{"nested":[null,2]} }';
+  expect(await page.evaluate(raw=>window.snowfallTheme.validRecord(JSON.parse(raw)),raw)).toBe(true);
+  page.on('dialog',d=>d.accept());
+  const loaded=page.waitForEvent('load');
+  const payload={app:'雪落机',version:1,includesKeys:true,data:{[APPEARANCE_KEY]:raw}};
+  await page.locator('#setImport').setInputFiles({name:'valid-theme-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+  await loaded;
+  expect(await page.evaluate(key=>localStorage.getItem(key),APPEARANCE_KEY)).toBe(raw);
+  await expect(page.locator('#themeStorageWarning')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.snowfallTheme.getQuote().title)).toBe('兼容主题');
+});
+test('theme backup preflight fails closed if canonical owner is unavailable',async({page})=>{
+  await openBackupView(page);
+  await page.evaluate(()=>{delete window.snowfallTheme});
+  let dialogs=0;page.on('dialog',async d=>{dialogs++;await d.accept()});
+  const before=await page.evaluate(key=>localStorage.getItem(key),APPEARANCE_KEY);
+  const payload={app:'雪落机',version:1,includesKeys:true,data:{[APPEARANCE_KEY]:JSON.stringify({title:'不应写入'})}};
+  await page.locator('#setImport').setInputFiles({name:'missing-theme-owner.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogs).toBe(0);
+  expect(await page.evaluate(key=>localStorage.getItem(key),APPEARANCE_KEY)).toBe(before);
+});

@@ -110,6 +110,15 @@
 ## Calendar photo store ownership (adopted #67)
 - One owner for existing database v1, images/background; no migration. Expose normal validated save/clear/readRaw and explicitly privileged restoreRawForRollback; distinguish absent records from stored malformed values including undefined with a presence/value snapshot. Await transaction completion and reject blocked opens. Existing UI protection, Blob encoding, backup preflight/confirmation/compensation remain with callers. Keep snow-only entrypoint independent. Revert isolated PR to roll back.
 
+## Theme section save JSON boundary (adopted #70)
+- Keep the existing `theme-parts.js` saveGroup owner, public names, keys and merge precedence. Snapshot plain JSON data through own property descriptors before validation; reject executable/non-JSON input without invoking ordinary getters or toJSON. A null-prototype staging record preserves unknown JSON keys (including __proto__) without prototype mutation. Existing unknown persisted fields still take precedence; commit the same serialized record only after setItem succeeds.
+- Scope: public section save and its existing theme-file import staging caller (null-prototype own-key copying); preserve validation, existing unknown precedence and compensation order. Broader file import behavior, preset transactions, theme/backup acceptance discrepancies, arbitrary Proxy or hostile global built-ins and cross-document conflicts are separate. No schema migration or protected communication behavior change. Roll back via isolated PR revert.
+
+## Desktop theme backup validation parity (Phase 4 candidate)
+- Reuse the existing theme.js persisted-record predicate through snowfallTheme.validRecord(value), a boolean, read-only operation for parsed JSON. Delete validBackupTheme from settings.js. The settings import UI runs after window load, when both existing classic deferred scripts have executed; absent owner fails preflight before confirmation or writes. Keep raw restore bytes, owner acceptance, keys, envelope, UI and other domains unchanged.
+- Reuse the existing bounded token call-shape guard with a provider parameter and add negative fixtures; behavior tests cover five observed mismatches, owner-valid raw restore and missing provider. This is not proof of full execution/dataflow. Section/preset parity remains separate. Revert the isolated change to roll back; no persisted migration.
+
+
 ## Theme preset commit boundary (Phase 4 candidate)
 - Existing theme-parts.js owns preset storage. Keep load/read cache private and use a detached JSON editing draft for create/rename/delete. Only publish successful storeSets writes and refresh the list after success. Failed writes must not become visible or leak into a later unrelated successful write. Keep the existing schema, limits, UI and unknown fields.
 - Separate from public section save (#70), desktop theme backup parity and validation of invalid draft values. No cross-tab atomicity claim. Reconcile isolated candidate against the accepted main and rerun CI before review/merge.

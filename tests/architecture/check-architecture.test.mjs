@@ -11,7 +11,7 @@ const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js',
 const shell = scripts => scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
 // These fixtures isolate false positives from false negatives. The source-token
 // checks intentionally do not claim full scope or execution analysis.
-const validCalendarSettings = "const calendarPhotoStore=window.snowfallCalendarPhotoStore; calendarPhotoStore.readRaw(); calendarPhotoStore.validBlob(photo); calendarPhotoStore.save(photoBlob); calendarPhotoStore.clear(); calendarPhotoStore.restoreRawForRollback(photoBefore); function validBackup(k,v,raw){if(k===\"schedule.calendar.v1\")return Boolean(window.snowfallCalendarRecord?.validEvents(v));if(k===\"schedule.calendar.preferences.v1\")return Boolean(window.snowfallCalendarRecord?.validPrefs(v));if(k===\"schedule.reminded.date\")return Boolean(window.snowfallCalendarRecord?.validReminder(raw));} window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY=\"snowfall-statusbar-v1\"; window.snowStatusBar=Object.freeze({isShown:()=>true});";
+const validCalendarSettings = "const calendarPhotoStore=window.snowfallCalendarPhotoStore; calendarPhotoStore.readRaw(); calendarPhotoStore.validBlob(photo); calendarPhotoStore.save(photoBlob); calendarPhotoStore.clear(); calendarPhotoStore.restoreRawForRollback(photoBefore); function validBackup(k,v,raw){if(k===\"little-phone-beauty-v1\")return Boolean(window.snowfallTheme?.validRecord(v));if(k===\"schedule.calendar.v1\")return Boolean(window.snowfallCalendarRecord?.validEvents(v));if(k===\"schedule.calendar.preferences.v1\")return Boolean(window.snowfallCalendarRecord?.validPrefs(v));if(k===\"schedule.reminded.date\")return Boolean(window.snowfallCalendarRecord?.validReminder(raw));} window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY=\"snowfall-statusbar-v1\"; window.snowStatusBar=Object.freeze({isShown:()=>true});";
 const validCalendarRuntime = "const {validEvents,validPrefs,validReminder}=window.snowfallCalendarRecord; const EVENT_KEY=\"schedule.calendar.v1\", PREF_KEY=\"schedule.calendar.preferences.v1\", REMIND_KEY=\"schedule.reminded.date\"; readData(EVENT_KEY,validEvents,[]); readData(PREF_KEY,validPrefs,{}); async function reminders(){const value=await window.rain?.storage?.get?.(REMIND_KEY);if(value!=null){if(!validReminder(value)){} } const raw=localStorage.getItem(REMIND_KEY);if(raw!==null){if(!validReminder(raw)){} } }";
 const validCalendarPhotoPage = "<script src=\"apps/calendar/record.js\"></script><script src=\"apps/calendar/runtime.js\"></script><script src=\"apps/calendar/photo-store.js\"></script><script>const photoStore=window.snowfallCalendarPhotoStore; photoStore.readRaw(); photoStore.validBlob(b); photoStore.save(blob); photoStore.clear();</script>";
 
@@ -29,7 +29,7 @@ function runFixture(changes = {}) {
     'schedule.js': 'const KEY=window.snowfallTimetableRecord.key;',
     'schedule-widget.js': 'window.snowfallTimetableRecord.validRecord({});',
     'desktop.js': 'const KEY="snowfall-desktop-layout-v4";',
-    'theme.js': 'const KEY="little-phone-beauty-v1";',
+    'theme.js': 'const KEY="little-phone-beauty-v1"; window.snowfallTheme={validRecord:()=>true};',
     'desktop-widgets.js':'', 'widgets-ins.js':'', 'theme-parts.js':'',
     'theme-preview.js':'window.snowStatusBar.isShown();',
     'comm-idb.js': '', 'comm-read-contract.js': '',
@@ -299,4 +299,18 @@ test('both calendar reminder sources must retain their actual validation argumen
    assert.equal(r.status,1,r.output);
    assert.ok(r.output.includes('calendar runtime must bind and use canonical event, preference and reminder validators'),r.output);
  }
+});
+
+test('theme backup must delegate its actual record value to the registered theme owner',()=>{
+  for(const replacement of [
+    'if(k==="little-phone-beauty-v1")return true;',
+    'if(k==="little-phone-beauty-v1")return Boolean(window.snowfallTheme?.validRecord({}));',
+    'if(k==="little-phone-beauty-v1")return Boolean(other.snowfallTheme?.validRecord(v));',
+    '/* if(k==="little-phone-beauty-v1")return Boolean(window.snowfallTheme?.validRecord(v)); */'
+  ]){
+    const settings=validCalendarSettings.replace('if(k==="little-phone-beauty-v1")return Boolean(window.snowfallTheme?.validRecord(v));',replacement);
+    const r=runFixture({'settings.js':settings});
+    assert.equal(r.status,1,r.output);
+    assert.ok(r.output.includes('theme backup preflight must delegate little-phone-beauty-v1 to snowfallTheme.validRecord'),r.output);
+  }
 });

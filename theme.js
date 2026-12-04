@@ -376,6 +376,8 @@
  // 预览窗口里用：套用草稿但不保存
  window.snowfallThemePreview=d=>{try{const keep=saved.apps;saved={...readTheme({...d,apps:{}}),apps:keep};applyDesktop();}catch(e){console.warn(e)}};
  window.snowfallTheme={
+   // Settings backup preflight: same persisted-record acceptance, no normalization or writes.
+   validRecord(value){try{return validStoredTheme(value)}catch{return false}},
   getQuote:()=>({title:saved.title,subtitle:saved.subtitle}),
   setQuote(title,subtitle){const status={textContent:''};const next={...saved,title:asText(title,30).trim()||defaults.title,subtitle:asText(subtitle,60)};if(!save(next,status,'ok'))return status.textContent||'保存失败';applyDesktop();fillDesktop();return '';},
   getGlobalCSS:()=>saved.css,

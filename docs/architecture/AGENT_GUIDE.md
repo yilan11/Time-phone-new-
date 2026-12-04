@@ -72,7 +72,7 @@ This document is the operational architecture contract for humans and AI agents 
 
 #63、#66：两个独立日历入口共用 `apps/calendar/runtime.js`；`apps/calendar/record.js`（冻结的 snowfallCalendarRecord）在两入口以 classic 同步方式先于 runtime 加载，在主壳以 classic defer 先于 settings 加载。记录接受条件以领域契约为准；UI 编辑限制不是备份原值的校验规则。禁止恢复重复内联核心或独立的备份日期/记录校验。
 
-#64、#65：settings.js 是状态栏正常读写所有者；主题预览使用冻结的只读 `snowStatusBar.isShown()`。主题分区固定定义与现有公开 API 冻结，data() 返回独立 JSON 快照，保存后才发布脱离调用方引用的持久化记录。消费者不得依赖可变内部引用。整套主题预设创建、改名、删除使用独立 JSON 草稿；持久化成功前不改变已提交缓存，失败时不刷新选择列表为未提交状态。检查器约束已登记依赖的加载顺序和 classic 执行模式，拒绝不兼容的 async、module、nomodule 或非执行 type 等变更；不声称静态证明所有公开接口均不可替换。
+#64、#65：settings.js 是状态栏正常读写所有者；主题预览使用冻结的只读 `snowStatusBar.isShown()`。主题分区固定定义与现有公开 API 冻结，data() 返回独立 JSON 快照，保存后才发布脱离调用方引用的持久化记录。消费者不得依赖可变内部引用。整套主题预设创建、改名、删除使用独立 JSON 草稿；持久化成功前不改变已提交缓存，失败时不刷新选择列表为未提交状态。分区保存入口只接受普通 JSON 数据（普通对象、密集数组、有限数值及 JSON 标量），读取自有数据属性快照后校验，不执行调用方 getter 或 toJSON；保留原有未知字段优先级，持久化成功后才发布状态。该契约不是对任意 Proxy 或已被修改的全局内建对象的安全沙箱。检查器约束已登记依赖的加载顺序和 classic 执行模式，拒绝不兼容的 async、module、nomodule 或非执行 type 等变更；不声称静态证明所有公开接口均不可替换。
 
 #67：`apps/calendar/photo-store.js`（冻结的 snowfallCalendarPhotoStore）独占现有日历图片数据库 I/O；仅照片日历与 settings 使用，snow-only 入口不加载。普通写入走 save/clear，readRaw 返回 presence/value 快照；restoreRawForRollback 仅用于备份协调者原始数据补偿。检查器约束字面数据库名、已登记依赖加载顺序/模式及接口引用；不证明动态数据库名或特权方法的全部调用方。数据库版本、记录键及备份 v1 envelope 不变。补偿不等于跨标签页或跨存储原子事务。
 
@@ -144,7 +144,7 @@ A module must not directly mutate another domain's serialized state. Consumers s
 
 Known risks from the current baseline include:
 - `desktop.js` is the sole owner of `snowfall-desktop-layout-v4`; `widgets-ins.js` owns only `snowfall-inswidgets-v1`.
-- `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses its owner API for global CSS import/export.
+- `theme.js` is the sole owner of `little-phone-beauty-v1`; `theme-parts.js` uses its owner API for global CSS import/export. Settings backup preflight delegates desktop theme acceptance to `snowfallTheme.validRecord(value)` after classic deferred shell initialization; do not duplicate the owner predicate or normalize raw restored records.
 - `worldbook.js`, `memory.js` and `wardrobe.js` consume frozen read-only snapshots from `comm-read-contract.js`; `app.js` remains the protected communications owner.
 - `profiles.js`/`masks.js` deferred-script timing is covered by a browser contract. Explicit profile-to-communications write integration remains a protected seam.
 - `app.js` owns `little-phone-api-v1` and exposes `snowfallApiConfig.restoreRaw()` for privileged restore. `settings.js` delegates import through `restoreRaw()` and compensating rollback through `restoreRawForRollback()`; browser contracts protect key retention and live in-memory state. Other backup domains still use generic cross-domain writes.
