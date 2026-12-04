@@ -33,7 +33,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 - `profiles.js` consumes `snowRefEditor` from `masks.js`, but profiles loads first; verify call timing.
 - `wardrobe.js` consumes `snowDocx` and `snowMasks`; theme modules consume document/API/log/navigation globals.
 - `desktop.js` owns desktop layout persistence; `widgets-ins.js` supplies widget factories.
-- `theme.js` owns global CSS persistence; `theme-parts.js` owns section records and presets, uses the global CSS owner API, exposes frozen definitions/APIs and detached JSON data snapshots. `theme-preview.js` reads statusbar visibility through the settings-owned API.
+- `theme.js` owns global CSS persistence; `theme-parts.js` owns section records and complete-theme sets; `css-presets.js` owns CSS presets; theme-parts, uses the global CSS owner API, exposes frozen definitions/APIs and detached JSON data snapshots. `theme-preview.js` reads statusbar visibility through the settings-owned API.
 - `worldbook.js`, `memory.js` and `wardrobe.js` use `snowfallCommRead` instead of direct communications state.
 - `app.js` coordinates communications startup/persistence and backup; `comm-idb.js` implements full-history IndexedDB I/O and snapshot helpers. The read bridge does not own writes.
 
@@ -50,7 +50,8 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | `snowfall-char-profiles-v1`, `snowfall-masks-v1` | `profiles.js`, `masks.js` |
 | `snowfall-music-v1`, `snowfall-mcp-v1`, `snowfall-api-presets-v1` | respective modules; secret audit |
 | `snowfall-errorlog-v1`, `snowfall-time-v1` | `settings.js` |
-| `snowfall-css-presets-v1`, `snowfall-theme-sets-v1` | `css-presets.js`, `theme-parts.js` |
+| `snowfall-css-presets-v1` | `css-presets.js` |
+| `snowfall-theme-sets-v1` | `theme-parts.js` |
 | `little-phone-beauty-v1` | `theme.js`; theme-parts uses owner API |
 | `snowfall-wallet-v1`, `snowfall-gomoku-v1`, `snowfall-app-notes-demo-v1` | respective modules |
 | `snowfall-app-timetable-v1`, legacy `timetable.v1` | `schedule.js` writes new key only; schedule widget reads new key |
