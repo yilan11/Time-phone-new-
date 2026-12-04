@@ -286,4 +286,6 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 
 - PR #74 first browser run 47360764772: 222/223. Both new scenarios otherwise executed; failure was the test querying `.tp-status` inside `.tp-sets` although the status paragraph is a sibling in `.tp-box`. Corrected only the test locator to the actual owner DOM structure; app logic unchanged. Fresh PR CI required.
 
-- PR #74 second browser run 47362344073: 222/223. The test still used an incorrect DOM path: `#tp-comm` is the `.tp-box` itself, not a parent containing `.tp-box`. App behavior remained correct up to the status assertion; correct locator is `#tp-comm > .tp-status`. This is the second test-only locator correction; fresh CI required. No application assertion weakened.
+- PR #74 second browser run 47362344073: 222/223. The test still used an incorrect DOM path: `#tp-comm` is the `.tp-box` itself, not a parent containing `.tp-box`. App behavior remained correct up to the status assertion; the next attempted locator was `#tp-comm > .tp-status`. This is the second test-only locator correction; fresh CI required. No application assertion weakened.
+
+- PR #74 browser run 47363863232 at `120e9f9`: 222/223. Both direct status paragraphs matched. In `build(g)`, preset handlers write the paragraph immediately following `.tp-io`; section-save handlers write a separate paragraph after `.tp-actions`. Scope the assertion to the preset result. Keep the dialog, edited CSS and byte-for-byte stored preset assertions.
