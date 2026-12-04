@@ -93,8 +93,146 @@ const owners = new Map([
   ...['schedule.calendar.v1','schedule.calendar.preferences.v1','schedule.reminded.date'].map(key => [key, calendarRuntime]),
   ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
 ]);
-function checkStorageWrites(source, from) {
+// Selected literal API references and current call shapes; not an AST, scope or
+// data-flow analysis. Keep unrelated APIs (e.g. main API rollback) independent.
+const calendarRecordConsumers = new Set([calendarContract, calendarRuntime, 'settings.js']);
+const calendarPhotoConsumers = new Set([calendarPhotoStore, 'calendar.html', 'settings.js']);
+const photoUICalls = [["readRaw"],["validBlob","b"],["save","blob"],["clear"]];
+const photoBackupCalls = [["readRaw"],["validBlob","photo"],["save","photoBlob"],["clear"],["restoreRawForRollback","photoBefore"]];
+// Limited lexical token scan for the registered shapes below. Comments and text
+// literals cannot act as code tokens; this is not a JS parser or scope analysis.
+function calendarTokens(source) {
+  let pos=0;
+  const quoted=/^(?:"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*')/;
+  const regexLiteral=/^\/(?:\\[^\r\n]|\[(?:\\[^\r\n]|[^\]\\\r\n])*\]|[^/\\[\r\n])+\/[a-z]*/i;
+  const regexPrefix=new Set(['(', '[', '{', '=', ',', ':', ';', '!', '~', '?', '=>', 'return', 'throw', 'case', 'delete', 'void', 'typeof', 'yield', 'await', '&&', '||', '??', '==', '===', '!=', '!==', '+', '-', '*', '%', '&', '|', '^', '<', '>', '<=', '>=']);
+  const control=new Set(['if','while','for','with','switch','catch']);
+  function scan(interpolation=false) {
+    const out=[],parens=[];
+    let braces=0,afterControl=false;
+    while(pos<source.length) {
+      const ch=source[pos], next=source[pos+1];
+      if(/\s/.test(ch)){pos++;continue}
+      if(ch==='/'&&next==='/'){while(pos<source.length&&!/[\r\n]/.test(source[pos]))pos++;continue}
+      if(ch==='/'&&next==='*'){const end=source.indexOf('*/',pos+2);pos=end<0?source.length:end+2;continue}
+      if(interpolation&&ch==='}'&&braces===0){pos++;return out}
+      const rest=source.slice(pos),prev=out.at(-1);
+      if(ch==="'"||ch==='"'){
+        const m=rest.match(quoted);
+        if(!m){pos++;out.push('<opaque>');continue}
+        // Only unescaped literal strings can match an exact property/key.
+        out.push(m[0].includes('\\')?'<opaque>':'string:'+m[0].slice(1,-1));
+        pos+=m[0].length;afterControl=false;continue;
+      }
+      if(ch==='`'){
+        pos++;out.push('<template>');
+        while(pos<source.length){
+          if(source[pos]==='\\'){pos+=2;continue}
+          if(source[pos]==='`'){pos++;break}
+          if(source[pos]==='$'&&source[pos+1]==='{'){pos+=2;out.push('<interpolation>',...scan(true),'</interpolation>');continue}
+          pos++;
+        }
+        out.push('</template>');afterControl=false;continue;
+      }
+      // The slash heuristic is deliberately limited to ordinary expression starts
+      // and control-condition closes, not a general JavaScript parser.
+      if(ch==='/'&&(prev===undefined||regexPrefix.has(prev)||afterControl)){
+        const m=rest.match(regexLiteral);
+        if(m){pos+=m[0].length;out.push('<regex>');afterControl=false;continue}
+      }
+      const m=rest.match(/^(?:[A-Za-z_$][\w$]*|\d+(?:\.\d+)?|\?\.|===|!==|=>|==|!=|<=|>=|\+\+|--|&&|\|\||\?\?|\.\.\.)/);
+      const token=m?m[0]:ch;
+      pos+=token.length;
+      if(token==='(')parens.push(control.has(prev));
+      afterControl=token===')'&&Boolean(parens.pop());
+      if(token==='{')braces++;
+      if(token==='}')braces--;
+      out.push(token);
+    }
+    return out;
+  }
+  return scan();
+}
+function matchesAt(tokens, i, pattern) {
+  return pattern.every((part,j)=>tokens[i+j]===part);
+}
+function rootAt(tokens,i) {
+  return tokens[i-1]!=='.'&&tokens[i-1]!=='?.';
+}
+function memberAt(tokens,i) {
+  if(tokens[i]==='.'||tokens[i]==='?.'){
+    if(tokens[i+1]!=='[')return {name:tokens[i+1],end:i+2};
+    i++;
+  }
+  if(tokens[i]==='['&&tokens[i+1]?.startsWith('string:')&&tokens[i+2]===']')return {name:tokens[i+1].slice(7),end:i+3};
+  return null;
+}
+function globalAt(tokens,i,name) {
+  if(!rootAt(tokens,i)||!['window','globalThis'].includes(tokens[i]))return null;
+  const member=memberAt(tokens,i+1);
+  return member?.name===name?member.end:null;
+}
+function hasGlobal(tokens,name) {
+  return tokens.some((_,i)=>globalAt(tokens,i,name)!==null);
+}
+function photoReceivers(tokens) {
+  const name='snowfallCalendarPhotoStore',aliases=new Set();
+  for(let i=0;i<tokens.length;i++){
+    if(tokens[i]!=='const'||! /^[A-Za-z_$][\w$]*$/.test(tokens[i+1]||'')||tokens[i+2]!=='=')continue;
+    const end=globalAt(tokens,i+3,name);
+    if(end!==null&&[';',','].includes(tokens[end]))aliases.add(tokens[i+1]);
+  }
+  const members=[];
+  for(let i=0;i<tokens.length;i++){
+    const end=globalAt(tokens,i,name)??(rootAt(tokens,i)&&aliases.has(tokens[i])?i+1:null);
+    if(end===null)continue;
+    const member=memberAt(tokens,end);
+    if(member)members.push(member);
+  }
+  return members;
+}
+function hasPhotoStoreCalls(tokens, expected) {
+  const members=photoReceivers(tokens);
+  return expected.every(([name,...args])=>members.some(member=>member.name===name&&matchesAt(tokens,member.end,['(',...args,')'])));
+}
+function hasRootShape(tokens,shape) {
+  return tokens.some((_,i)=>rootAt(tokens,i)&&matchesAt(tokens,i,shape));
+}
+function runtimeValidationSites(tokens) {
+  const binding=tokens.some((token,i)=>{
+    if(token!=='const'||tokens[i+1]!=='{')return false;
+    const close=tokens.indexOf('}',i+2);
+    if(close<0||tokens[close+1]!=='='||globalAt(tokens,close+2,'snowfallCalendarRecord')===null)return false;
+    const names=tokens.slice(i+2,close);
+    return ['validEvents','validPrefs','validReminder'].every(name=>names.includes(name));
+  });
+  return binding&&hasRootShape(tokens,['readData','(','EVENT_KEY',',','validEvents',','])&&
+    hasRootShape(tokens,['readData','(','PREF_KEY',',','validPrefs',','])&&
+    hasRootShape(tokens,['const','value','=','await','window','.','rain','?.','storage','?.','get','?.','(','REMIND_KEY',')',';','if','(','value','!=','null',')','{','if','(','!','validReminder','(','value',')',')'])&&
+    hasRootShape(tokens,['const','raw','=','localStorage','.','getItem','(','REMIND_KEY',')',';','if','(','raw','!==','null',')','{','if','(','!','validReminder','(','raw',')',')']);
+}
+function backupValidationSite(tokens,key,method,arg) {
+  const prefix=['if','(','k','===','string:'+key,')','return','Boolean','('];
+  return tokens.some((_,i)=>{
+    if(!matchesAt(tokens,i,prefix))return false;
+    const end=globalAt(tokens,i+prefix.length,'snowfallCalendarRecord');
+    if(end===null)return false;
+    const member=memberAt(tokens,end);
+    return member?.name===method&&matchesAt(tokens,member.end,['(',arg,')',')',';']);
+  });
+}
+function checkSourceContracts(source, from) {
   if (/^(?:tests|scripts|vendor|mcp-proxy)\//.test(from)) return;
+  const tokens = calendarTokens(source);
+  if (!calendarRecordConsumers.has(from) && hasGlobal(tokens,'snowfallCalendarRecord')) {
+    errors.push('calendar record API reference outside registered consumers: ' + from);
+  }
+  if (!calendarPhotoConsumers.has(from) && hasGlobal(tokens,'snowfallCalendarPhotoStore')) {
+    errors.push('calendar photo API reference outside registered consumers: ' + from);
+  }
+  if (from === 'calendar.html' && photoReceivers(tokens).some(member=>member.name==='restoreRawForRollback')) {
+    errors.push('calendar photo UI must not reference privileged raw rollback: ' + from);
+  }
   if (from !== calendarPhotoStore && source.includes('snowfall-calendar-photo-v1')) errors.push('calendar photo database literal belongs to '+calendarPhotoStore+': '+from);
   for (const m of source.matchAll(/\blocalStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*(['"])([^'"]+)\1/g)) {
     const owner = owners.get(m[2]);
@@ -126,7 +264,7 @@ for (const file of files) {
   htmlCount++;
   const source = readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   let photoScriptCount = 0;
-  let photoStoreLoaded = false, photoStoreConsumer = false;
+  let photoStoreLoaded = false, photoStoreConsumer = false, photoStoreCalls = false;
   // Strip script/style bodies before inspecting markup; strings inside JavaScript
   // are not literal HTML resources. Dynamic templates remain a browser concern.
   const markup = source
@@ -145,12 +283,13 @@ for (const file of files) {
         try { if (localTarget(attrs.get('src'),from) === calendarPhotoStore && scriptMode(attrs) === 'sync') photoStoreLoaded = true; } catch {}
       }
       if (!attrs.has('src') && jsTypes.has(type)) {
-        if (from === 'calendar.html' && /\bwindow\s*\.\s*snowfallCalendarPhotoStore\b/.test(body)) {
+        if (from === 'calendar.html' && hasGlobal(calendarTokens(body),'snowfallCalendarPhotoStore')) {
           photoStoreConsumer = true;
+          if (hasPhotoStoreCalls(calendarTokens(body), photoUICalls)) photoStoreCalls = true;
           if (!photoStoreLoaded) errors.push('calendar photo owner must load before inline consumer');
         }
         inlineCount++;
-        checkStorageWrites(body, from);
+        checkSourceContracts(body, from);
         if (calendarPages.includes(from) && /\b(?:schedule\.calendar\.v1|schedule\.calendar\.preferences\.v1|schedule\.reminded\.date)\b/.test(body)) {
           errors.push('calendar core keys must remain in canonical runtime: ' + from);
         }
@@ -191,6 +330,8 @@ for (const file of files) {
     if (attrs.has('style')) checkCss(attrs.get('style'), from);
   }
   if (from === 'calendar.html' && !photoStoreConsumer) errors.push('calendar photo page must use canonical snowfallCalendarPhotoStore');
+  if (from === 'calendar.html' && !photoStoreCalls) errors.push('calendar photo page must call canonical readRaw, validBlob, save and clear');
+  if (from !== 'calendar.html' && from !== 'index.html' && pageScripts.includes(calendarPhotoStore)) errors.push('calendar photo store loaded outside registered entrypoints: ' + from);
   if (photoPages.has(from) && photoScriptCount !== 1) errors.push('photo widget must have exactly one executable script in ' + from);
   if (new Set(pageScripts).size !== pageScripts.length) errors.push('duplicate script reference in ' + from);
   scriptsByPage.set(from, pageScripts);
@@ -208,7 +349,7 @@ requireScriptMode('index.html',calendarPhotoStore,'defer');
 if((scriptsByPage.get('calendar-snow.html')||[]).includes(calendarPhotoStore)) errors.push('snow calendar must not load photo store');
 const photoShell=scriptsByPage.get('index.html')||[];
 if(photoShell.indexOf(calendarPhotoStore)<0||photoShell.indexOf('settings.js')<=photoShell.indexOf(calendarPhotoStore)) errors.push('script order in index.html must be '+calendarPhotoStore+' -> settings.js');
-if(!paths.has('settings.js')||!/\bwindow\s*\.\s*snowfallCalendarPhotoStore\b/.test(textOf('settings.js'))) errors.push('settings.js must use canonical snowfallCalendarPhotoStore');
+if (!paths.has('settings.js') || !hasPhotoStoreCalls(calendarTokens(textOf('settings.js')), photoBackupCalls)) errors.push('settings.js must use canonical snowfallCalendarPhotoStore normal operations and privileged rollback');
 if(!paths.has(calendarPhotoStore)||!textOf(calendarPhotoStore).includes('snowfall-calendar-photo-v1')||!/\bwindow\s*\.\s*snowfallCalendarPhotoStore\s*=\s*Object\s*\.\s*freeze\s*\(/.test(textOf(calendarPhotoStore))) errors.push('missing frozen canonical snowfallCalendarPhotoStore');
 for (const [page,consumer,mode] of [...calendarPages.map(page=>[page,calendarRuntime,'sync']),['index.html','settings.js','defer']]) {
   const scripts=scriptsByPage.get(page)||[];
@@ -219,6 +360,16 @@ for (const [page,consumer,mode] of [...calendarPages.map(page=>[page,calendarRun
   if(!paths.has(consumer)||!/\bsnowfallCalendarRecord\b/.test(textOf(consumer))){
     errors.push(consumer+' must use canonical snowfallCalendarRecord');
   }
+}
+// Verify the established runtime binding and validation call sites, rather
+// than just a mention of the global. Browser contracts cover behavior.
+const runtimeSource = paths.has(calendarRuntime) ? textOf(calendarRuntime) : '';
+if (!runtimeValidationSites(calendarTokens(runtimeSource))) {
+  errors.push('calendar runtime must bind and use canonical event, preference and reminder validators');
+}
+const calendarBackupTokens = paths.has('settings.js') ? calendarTokens(textOf('settings.js')) : [];
+for (const [key, method, arg] of [["schedule.calendar.v1","validEvents","v"],["schedule.calendar.preferences.v1","validPrefs","v"],["schedule.reminded.date","validReminder","raw"]]) {
+  if (!backupValidationSite(calendarBackupTokens,key,method,arg)) errors.push('calendar backup preflight must delegate ' + key + ' to ' + method);
 }
 if(!paths.has(calendarContract)||!/\bwindow\s*\.\s*snowfallCalendarRecord\s*=\s*Object\s*\.\s*freeze\s*\(/.test(textOf(calendarContract))){
   errors.push('missing frozen canonical snowfallCalendarRecord');
@@ -239,7 +390,7 @@ for (const path of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
 report('JavaScript syntax checked: ' + jsCount + ' files; inline scripts: ' + inlineCount);
 
 for (const file of files.filter(p => /\.(?:js|mjs|cjs)$/i.test(p))) {
-  checkStorageWrites(readFileSync(file, 'utf8'), relativePath(file));
+  checkSourceContracts(readFileSync(file, 'utf8'), relativePath(file));
 }
 for (const [key, owner] of owners) {
   const declaration = key === timetableKey ? timetableContract : owner;
