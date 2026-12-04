@@ -220,3 +220,11 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 
 ### Phase 2 batch 3 review follow-up
 - Separate scheduled review returned preliminary HOLD (incomplete context isolation/diff coverage). Valid P1 finding: document position alone does not establish execution order. Verified exact existing index/schedule scripts use classic defer, calendar/photo runtime uses classic synchronous tags. Extend existing parser with first-attribute semantics and execution-mode metadata; pin these existing modes for all established dependency edges and canonical runtimes, preserve ordering and previous guards. Add negative async (including boolean async=false), missing defer, module, nomodule, inert duplicate type, standalone modes, and actual statusbar method/frozen declaration fixtures. No HTML/runtime edits in this follow-up; fresh CI and independent review still required. Source checks are not a complete HTML parser/data-flow analysis.
+
+## Phase 2 final acceptance
+
+- #62 merged `ddaaff4cf8945e3630d4faaf2b7d2947b91e7739`; #63 merged `fd9ae809ed686a9c98fb20bc15972b834dfe9013`; #64 merged `5862df8bbc8818cd83264f98940d2a60c7d7e2c8`. Independent SHA-bound reviews recorded on all three PRs. #63/#64 rebaseline retained reviewed content; fresh candidate CI green. Final main push 47175054517 architecture success, 47175054277 browser 187/187 (3.3m), job logs checked at exact main. Real devices and production not verified/deployed.
+
+## Phase 3 batch 1 — theme section owner encapsulation candidate
+
+- Freeze existing fixed registry and public API surfaces; replace live mutable data accessor with detached JSON snapshot. Save publishes detached validated persisted representation, avoids caller aliases and invalid serialization; retains legacy API names, unknown JSON values and keys. No feature, CSS, backup or communications changes. Add two encapsulation/failure browser tests and three statusbar malformed-schema cases. Cache bump for affected script. Fresh CI and independent review pending.

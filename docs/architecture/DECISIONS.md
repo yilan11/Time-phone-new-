@@ -100,3 +100,6 @@
 
 ## Status-bar preview owner boundary (candidate)
 - Use existing settings statusShown read semantics via a frozen single-method boolean API. Theme preview does not parse or write the key. Preserve fallback, UI and persisted schema. Enforce literal owner and actual selected shell script order; no broader API redesign. Revert isolated candidate to roll back; no user-data migration.
+
+## Theme section owner encapsulation (phase 3 candidate)
+- Keep existing public names and shape; expose immutable definitions and detached persisted JSON snapshots. Serialize/validate once for save, publish the parsed persisted record only after successful storage write. Retain unknown JSON fields with prior precedence. No schema migration or new abstraction layer. Test mutable inputs, snapshot isolation, failed serialization and existing preview/import behavior. Revert isolated candidate to roll back.
