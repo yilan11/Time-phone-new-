@@ -82,9 +82,14 @@ test('automatic reply waits for inactivity after typing and sending and keeps th
   await openComm(page);
   await openContact(page);
   const prefs = await settings(page);
+  const interval = page.locator('.cs-interval');
+  await expect(interval).toHaveCSS('color', 'rgb(119, 119, 119)');
+  await expect(prefs.seconds).toHaveCSS('color', 'rgb(119, 119, 119)');
   await prefs.auto.check();
   await expect(prefs.seconds).toBeEnabled();
   await expect(prefs.seconds).toHaveValue('5');
+  await expect(interval).toHaveCSS('color', 'rgb(34, 34, 34)');
+  await expect(prefs.seconds).toHaveCSS('color', 'rgb(34, 34, 34)');
   expect(await prefs.auto.evaluate(box => {
     const style = getComputedStyle(box);
     return [style.width, style.height, style.borderRadius, getComputedStyle(box, '::after').borderBottomWidth];
