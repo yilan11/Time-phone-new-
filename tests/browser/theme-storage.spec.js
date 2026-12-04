@@ -162,6 +162,9 @@ for (const [label,raw,shown] of [
   ['hidden',JSON.stringify({show:false,futureField:'keep'}),false],
   ['visible',JSON.stringify({show:true}),true],
   ['invalid','{damaged-statusbar',true],
+  ['json-null','null',true],
+  ['json-array','[]',true],
+  ['wrong-show',JSON.stringify({show:'false'}),true],
   ['absent',null,true]
 ]) {
   test('statusbar settings and live theme preview share owner read: '+label,async({page})=>{
@@ -188,3 +191,52 @@ for (const [label,raw,shown] of [
     expect(await page.evaluate(()=>localStorage.getItem('snowfall-statusbar-v1'))).toBe(raw);
   });
 }
+
+test('theme section owner never exposes mutable definitions or persisted state',async({page})=>{
+  const key='snowfall-desktop-parts-v1';
+  const initial={status:'color: #123456;',future:{nested:[{name:'original'}]}};
+  await page.addInitScript(({key,initial})=>localStorage.setItem(key,JSON.stringify(initial)),{key,initial});
+  await page.goto('/index.html');
+  const result=await page.evaluate(({key,initial})=>{
+    const api=window.snowThemeParts,legacy=window.snowDesktopParts;
+    const frozen=[api,legacy,api.GROUPS,api.GROUPS.desk,api.GROUPS.desk.parts,api.GROUPS.desk.parts[0],legacy.PARTS].every(Object.isFrozen);
+    const before=localStorage.getItem(key),style=document.getElementById('snowParts-desk').textContent;
+    const snapshot=api.data();
+    snapshot.desk.future.nested[0].name='changed';
+    snapshot.desk.status='color: red;';
+    Reflect.set(legacy.PARTS[0],'sel','.unexpected-selector');
+    Reflect.set(api,'save',()=>{throw Error('replacement')});
+    api.apply('desk');
+    const preserved=JSON.stringify(api.data().desk)===JSON.stringify(initial)&&localStorage.getItem(key)===before&&document.getElementById('snowParts-desk').textContent===style;
+    const input={status:'color: #654321;',newFuture:{nested:[1,2]}};
+    const error=api.save('desk',input);
+    input.newFuture.nested.push(3);
+    const committed=JSON.parse(localStorage.getItem(key));
+    return {frozen,preserved,error,committed,live:api.data().desk};
+  },{key,initial});
+  expect(result.frozen).toBe(true);
+  expect(result.preserved).toBe(true);
+  expect(result.error).toBe('');
+  expect(result.committed).toEqual({status:'color: #654321;',future:initial.future,newFuture:{nested:[1,2]}});
+  expect(result.live).toEqual(result.committed);
+});
+
+test('unserializable or serialization-invalid theme save cannot overwrite storage or live style',async({page})=>{
+  await page.goto('/index.html');
+  const result=await page.evaluate(()=>{
+    const key='snowfall-desktop-parts-v1',api=window.snowThemeParts;
+    const initError=api.save('desk',{status:'color: #123456;',future:{value:'keep'}});
+    const before=localStorage.getItem(key),style=document.getElementById('snowParts-desk').textContent;
+    const cyclic={};cyclic.self=cyclic;
+    const errors=[
+      api.save('desk',{status:'color: #654321;',cycle:cyclic}),
+      api.save('desk',{status:'color: #654321;',toJSON(){return {status:42}}})
+    ];
+    return {initError,errors,raw:localStorage.getItem(key),before,styleUnchanged:document.getElementById('snowParts-desk').textContent===style,live:api.data().desk};
+  });
+  expect(result.initError).toBe('');
+  expect(result.errors.every(Boolean)).toBe(true);
+  expect(result.raw).toBe(result.before);
+  expect(result.live).toEqual(JSON.parse(result.before));
+  expect(result.styleUnchanged).toBe(true);
+});

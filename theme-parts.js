@@ -37,6 +37,12 @@ const GROUPS={
   {id:'choices',name:'选项按钮',sel:'#encounter .story-choices button',tip:'可以点的剧情选项',ex:'background: #fff; border: 1px solid #e3d7c6; border-radius: 999px;'},
   {id:'input',name:'底栏（输入框）',sel:'#encounter .composer',tip:'最下面的输入栏',ex:'background: rgba(255,255,255,.85); border-radius: 22px;'}]}
 };
+// These definitions contain only plain objects, arrays and primitives.
+function freezeDefinitions(value){
+ if(value&&typeof value==='object'){for(const child of Object.values(value))freezeDefinitions(child);Object.freeze(value)}
+ return value;
+}
+freezeDefinitions(GROUPS);
 const PROPS=new Set(['background','background-color','background-image','background-size','background-position','background-repeat','color','border','border-color','border-width','border-style','border-radius','box-shadow','text-shadow','font-size','font-weight','font-family','font-style','letter-spacing','line-height','opacity','padding','backdrop-filter','-webkit-backdrop-filter','text-align']);
 const FUNCS=new Set(['rgb','rgba','hsl','hsla','linear-gradient','radial-gradient','repeating-linear-gradient','repeating-radial-gradient','conic-gradient','blur','saturate','brightness','contrast']);
 const MAX=2000;
@@ -118,13 +124,18 @@ function saveGroup(g,next){
  if(!validGroupData(g,next)){storageReadable=false;storageIssue='待保存的分区数据校验失败';showStorageWarning();return '分区数据校验失败，原始数据未覆盖。'}
  const merged={...next};const known=new Set([...GROUPS[g].parts.map(p=>p.id),'bgImage','global']);
  Object.entries(data[g]).forEach(([key,value])=>{if(!known.has(key))merged[key]=value});
- try{localStorage.setItem(GROUPS[g].key,JSON.stringify(merged))}catch{return '保存失败：存储空间不足（背景图太大可以换一张小一点的）'}
- data[g]=merged;apply(g);return '';
+ // Commit the same detached JSON record that is persisted, not caller-owned references.
+ let raw,committed;
+ try{raw=JSON.stringify(merged);committed=JSON.parse(raw)}catch{return '分区数据无法序列化，原始数据未覆盖。'}
+ if(!validGroupData(g,committed))return '分区数据校验失败，原始数据未覆盖。';
+ try{localStorage.setItem(GROUPS[g].key,raw)}catch{return '保存失败：存储空间不足（背景图太大可以换一张小一点的）'}
+ data[g]=committed;apply(g);return '';
 }
 function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel)o.bgImage=bgDraft[g]!==undefined?bgDraft[g]:(data[g].bgImage||'');return o}
 const bgDraft={};
-window.snowThemeParts={GROUPS,parse,apply,draft,cssFor,data:()=>data,save:saveGroup};
-window.snowDesktopParts={apply:src=>apply('desk',src),parse,PARTS:GROUPS.desk.parts,draft:()=>draft('desk')};
+// Preserve legacy API names/shape; callers can only mutate their own detached snapshots.
+window.snowThemeParts=Object.freeze({GROUPS,parse,apply,draft,cssFor,data:()=>JSON.parse(JSON.stringify(data)),save:saveGroup});
+window.snowDesktopParts=Object.freeze({apply:src=>apply('desk',src),parse,PARTS:GROUPS.desk.parts,draft:()=>draft('desk')});
 if(isPreview)return;
 
 /* ---------- 整套预设（可切换） ---------- */
