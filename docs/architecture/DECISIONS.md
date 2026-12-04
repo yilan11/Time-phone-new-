@@ -119,6 +119,9 @@
 - Reuse the existing bounded token call-shape guard with a provider parameter and add negative fixtures; behavior tests cover five observed mismatches, owner-valid raw restore and missing provider. This is not proof of full execution/dataflow. Section/preset parity remains separate. Revert the isolated change to roll back; no persisted migration.
 
 
-## Theme preset commit boundary (Phase 4 candidate)
+## Theme preset commit boundary (adopted #72)
 - Existing theme-parts.js owns preset storage. Keep load/read cache private and use a detached JSON editing draft for create/rename/delete. Only publish successful storeSets writes and refresh the list after success. Failed writes must not become visible or leak into a later unrelated successful write. Keep the existing schema, limits, UI and unknown fields.
 - Separate from public section save (#70), desktop theme backup parity and validation of invalid draft values. No cross-tab atomicity claim. Reconcile isolated candidate against the accepted main and rerun CI before review/merge.
+
+## Section and preset backup validation parity (Phase 4 candidate)
+- Reuse validGroupData and validSets through frozen snowThemeParts.validRecord(key,value). Dispatch only the four existing owner keys; unknown key false. Delete parallel settings predicates, preserve the existing owner acceptance, unknown fields, raw restore and backup envelope. Existing empty background draft behavior and other validation tightening remain separate. Fail closed before confirmation if provider missing; retain classic defer/load timing. Extend existing token call-shape guard to verify both actual arguments and each registered literal key (not full dataflow). No migration or new framework.

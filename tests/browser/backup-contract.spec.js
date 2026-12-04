@@ -716,3 +716,67 @@ test('theme backup preflight fails closed if canonical owner is unavailable',asy
   expect(dialogs).toBe(0);
   expect(await page.evaluate(key=>localStorage.getItem(key),APPEARANCE_KEY)).toBe(before);
 });
+
+const PARTS_KEYS={desk:'snowfall-desktop-parts-v1',comm:'snowfall-comm-parts-v1',enc:'snowfall-encounter-parts-v1',sets:'snowfall-theme-sets-v1'};
+for(const [label,key,value] of [
+  ['disallowed section CSS',PARTS_KEYS.desk,{status:'position: fixed;'}],
+  ['SVG section background',PARTS_KEYS.comm,{bgImage:'data:image/svg+xml;base64,PHN2Zy8+'}],
+  ['invalid preset section CSS',PARTS_KEYS.sets,{desk:[{name:'valid name',data:{status:'position: fixed;'}}]}],
+  ['oversized preset name',PARTS_KEYS.sets,{desk:[{name:'a'.repeat(31),data:{}}]}]
+]){
+  test('backup rejects theme parts owner-invalid '+label,async({page})=>{
+    await page.goto('/index.html');
+    const old=key===PARTS_KEYS.sets?'{ "desk": [{"name":"old","data":{}}] }':'{ "future": "old" }';
+    await page.evaluate(({key,old})=>localStorage.setItem(key,old),{key,old});
+    await openBackupView(page);
+    const before=await page.evaluate(({key,world})=>[localStorage.getItem(key),localStorage.getItem(world)],{key,world:WORLD_KEY});
+    expect(await page.evaluate(({key,value})=>window.snowThemeParts.validRecord(key,value),{key,value})).toBe(false);
+    let dialogs=0;page.on('dialog',async d=>{dialogs++;await d.accept()});
+    const payload={app:'雪落机',version:1,includesKeys:true,data:{[WORLD_KEY]:JSON.stringify({books:[]}),[key]:JSON.stringify(value)}};
+    await page.locator('#setImport').setInputFiles({name:'invalid-parts-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+    await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+    await expect(page.locator('#setDataStatus')).toContainText(key);
+    expect(dialogs).toBe(0);
+    expect(await page.evaluate(({key,world})=>[localStorage.getItem(key),localStorage.getItem(world)],{key,world:WORLD_KEY})).toEqual(before);
+  });
+}
+test('theme parts and preset owner-valid unknown records survive raw no-secrets backup round trip',async({page})=>{
+  const raws={
+    [PARTS_KEYS.desk]:'{ "status":"color: #123456;", "future":{"nested":[null,true]}, "__proto__":{"keep":1} }',
+    [PARTS_KEYS.comm]:'{ "top":"color: #654321;", "future":[1,2] }',
+    [PARTS_KEYS.enc]:'{ "top":"color: #123456;", "future":null }',
+    [PARTS_KEYS.sets]:'{ "desk":[{"name":"old","data":{"future":{"x":1}},"at":1}], "future":{"version":1} }'
+  };
+  await page.goto('/index.html');
+  await page.evaluate(raws=>{for(const [k,v] of Object.entries(raws))localStorage.setItem(k,v)},raws);
+  await openBackupView(page);
+  expect(await page.evaluate(raws=>Object.entries(raws).every(([k,v])=>window.snowThemeParts.validRecord(k,JSON.parse(v))),raws)).toBe(true);
+  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#setExport').click()]);
+  const exported=JSON.parse(require('node:fs').readFileSync(await download.path(),'utf8'));
+  expect(exported.includesKeys).toBe(false);
+  for(const [k,v] of Object.entries(raws))expect(exported.data[k]).toBe(v);
+  await page.evaluate(keys=>keys.forEach(k=>localStorage.removeItem(k)),Object.keys(raws));
+  await openBackupView(page);
+  // Isolate the four records from unrelated exported domains while retaining
+  // the actual downloaded strings and no-secrets envelope.
+  exported.data=Object.fromEntries(Object.keys(raws).map(k=>[k,exported.data[k]]));
+  delete exported.calendarPhoto;
+  page.on('dialog',d=>d.accept());
+  const loaded=page.waitForEvent('load');
+  await page.locator('#setImport').setInputFiles({name:'parts-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))});
+  await loaded;
+  expect(await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(raws))).toEqual(raws);
+  await expect(page.locator('#themePartsStorageWarning')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.snowThemeParts.data().desk.status)).toBe('color: #123456;');
+});
+test('theme parts backup fails closed if canonical provider is missing',async({page})=>{
+  await openBackupView(page);
+  await page.evaluate(()=>{delete window.snowThemeParts});
+  const key=PARTS_KEYS.desk,before=await page.evaluate(k=>localStorage.getItem(k),key);
+  let dialogs=0;page.on('dialog',async d=>{dialogs++;await d.accept()});
+  const payload={app:'雪落机',version:1,includesKeys:true,data:{[key]:'{"status":"color: #123456;"}'}};
+  await page.locator('#setImport').setInputFiles({name:'missing-parts-provider.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+  await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+  expect(dialogs).toBe(0);
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(before);
+});

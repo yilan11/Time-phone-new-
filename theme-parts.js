@@ -71,6 +71,7 @@ function validGroupData(g,v){
  }
  return true;
 }
+const SETS='snowfall-theme-sets-v1';
 function validSets(v){
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  for(const g of Object.keys(GROUPS)){
@@ -155,13 +156,16 @@ for(const g in GROUPS)apply(g);
  }
  function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel)o.bgImage=bgDraft[g]!==undefined?bgDraft[g]:(data[g].bgImage||'');return o}
 const bgDraft={};
+// Read-only raw-record preflight; key dispatch belongs to this storage owner.
+function validRecord(key,value){
+ try{if(key===SETS)return validSets(value);const g=Object.keys(GROUPS).find(g=>GROUPS[g].key===key);return g!==undefined&&validGroupData(g,value)}catch{return false}
+}
 // Preserve legacy API names/shape; callers can only mutate their own detached snapshots.
-window.snowThemeParts=Object.freeze({GROUPS,parse,apply,draft,cssFor,data:()=>JSON.parse(JSON.stringify(data)),save:saveGroup});
+window.snowThemeParts=Object.freeze({GROUPS,parse,apply,draft,cssFor,validRecord,data:()=>JSON.parse(JSON.stringify(data)),save:saveGroup});
 window.snowDesktopParts=Object.freeze({apply:src=>apply('desk',src),parse,PARTS:GROUPS.desk.parts,draft:()=>draft('desk')});
 if(isPreview)return;
 
 /* ---------- 整套预设（可切换） ---------- */
-const SETS='snowfall-theme-sets-v1';
 const loadSets=()=>{
  if(!storageReadable)return {};
  if(setsCache)return setsCache;

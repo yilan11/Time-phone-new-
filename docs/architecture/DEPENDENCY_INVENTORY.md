@@ -265,7 +265,7 @@ The count is 31 external scripts. All are classic deferred scripts; declaration 
 | `widgets-ins.js` | `snowInsWidgets` | desktop Ins widget factories |
 | `schedule-widget.js` | `snowScheduleWidget` | desktop timetable factory |
 | `theme.js` | `snowfallTheme` (including read-only `validRecord(value)`), `snowfallThemePreview` | theme-parts, theme-preview; settings backup preflight after shell load |
-| `theme-parts.js` | frozen `snowThemeParts`, `snowDesktopParts` | theme editing/export surfaces; data() returns detached JSON snapshot |
+| `theme-parts.js` | frozen `snowThemeParts` (including read-only `validRecord(key,value)`), `snowDesktopParts` | theme editing/export surfaces; data() returns detached JSON snapshot; settings raw-record preflight after shell load |
 | `music.js` | `snowfallMusic` | music UI |
 | `nav.js` | `snowNavBack` | navigation |
 | `chat-tools.js` | `snowTranslate`, `snowChatSettings` | chat UI |

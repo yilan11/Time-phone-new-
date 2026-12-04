@@ -218,7 +218,7 @@ function backupValidationSite(tokens,key,method,arg,provider='snowfallCalendarRe
     const end=globalAt(tokens,i+prefix.length,provider);
     if(end===null)return false;
     const member=memberAt(tokens,end);
-    return member?.name===method&&matchesAt(tokens,member.end,['(',arg,')',')',';']);
+    return member?.name===method&&matchesAt(tokens,member.end,['(',...(Array.isArray(arg)?arg:[arg]),')',')',';']);
   });
 }
 function checkSourceContracts(source, from) {
@@ -441,6 +441,11 @@ for(const [page,consumers] of [
  // Check the actual registered literal call shape, not the mere API name.
  if(!backupValidationSite(calendarBackupTokens,'little-phone-beauty-v1','validRecord','v','snowfallTheme')){
    errors.push('theme backup preflight must delegate little-phone-beauty-v1 to snowfallTheme.validRecord');
+ }
+ for(const key of ["snowfall-theme-sets-v1","snowfall-desktop-parts-v1","snowfall-comm-parts-v1","snowfall-encounter-parts-v1"]){
+   if(!backupValidationSite(calendarBackupTokens,key,'validRecord',['k',',','v'],'snowThemeParts')){
+     errors.push('theme parts backup preflight must delegate '+key+' to snowThemeParts.validRecord');
+   }
  }
  const previewSource = paths.has('theme-preview.js') ? textOf('theme-preview.js') : '';
 if (!/\bwindow\s*\.\s*snowStatusBar\s*(?:\?\.|\.)\s*isShown\s*\(/.test(previewSource) || previewSource.includes('snowfall-statusbar-v1') ||
