@@ -399,3 +399,54 @@ for(const [action,button] of [['create','存为整套预设'],['rename','改名'
     expect(committed.future).toEqual(initial.future);
   });
 }
+
+test('communications preset without a background image is saved as a valid preset',async({page})=>{
+  await page.goto('/index.html');
+  await page.locator('[data-go="beauty"]').first().click();
+  await expect(page.locator('#beauty.active')).toBeVisible();
+  await page.locator('#beauty .theme-nav [aria-controls="themeComm"]').click();
+  const section=page.locator('#tp-comm .tp-sets');
+  await expect(section).toBeVisible();
+  let alert='';
+  page.on('dialog',async d=>{if(d.type()==='alert')alert=d.message();await (d.type()==='prompt'?d.accept('无背景通讯预设'):d.dismiss())});
+  await section.getByRole('button',{name:'存为整套预设',exact:true}).click();
+  expect(alert).toBe('');
+  const stored=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SETS_KEY);
+  expect(stored.comm).toHaveLength(1);
+  expect(stored.comm[0].name).toBe('无背景通讯预设');
+  expect(stored.comm[0].data).not.toHaveProperty('bgImage');
+  expect(await page.locator('#tp-comm .tp-sets select').inputValue()).toBe('0');
+});
+
+test('empty preset selection never targets or applies the first preset',async({page})=>{
+  const initial={comm:[{name:'通讯 A',data:{top:'color: #123456;'},at:1},{name:'通讯 B',data:{top:'color: #654321;'},at:2}]};
+  await page.goto('/index.html');
+  await page.evaluate(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:SETS_KEY,value:initial});
+  await page.reload();
+  await page.locator('[data-go="beauty"]').first().click();
+  await expect(page.locator('#beauty.active')).toBeVisible();
+  await page.locator('#beauty .theme-nav [aria-controls="themeComm"]').click();
+  const section=page.locator('#tp-comm .tp-sets'),select=section.locator('select'),status=page.locator('#tp-comm > .tp-io + [role="status"]');
+  await expect(section).toBeVisible();
+  expect(await select.inputValue()).toBe('');
+  const dialogs=[];
+  page.on('dialog',async d=>{dialogs.push(d.type());await d.dismiss()});
+  await section.getByRole('button',{name:'改名',exact:true}).click();
+  await section.getByRole('button',{name:'删除',exact:true}).click();
+  expect(dialogs).toEqual([]);
+  await expect(status).toContainText('先在下拉框选一个预设');
+  const top=page.locator('#part-comm-top');
+  await select.selectOption('0');
+  await expect(top).toHaveValue('color: #123456;');
+  await top.fill('color: #abcdef;');
+  await select.selectOption('');
+  await expect(top).toHaveValue('color: #abcdef;');
+  // A stale option can refer to a row beyond the current preset list.
+  await select.evaluate(el => el.add(new Option('已移除的预设', '2')));
+  await select.selectOption('2');
+  await section.getByRole('button',{name:'改名',exact:true}).click();
+  await section.getByRole('button',{name:'删除',exact:true}).click();
+  expect(dialogs).toEqual([]);
+  await expect(top).toHaveValue('color: #abcdef;');
+  expect(await page.evaluate(key=>localStorage.getItem(key),SETS_KEY)).toBe(JSON.stringify(initial));
+});

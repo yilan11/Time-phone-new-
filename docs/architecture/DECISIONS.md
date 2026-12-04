@@ -125,3 +125,6 @@
 
 ## Section and preset backup validation parity (Phase 4 candidate)
 - Reuse validGroupData and validSets through frozen snowThemeParts.validRecord(key,value). Dispatch only the four existing owner keys; unknown key false. Delete parallel settings predicates, preserve the existing owner acceptance, unknown fields, raw restore and backup envelope. Existing empty background draft behavior and other validation tightening remain separate. Fail closed before confirmation if provider missing; retain classic defer/load timing. Extend existing token call-shape guard to verify both actual arguments and each registered literal key (not full dataflow). No migration or new framework.
+
+## Theme preset UI edge contracts (Phase 4 follow-up)
+- A blank communication background is represented by an absent optional `bgImage` property in preset drafts; do not weaken `validGroupData`/`validSets` to accept an empty persisted image. A cleared background also omits the property. Selection placeholder `''` is not numeric index zero: all change/rename/delete paths must reject empty, non-integer, negative and out-of-range indices before reading a preset. Keep schema, existing data, committed cache and storage ownership unchanged. Roll back this bounded UI fix by reverting its isolated PR.

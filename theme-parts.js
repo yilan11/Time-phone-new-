@@ -154,7 +154,7 @@ for(const g in GROUPS)apply(g);
   try{localStorage.setItem(GROUPS[g].key,raw)}catch{return '保存失败：存储空间不足（背景图太大可以换一张小一点的）'}
   data[g]=committed;apply(g);return '';
  }
- function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel)o.bgImage=bgDraft[g]!==undefined?bgDraft[g]:(data[g].bgImage||'');return o}
+ function draft(g){const o={};GROUPS[g].parts.forEach(p=>{const t=$(`part-${g}-${p.id}`);o[p.id]=t?t.value:(data[g][p.id]||'')});if(GROUPS[g].bgSel){const image=bgDraft[g]!==undefined?bgDraft[g]:data[g].bgImage;if(okImage(image))o.bgImage=image}return o}
 const bgDraft={};
 // Read-only raw-record preflight; key dispatch belongs to this storage owner.
 function validRecord(key,value){
@@ -197,11 +197,16 @@ function build(g){
   io.append(el('span','tp-label','导入 / 导出（全部美化）'),ex,im,exMenu);
   const st=el('p','theme-note tp-status');st.setAttribute('role','status');
   function refreshSets(pick){const list=loadSets()[g]||[];sel.replaceChildren(el('option','',list.length?'切换到…':'还没有整套预设'));sel.options[0].value='';list.forEach((s,i)=>{const o=el('option','',s.name);o.value=i;sel.append(o)});sel.value=pick!==undefined?String(pick):''}
-  sel.onchange=()=>{const list=loadSets()[g]||[];const s=list[+sel.value];if(!s)return;fill(g,s.data);st.textContent=`已切换到「${s.name}」，预览里看看，满意就点保存。`};
+  function selectedPresetIndex(list){
+    if(sel.value==='')return -1;
+    const index=Number(sel.value);
+    return Number.isInteger(index)&&index>=0&&index<list.length?index:-1;
+  }
+  sel.onchange=()=>{const list=loadSets()[g]||[];const index=selectedPresetIndex(list),s=index>=0?list[index]:null;if(!s)return;fill(g,s.data);st.textContent=`已切换到「${s.name}」，预览里看看，满意就点保存。`};
   sv.onclick=()=>{const all=editSets();const list=all[g]||[];const def=`${G.name}预设 ${list.length+1} · ${stamp()}`;const name=prompt('预设名字（不改就用默认名字）',def);if(name===null)return;
     const d=draft(g);if(g==='desk'&&$('beautyGlobalCSS'))d.global=$('beautyGlobalCSS').value;list.push({name:(name.trim()||def).slice(0,30),data:d,at:Date.now()});all[g]=list.slice(-30);if(storeSets(all)){refreshSets(all[g].length-1);st.textContent='已存为整套预设。'}};
-  rn.onclick=()=>{const all=editSets();const s=(all[g]||[])[+sel.value];if(!s){st.textContent='先在下拉框选一个预设';return}const v=prompt('新名字',s.name);if(v&&v.trim()){s.name=v.trim().slice(0,30);if(storeSets(all))refreshSets(+sel.value)}};
-  dl.onclick=()=>{const all=editSets();const i=+sel.value;const s=(all[g]||[])[i];if(!s){st.textContent='先在下拉框选一个预设';return}if(!confirm(`删除整套预设「${s.name}」？`))return;all[g].splice(i,1);if(storeSets(all))refreshSets()};
+  rn.onclick=()=>{const all=editSets(),list=all[g]||[],index=selectedPresetIndex(list),s=index>=0?list[index]:null;if(!s){st.textContent='先在下拉框选一个预设';return}const v=prompt('新名字',s.name);if(v&&v.trim()){s.name=v.trim().slice(0,30);if(storeSets(all))refreshSets(index)}};
+  dl.onclick=()=>{const all=editSets(),list=all[g]||[],i=selectedPresetIndex(list),s=i>=0?list[i]:null;if(!s){st.textContent='先在下拉框选一个预设';return}if(!confirm(`删除整套预设「${s.name}」？`))return;all[g].splice(i,1);if(storeSets(all))refreshSets()};
   inp.onchange=async()=>{const f=inp.files[0];inp.value='';if(!f)return;try{await importFile(f);st.textContent='导入好了，已经应用。'}catch(e){st.textContent='导入失败：'+(e.message||e)}};
   box.append(sets,io,st);
   // 总 CSS（通讯 / 相遇才需要新建；桌面用原来的全局主题 CSS 框）
