@@ -128,3 +128,9 @@
 
 ## Theme preset UI edge contracts (Phase 4 follow-up)
 - A blank communication background is represented by an absent optional `bgImage` property in preset drafts; do not weaken `validGroupData`/`validSets` to accept an empty persisted image. A cleared background also omits the property. Selection placeholder `''` is not numeric index zero: all change/rename/delete paths must reject empty, non-integer, negative and out-of-range indices before reading a preset. Keep schema, existing data, committed cache and storage ownership unchanged. Roll back this bounded UI fix by reverting its isolated PR.
+
+## Global desktop theme rollback during theme-file import
+
+`theme.js` captures the exact stored string (including absence) and its current in-memory theme before the importer writes global CSS. Its synchronous rollback callback restores storage first, then republishes the previous runtime theme and refreshes the desktop and form. A rejected forward save leaves the runtime reference intact and needs no compensating write. The importer restores attempted sections in reverse order, then invokes the callback even if a section failed to restore. It reports each key whose compensation failed.
+
+The callback accepts no raw input. It is scoped to the synchronous write phase of a single import. The existing v1 file format and normal owner setters continue to serve existing callers. Cross-tab coordination and crash recovery are separate concerns.

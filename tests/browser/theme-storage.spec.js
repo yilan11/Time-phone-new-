@@ -450,3 +450,141 @@ test('empty preset selection never targets or applies the first preset',async({p
   await expect(top).toHaveValue('color: #abcdef;');
   expect(await page.evaluate(key=>localStorage.getItem(key),SETS_KEY)).toBe(JSON.stringify(initial));
 });
+
+test.describe('theme file import rollback', () => {
+  const deskKey = 'snowfall-desktop-parts-v1';
+  const commKey = 'snowfall-comm-parts-v1';
+  const encKey = 'snowfall-encounter-parts-v1';
+  const oldDesk = '{ "status": "color: #111111;", "future": [1, 2] }';
+  const partial = '{\n "title": "旧桌面", "css": "--theme-accent: #123456;", "future": {"nested":[1]}, "__proto__": null\n}';
+  const bundle = {
+    type: 'xueluo-theme', version: 1,
+    desk: { global: '--theme-accent: #abcdef;', status: 'color: red;' },
+    comm: { top: 'color: blue;' }, enc: { top: 'color: green;' }
+  };
+  const status = page => page.locator('#tp-desk > .tp-io + [role="status"]');
+
+  async function openTheme(page, before) {
+    await page.goto('/index.html');
+    await page.evaluate(({ before, key, deskKey, oldDesk }) => {
+      if (before === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, before);
+      localStorage.setItem(deskKey, oldDesk);
+    }, { before, key: KEY, deskKey, oldDesk });
+    await page.reload();
+    await page.locator('[data-go="beauty"]').first().click();
+    await page.locator('#beauty .theme-nav [aria-controls="themeDesktop"]').click();
+    await expect(page.locator('#tp-desk')).toBeVisible();
+  }
+
+  async function importBundle(page, body = bundle) {
+    await page.locator('#tp-desk .tp-io input[type="file"]').setInputFiles({
+      name: 'rollback.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(body))
+    });
+  }
+
+  async function readState(page) {
+    return page.evaluate(keys => ({
+      raw: keys.map(key => localStorage.getItem(key)),
+      groups: window.snowThemeParts.data(),
+      quote: window.snowfallTheme.getQuote(),
+      css: window.snowfallTheme.getGlobalCSS(),
+      field: document.getElementById('beautyGlobalCSS').value,
+      rendered: document.getElementById('home').style.getPropertyValue('--theme-accent'),
+      deskField: document.getElementById('part-desk-status').value
+    }), [KEY, deskKey, commKey, encKey]);
+  }
+
+  for (const [name, raw] of [['absent', null], ['partial with unknown fields', partial]]) {
+    test('restores ' + name + ' desktop record after a later write fails and permits retry', async ({ page }) => {
+      await openTheme(page, raw);
+      const before = await readState(page);
+      expect(before.raw).toEqual([raw, oldDesk, null, null]);
+      await page.evaluate(key => {
+        const set = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, value) {
+          if (this === localStorage && k === key) {
+            Storage.prototype.setItem = set;
+            throw new DOMException('test storage full', 'QuotaExceededError');
+          }
+          return set.call(this, k, value);
+        };
+      }, encKey);
+      page.on('dialog', dialog => dialog.accept());
+      await importBundle(page);
+      await expect(status(page)).toContainText('已恢复原有数据');
+      expect(await readState(page)).toEqual(before);
+
+      await importBundle(page);
+      await expect(status(page)).toContainText('导入好了');
+      const after = await readState(page);
+      expect(after.css).toBe(bundle.desk.global);
+      expect(after.groups.comm.top).toBe(bundle.comm.top);
+      expect(after.groups.enc.top).toBe(bundle.enc.top);
+      if (raw !== null) expect(JSON.parse(after.raw[0]).future).toEqual({ nested: [1] });
+    });
+  }
+
+  test('restores a persisted global change when its UI update throws before the first section', async ({ page }) => {
+    await openTheme(page, partial);
+    const before = await readState(page);
+    await page.evaluate(() => {
+      const home = document.getElementById('home');
+      home.toggleAttribute = function () {
+        delete home.toggleAttribute;
+        throw new Error('simulated desktop rendering failure');
+      };
+    });
+    page.once('dialog', dialog => dialog.accept());
+    await importBundle(page);
+    await expect(status(page)).toContainText('simulated desktop rendering failure');
+    await expect(status(page)).toContainText('已恢复原有数据');
+    expect(await readState(page)).toEqual(before);
+  });
+
+  test('reports each failed compensation and still restores the other sections', async ({ page }) => {
+    await openTheme(page, partial);
+    await page.evaluate(({ globalKey, deskKey, encKey }) => {
+      const set = Storage.prototype.setItem;
+      let compensating = false;
+      Storage.prototype.setItem = function (key, value) {
+        if (this === localStorage) {
+          if (key === encKey) compensating = true;
+          if (compensating && [encKey, deskKey, globalKey].includes(key)) {
+            throw new DOMException('test storage full', 'QuotaExceededError');
+          }
+        }
+        return set.call(this, key, value);
+      };
+    }, { globalKey: KEY, deskKey, encKey });
+    page.once('dialog', dialog => dialog.accept());
+    await importBundle(page);
+    await expect(status(page)).toContainText('回滚也未完全成功');
+    await expect(status(page)).toContainText(deskKey);
+    await expect(status(page)).toContainText(KEY);
+    const after = await readState(page);
+    expect(after.raw.slice(2)).toEqual([null, null]);
+    expect(JSON.parse(after.raw[0]).css).toBe(bundle.desk.global);
+    expect(after.css).toBe(bundle.desk.global);
+    expect(after.groups.comm).toEqual({});
+  });
+
+  test('checks the rollback interface before confirmation only for files containing global CSS', async ({ page }) => {
+    await openTheme(page, partial);
+    const before = await readState(page);
+    await page.evaluate(() => { delete window.snowfallTheme.captureGlobalCSSRollback; });
+    let dialogs = 0;
+    page.on('dialog', async dialog => { dialogs++; await dialog.accept(); });
+    await importBundle(page);
+    await expect(status(page)).toContainText('未执行任何写入');
+    expect(dialogs).toBe(0);
+    expect(await readState(page)).toEqual(before);
+
+    await importBundle(page, { comm: bundle.comm });
+    await expect(status(page)).toContainText('导入好了');
+    expect(dialogs).toBe(1);
+    const after = await readState(page);
+    expect(after.groups.comm.top).toBe(bundle.comm.top);
+    expect(after.raw[0]).toBe(partial);
+  });
+});
