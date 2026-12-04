@@ -17,13 +17,13 @@
   <script src="apps/schedule/record.js?v=2" defer></script>
   <script src="apps/calendar/record.js?v=1" defer></script>
   <script src="apps/calendar/photo-store.js?v=1" defer></script>
-  <script src="settings.js?v=set-9" defer></script>
+  <script src="settings.js?v=set-10" defer></script>
   <script src="mcp.js?v=mcp-2" defer></script>
   <script src="comm-idb.js?v=1" defer></script>
-<link rel="stylesheet" href="modules/reply-stream/styles.css?v=1">
+<link rel="stylesheet" href="modules/reply-stream/styles.css?v=2">
 <script defer src="modules/reply-stream/wire.js?v=1"></script>
 <script defer src="modules/reply-jobs/index.js?v=1"></script>
-<script defer src="modules/reply-stream/index.js?v=3"></script>
+<script defer src="modules/reply-stream/index.js?v=4"></script>
   <script src="app.js?v=reply-jobs-1" defer></script>
   <script src="comm-read-contract.js?v=1" defer></script>
   <script src="docx-reader.js?v=1" defer></script>
@@ -134,7 +134,7 @@
 <label class="remember"><input id="rememberKey" type="checkbox">在本机记住密钥（明文存储，不建议共享设备使用）</label>
 <button type="submit">保存并启用</button><button type="button" id="disableApi">关闭接口并忘记密钥</button>
 </form><p id="apiStatus" class="hint" role="status" aria-live="polite"></p>
-<p class="hint">使用 OpenAI 兼容的 Chat Completions 接口。地址填到 /v1 即可，也支持完整 /chat/completions 地址。消息会发送给填写的服务商，可能产生费用。服务商必须允许浏览器跨域请求；本页没有代理服务器。</p><h2>雪落机</h2><p>聊天与相遇共用上面的接口配置，分别保存对话。未连接时为预设试玩。记录和主题保存在当前浏览器；开启「后台保活」后，离开网页时回复会继续生成。</p><p class="hint">版本：雪落机 1.0 · 2026.11.23</p><button id="reset" class="danger">清除本机演示数据</button><p class="hint">清除后会重新显示初始演示内容；此操作不可撤销。</p></div>
+<p class="hint">使用 OpenAI 兼容的 Chat Completions 接口。地址填到 /v1 即可，也支持完整 /chat/completions 地址。消息会发送给填写的服务商，可能产生费用。服务商必须允许浏览器跨域请求；本页没有代理服务器。</p><h2>雪落机</h2><p>聊天与相遇共用上面的接口配置，分别保存对话。未连接时为预设试玩。记录和主题保存在当前浏览器；在「设置 → 其他」开启「后台保活」后，离开网页时回复会继续生成。</p><p class="hint">版本：雪落机 1.0 · 2026.11.23</p><button id="reset" class="danger">清除本机演示数据</button><p class="hint">清除后会重新显示初始演示内容；此操作不可撤销。</p></div>
     </section>
     <section class="screen" id="beauty">
       <header><button class="back" data-go="home" aria-label="返回">‹</button><div><b>主题</b><small>让这片小天地更像你</small></div></header>

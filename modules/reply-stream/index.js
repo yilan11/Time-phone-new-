@@ -27,40 +27,39 @@
   const saved = readMode();
   let replyMode = saved.mode;
 
+  const ICONS = {
+    stream: '<svg viewBox="0 0 24 24"><path d="M4 7h11M4 12h16M4 17h8"/></svg>',
+    keepAlive: '<svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 108.5 8.5"/><path d="M12 7.5V12l3 2M17 3.5h3.5V7"/></svg>'
+  };
+
   function mountSettings() {
-    const form = document.getElementById('apiForm');
-    if (!form) return;
+    const group = document.getElementById('setOtherGroup');
+    if (!group || group.querySelector('.reply-toggle')) return;
 
-    const fieldset = document.createElement('fieldset');
-    fieldset.className = 'reply-mode';
-    const legend = document.createElement('legend');
-    legend.textContent = '回复方式';
-    fieldset.append(legend);
-
-    const status = document.createElement('p');
-    status.id = 'replyModeStatus';
-    status.className = 'hint';
-    status.setAttribute('role', 'status');
-    if (saved.protected) {
-      status.textContent = '回复方式设置无法读取，已暂停保存以保护原值。';
-    }
-
-    function addOption(field, id, title, description, box = fieldset, note = status) {
+    function addToggle(field, id, title, description) {
       const label = document.createElement('label');
+      label.className = 'set-row reply-toggle';
       label.htmlFor = id;
+      const icon = document.createElement('span');
+      icon.className = 'set-ico';
+      icon.innerHTML = ICONS[field];
+      const text = document.createElement('span');
+      text.className = 'set-txt';
+      const name = document.createElement('b');
+      name.textContent = title;
+      const hint = document.createElement('small');
+      hint.id = id + 'Hint';
+      hint.textContent = saved.protected ? '设置无法读取，已暂停保存以保护原值。' : description;
+      text.append(name, hint);
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.id = id;
-      checkbox.setAttribute('role', 'switch');
+      checkbox.className = 'reply-check';
       checkbox.checked = replyMode[field];
       checkbox.disabled = saved.protected;
-      const hint = document.createElement('small');
-      hint.className = 'hint';
-      hint.id = id + 'Hint';
-      hint.textContent = description;
       checkbox.setAttribute('aria-describedby', hint.id);
-      label.append(checkbox, ' ' + title, hint);
-      box.append(label);
+      label.append(icon, text, checkbox);
+      group.append(label);
 
       checkbox.addEventListener('change', () => {
         if (saved.protected) {
@@ -71,34 +70,17 @@
         try {
           window.localStorage.setItem(MODE_KEY, JSON.stringify(next));
           replyMode = next;
-          note.textContent = '已保存。';
         } catch {
           checkbox.checked = replyMode[field];
-          note.textContent = '保存失败';
+          hint.textContent = '保存失败';
         }
       });
     }
 
-    addOption('stream', 'replyStream', '流式输出',
-      '开：回复逐字出现（默认）；关：等完整回复后一次显示。服务商不支持流式时会自动改用非流式重试一次。');
-    fieldset.append(status);
-    form.append(fieldset);
-
-    const keepBox = document.createElement('fieldset');
-    keepBox.className = 'reply-mode reply-keepalive';
-    const keepLegend = document.createElement('legend');
-    keepLegend.textContent = '后台保活';
-    keepBox.append(keepLegend);
-    const keepStatus = document.createElement('p');
-    keepStatus.id = 'replyKeepAliveStatus';
-    keepStatus.className = 'hint';
-    keepStatus.setAttribute('role', 'status');
-    addOption('keepAlive', 'replyKeepAlive', '后台保活',
-      '开（默认）：切到别的 App 或关掉网页后，回复会继续生成，回来时自动出现。开启时消息和 key 会经本站服务器转给服务商，服务端暂存回复以便取回，密钥不写入记录；服务器不可用时自动改为直连。关：只在网页打开时生成回复。',
-      keepBox, keepStatus);
-    if (saved.protected) keepStatus.textContent = '后台保活设置无法读取，已暂停保存以保护原值。';
-    keepBox.append(keepStatus);
-    form.append(keepBox);
+    addToggle('stream', 'replyStream', '流式传输',
+      '回复逐字出现；不支持时自动改为一次显示');
+    addToggle('keepAlive', 'replyKeepAlive', '后台保活',
+      '切走或关掉网页后继续生成；开启时消息和 key 经本站服务器转发');
   }
 
   const { discard, contentType, httpError, safeMessage, notify, sseEvents, callerAborted } = window.snowfallReplyWire;
@@ -222,5 +204,7 @@
   }
 
   window.snowReply = Object.freeze({ complete, validRecord });
-  document.addEventListener('DOMContentLoaded', mountSettings, { once: true });
+  if (document.readyState === 'complete') mountSettings();
+  else window.addEventListener('load', mountSettings, { once: true });
+  document.addEventListener('snowfall-settings-built', mountSettings);
 })();

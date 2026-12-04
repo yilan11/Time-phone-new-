@@ -28,6 +28,12 @@ async function seedStorage(page, entries) {
   }, entries);
 }
 
+async function openOtherSettings(page) {
+  await page.locator('[data-go="settings"]').first().click();
+  await expect(page.locator('#settings.active')).toBeVisible();
+  await expect(page.locator('#setOtherGroup')).toBeVisible();
+}
+
 async function openTextSettings(page) {
   await page.locator('[data-go="settings"]').first().click();
   await expect(page.locator('#settings.active')).toBeVisible();
@@ -102,24 +108,23 @@ async function mockAI(page, responseFor) {
 
 test('streaming and background keep-alive default on, and turning streaming off persists after reload', async ({ page }) => {
   await page.goto('/index.html');
-  await openTextSettings(page);
+  await openOtherSettings(page);
   const stream = page.locator('#replyStream');
   const keepAlive = page.locator('#replyKeepAlive');
 
   await expect(stream).toBeVisible();
   await expect(keepAlive).toBeVisible();
-  await expect(stream).toHaveAttribute('role', 'switch');
-  await expect(keepAlive).toHaveAttribute('role', 'switch');
+  await expect(page.locator('#setOtherGroup .reply-toggle b')).toHaveText(['流式传输', '后台保活']);
+  await expect(page.locator('#apiForm #replyStream')).toHaveCount(0);
   await expect(stream).toBeChecked();
   await expect(keepAlive).toBeChecked();
-  await expect(page.locator('.reply-keepalive legend')).toHaveText('后台保活');
 
   await stream.uncheck();
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)), MODE_KEY))
     .toEqual({ stream: false, keepAlive: true });
 
   await page.reload();
-  await openTextSettings(page);
+  await openOtherSettings(page);
   await expect(stream).not.toBeChecked();
   await expect(keepAlive).toBeChecked();
 });
@@ -128,7 +133,7 @@ test('malformed reply mode is preserved and both controls are disabled', async (
   const raw = '{oops';
   await seedStorage(page, { [MODE_KEY]: raw });
   await page.goto('/index.html');
-  await openTextSettings(page);
+  await openOtherSettings(page);
 
   await expect(page.locator('#replyStream')).toBeDisabled();
   await expect(page.locator('#replyKeepAlive')).toBeDisabled();

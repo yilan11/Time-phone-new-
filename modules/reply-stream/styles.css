@@ -1,6 +1,9 @@
-.api-form .reply-mode{display:flex;flex-direction:column;gap:10px;border:1px solid #e2e2e2;border-radius:12px;padding:10px 12px 12px;margin:0;min-width:0}
-.api-form .reply-mode legend{font-size:12px;color:#667;padding:0 4px}
-.api-form .reply-mode label{display:block}
-.api-form .reply-mode small{display:block;margin-top:3px;color:#999;font-size:11px;line-height:1.5}
-.api-form .reply-mode p{margin:0}
+.set-group .reply-toggle{cursor:pointer;border-top:1px solid #f0f0f2}
+.set-group .reply-toggle .set-txt small{white-space:normal}
+.reply-check{appearance:none;-webkit-appearance:none;margin:0 0 0 auto;flex-shrink:0;width:22px;height:22px;border:2px solid #9aa3ad;border-radius:4px;background:#fff;display:grid;place-content:center;cursor:pointer}
+.reply-check::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px);opacity:0}
+.reply-check:checked{background:#4a6a8a;border-color:#4a6a8a}
+.reply-check:checked::after{opacity:1}
+.reply-check:disabled{opacity:.5}
+.reply-check:focus-visible{outline:2px solid #4a6a8a;outline-offset:2px}
 #messages .bubble.streaming{opacity:.8}
