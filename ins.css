@@ -381,7 +381,6 @@
 #chat .msg-row .chat-gift-bubble{background:#fff0dc;border-color:#f4d8b6;color:#793c16}
 .chat-action-area{position:relative;flex:none}
 #chat :is(#chatPlus,#chatSend){flex:0 0 44px;min-height:44px;padding:0;font-size:24px;line-height:1}
-#chat #chatPlus{background:var(--ins-surface-solid);color:var(--ins-ink);border-color:var(--ins-rule);box-shadow:none}
 .chat-actions{
   position:absolute;z-index:3;inset:auto 12px calc(100% + 7px);
   display:flex;gap:16px;padding:14px;
@@ -408,10 +407,9 @@
 .cs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-top:1px solid var(--ins-rule)}.cs-card>.cs-row:first-child{border-top:0}
 .cs-text{display:flex;flex-direction:column;gap:2px;min-width:0}.cs-text b{font-weight:600;font-size:15px;color:var(--ins-ink)}.cs-text small{font-size:12px;color:var(--ins-ink-3)}
 .cs-link{cursor:pointer}.cs-chev{font-style:normal;color:var(--ins-ink-3);font-size:20px}
-#chatSettings .cs-interval{justify-content:flex-start;gap:8px;color:#222;font-size:15px}
-#chatSettings .cs-interval input{width:5.5em;min-height:38px;padding:4px 6px;text-align:center;color:inherit}
-#chatSettings .cs-interval:has(input:disabled){color:#777}
-#chatSettings .cs-interval input:disabled{background:var(--ins-paper-2);opacity:1}
+#chatSettings .cs-interval{--ins-ink:#222;--ins-ink-2:var(--ins-ink);justify-content:flex-start;gap:8px;font-size:15px}
+#chatSettings .cs-interval:has(input:disabled){--ins-ink:#777;--ins-surface-solid:var(--ins-paper-2)}
+#chatSettings .cs-interval input{width:5.5em;min-height:38px;padding:4px 6px;text-align:center}
 .cs-select{border:1px solid var(--ins-rule);border-radius:999px;background:#fff;color:var(--ins-ink);font:inherit;font-size:15px;padding:6px 10px;max-width:55%}
 .cs-tip{display:block;font-size:12px;color:var(--ins-ink-3);padding:0 0 12px}
 /* 面具 */
