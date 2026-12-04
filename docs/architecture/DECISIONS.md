@@ -103,3 +103,6 @@
 
 ## Theme section owner encapsulation (phase 3 candidate)
 - Keep existing public names and shape; expose immutable definitions and detached persisted JSON snapshots. Serialize/validate once for save, publish the parsed persisted record only after successful storage write. Retain unknown JSON fields with prior precedence. No schema migration or new abstraction layer. Test mutable inputs, snapshot isolation, failed serialization and existing preview/import behavior. Revert isolated candidate to roll back.
+
+## Calendar validation ownership (phase 3 candidate)
+- Use existing runtime date/record acceptance as canonical backup preflight; do not impose UI editing/normalization limits on raw restore. In particular accept legacy owner-valid caption strings and years 0001–0099, reject owner-invalid empty ID/createdAt/color before writes. No user data migration, key or backup envelope change; retained raw values and UI behavior. Pure classic-script contract; guard mode/order and fail closed if absent. Roll back via isolated PR revert.

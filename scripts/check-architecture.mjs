@@ -77,6 +77,7 @@ const photoPages = new Map(['pw','pl','dc'].map(id => ['widgets/'+id+'.html', id
 const photoRuntime = 'widgets/photo-widget-runtime.js';
 const calendarPages = ['calendar.html', 'calendar-snow.html'];
 const calendarRuntime = 'apps/calendar/runtime.js';
+const calendarContract = 'apps/calendar/record.js';
 // Narrow guardrails for established contracts. This is not an AST or a complete
 // data-flow analysis: aliases, computed keys and generic backup writes require
 // domain tests and review. Do not mistake literal-key enforcement for that.
@@ -191,6 +192,19 @@ for (const page of calendarPages) {
   }
 }
 for (const page of calendarPages) requireScriptMode(page, calendarRuntime, 'sync');
+for (const [page,consumer,mode] of [...calendarPages.map(page=>[page,calendarRuntime,'sync']),['index.html','settings.js','defer']]) {
+  const scripts=scriptsByPage.get(page)||[];
+  requireScriptMode(page,calendarContract,mode);
+  if(scripts.indexOf(calendarContract)<0||scripts.indexOf(consumer)<=scripts.indexOf(calendarContract)){
+    errors.push('script order in '+page+' must be '+calendarContract+' -> '+consumer);
+  }
+  if(!paths.has(consumer)||!/\bsnowfallCalendarRecord\b/.test(textOf(consumer))){
+    errors.push(consumer+' must use canonical snowfallCalendarRecord');
+  }
+}
+if(!paths.has(calendarContract)||!/\bwindow\s*\.\s*snowfallCalendarRecord\s*=\s*Object\s*\.\s*freeze\s*\(/.test(textOf(calendarContract))){
+  errors.push('missing frozen canonical snowfallCalendarRecord');
+}
 for (const page of photoPages.keys()) {
   if (!paths.has(page)) errors.push('missing photo widget entrypoint: ' + page);
   requireScriptMode(page, photoRuntime, 'sync');

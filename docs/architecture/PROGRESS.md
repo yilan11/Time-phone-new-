@@ -228,3 +228,7 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 ## Phase 3 batch 1 — theme section owner encapsulation candidate
 
 - Freeze existing fixed registry and public API surfaces; replace live mutable data accessor with detached JSON snapshot. Save publishes detached validated persisted representation, avoids caller aliases and invalid serialization; retains legacy API names, unknown JSON values and keys. No feature, CSS, backup or communications changes. Add two encapsulation/failure browser tests and three statusbar malformed-schema cases. Cache bump for affected script. Fresh CI and independent review pending.
+
+## Phase 3 batch 2 — calendar/backup validation candidate
+
+- Reproduce date 1–99 Date.UTC mismatch, Unicode caption mismatch, owner-invalid id/createdAt/coercible color accepted by restore. Extract existing runtime pure predicates and date helpers unchanged; share with settings preflight, retain existing reminder check. Adopt owner acceptance (including legacy caption strings; UI normalization unchanged), no stored data/format migration or restore scope expansion. Add preflight rejection tests and early date/Unicode/unknown field restore-to-both-entrypoints test. Document canonical owner and mode/order; preserve #65 changes in stacked candidate. Fresh CI and review pending.

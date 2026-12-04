@@ -570,3 +570,46 @@ test('keyless export refuses to leak an unparseable secret record but explicit k
   expect(download.suggestedFilename()).toContain('雪落机备份');
   expect(await page.evaluate(() => localStorage.getItem('little-phone-api-v1'))).toBe(damaged);
 });
+
+test('calendar owner-valid early dates and Unicode preferences survive backup restore unchanged',async({page})=>{
+ await openBackupView(page);
+ const events=[{id:'early',date:'0099-12-31',title:'旧日期',note:null,createdAt:1,future:{keep:true}}];
+ const prefs={version:1,caption:'雪😀'.repeat(60),manualDate:'0001-01-01',decorations:{'0001-01-01':{color:'#abcdef',emoji:'雪',future:'keep'}},future:{nested:[1]}};
+ const data={[CALENDAR_KEY]:JSON.stringify(events),[CALENDAR_PREFS_KEY]:JSON.stringify(prefs),[CALENDAR_REMINDER_KEY]:'0099-12-31'};
+ const payload={app:'雪落机',version:1,includesKeys:false,data};
+ page.on('dialog',dialog=>dialog.accept());
+ const loaded=page.waitForEvent('load');
+ await page.locator('#setImport').setInputFiles({name:'calendar.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+ await loaded;
+ expect(await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(data))).toEqual(data);
+ for(const url of ['/calendar.html','/calendar-snow.html']){
+   await page.goto(url);
+   await expect(page.locator('html')).toHaveAttribute('data-calendar-ready','true');
+   await expect(page.locator('#calendarStorageWarning')).toHaveCount(0);
+   expect(await page.evaluate(({eventKey,prefKey})=>{
+     const c=window.snowfallCalendarRecord;
+     return {frozen:Object.isFrozen(c),events:c.validEvents(JSON.parse(localStorage.getItem(eventKey))),prefs:c.validPrefs(JSON.parse(localStorage.getItem(prefKey)))};
+   },{eventKey:CALENDAR_KEY,prefKey:CALENDAR_PREFS_KEY})).toEqual({frozen:true,events:true,prefs:true});
+   expect(await page.evaluate(k=>localStorage.getItem(k),CALENDAR_PREFS_KEY)).toBe(data[CALENDAR_PREFS_KEY]);
+ }
+});
+
+for(const [label,key,value] of [
+ ['empty id',CALENDAR_KEY,[{id:'',date:'2024-02-29',title:'bad'}]],
+ ['invalid createdAt',CALENDAR_KEY,[{id:'id',date:'2024-02-29',title:'bad',createdAt:'yesterday'}]],
+ ['coercible color',CALENDAR_PREFS_KEY,{decorations:{'2024-02-29':{color:['#abcdef']}}}],
+ ['invalid leap day',CALENDAR_KEY,[{id:'id',date:'2025-02-29',title:'bad'}]]
+]){
+ test('backup preflight rejects calendar owner-invalid '+label,async({page})=>{
+   await openBackupView(page);
+   const old=JSON.stringify([{id:'old',date:'2024-02-29',title:'keep'}]);
+   await page.evaluate(({old,key})=>localStorage.setItem(key,old),{old,key:CALENDAR_KEY});
+   let dialogs=0;page.on('dialog',async d=>{dialogs++;await d.dismiss()});
+   const payload={app:'雪落机',version:1,includesKeys:true,data:{[API_KEY]:JSON.stringify({enabled:true,base:'https://example.invalid',model:'fixture',key:'fixture',remember:true}),[key]:JSON.stringify(value)}};
+   await page.locator('#setImport').setInputFiles({name:'bad-calendar.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+   await expect(page.locator('#setDataStatus')).toContainText('备份数据项结构无效');
+   expect(dialogs).toBe(0);
+   expect(await page.evaluate(k=>localStorage.getItem(k),CALENDAR_KEY)).toBe(old);
+   expect(await page.evaluate(k=>localStorage.getItem(k),API_KEY)).toBeNull();
+ });
+}
