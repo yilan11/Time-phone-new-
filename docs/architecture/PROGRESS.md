@@ -232,3 +232,8 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 ## Phase 3 batch 2 — calendar/backup validation candidate
 
 - Reproduce date 1–99 Date.UTC mismatch, Unicode caption mismatch, owner-invalid id/createdAt/coercible color accepted by restore. Extract existing runtime pure predicates and date helpers unchanged; share with settings preflight, retain existing reminder check. Adopt owner acceptance (including legacy caption strings; UI normalization unchanged), no stored data/format migration or restore scope expansion. Add preflight rejection tests and early date/Unicode/unknown field restore-to-both-entrypoints test. Document canonical owner and mode/order; preserve #65 changes in stacked candidate. Fresh CI and review pending.
+
+## Phase 3 batch 3 — calendar photo store candidate
+
+- Verified duplicate IndexedDB access in calendar.html/settings.js; consolidate database name, schema, transaction completion, blocked-open handling, Blob validation and raw compensation into one owner. Remove both old DB implementations, migrate photo UI and backup coordinator; keep photo processing/appearance, explicit reset and backup v1 unchanged. Fix prior falsy damaged record being mistaken for absence during export/rollback. Add three browser regressions and one architecture fixture, retain original invalid-storage and backup-failure tests. Stacked on #66 for shared index/docs/checker. Fresh CI and independent review pending.
+- Follow-up author audit: IDB get alone conflates missing keys with stored undefined. Read count and value in the same transaction, migrate all consumers to a presence/value snapshot, add export/compensation cases for stored undefined. No DB schema change. Fresh CI required.

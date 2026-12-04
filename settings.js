@@ -259,10 +259,7 @@ function build(){
  const OURS=/^(little-phone|snowfall|snow-|calendar|schedule\.|gomoku|tarot|wallet|music|profiles|notes|pw|pl|dc|ntText$|nw|wk|rain_theater_studio_v1$|theater_theme$)/i;
  const SECRET=/api-v1$|mcp-v1$|api-presets-v1$|music-v1$/i;
  const API_SECRET_KEYS=new Set(['little-phone-api-v1','snowfall-sub-api-v1','snowfall-image-api-v1','snowfall-voice-api-v1']);
- const PHOTO_DB='snowfall-calendar-photo-v1',PHOTO_STORE='images',PHOTO_KEY='background';
- function openPhotoDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(PHOTO_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(PHOTO_STORE))req.result.createObjectStore(PHOTO_STORE)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('无法打开日历图片存储'))})}
- async function readCalendarPhoto(){const db=await openPhotoDb();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE,'readonly'),req=tx.objectStore(PHOTO_STORE).get(PHOTO_KEY);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||new Error('无法读取日历图片'))})}finally{db.close()}}
- async function writeCalendarPhoto(blob){const db=await openPhotoDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE,'readwrite'),store=tx.objectStore(PHOTO_STORE);if(blob)store.put(blob,PHOTO_KEY);else store.delete(PHOTO_KEY);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||new Error('日历图片恢复失败'));tx.onerror=()=>reject(tx.error||new Error('日历图片恢复失败'))})}finally{db.close()}}
+ const calendarPhotoStore=window.snowfallCalendarPhotoStore;
  function blobToDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('无法读取日历图片'));reader.readAsDataURL(blob)})}
  function dataUrlToBlob(photo){if(typeof photo.dataUrl!=='string'||photo.dataUrl.length>28*1024*1024)throw new Error('日历图片备份超过大小限制。');const match=/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo.dataUrl);if(!match||match[1]!==photo.type)throw new Error('日历图片数据格式无效。');const raw=atob(match[2]),bytes=new Uint8Array(raw.length);if(bytes.length>20*1024*1024)throw new Error('日历图片备份超过 20 MB。');for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:photo.type})}
 
@@ -359,7 +356,7 @@ function build(){
 
  $('setExport').addEventListener('click',async()=>{try{const inc=$('setIncKeys').checked,data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!OURS.test(k)||k===LOG_KEY)continue;let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)))v=strip(k,v);data[k]=v}
   const commStore=window.snowfallCommStore;if(commStore&&typeof commStore.exportRaw==='function')data['little-phone-communications-v1']=await commStore.exportRaw();
-  const photo=await readCalendarPhoto();if(photo&&(!(photo instanceof Blob)||!['image/webp','image/jpeg','image/png'].includes(photo.type)||photo.size>20*1024*1024))throw new Error('日历背景图片数据无法识别或超过 20 MB，未导出不完整备份。');const calendarPhoto=photo?{type:photo.type,dataUrl:await blobToDataUrl(photo)}:null;
+  const {present:hasStoredPhoto,value:photo}=await calendarPhotoStore.readRaw();if(hasStoredPhoto&&!calendarPhotoStore.validBlob(photo))throw new Error('日历背景图片数据无法识别或超过 20 MB，未导出不完整备份。');const calendarPhoto=photo?{type:photo.type,dataUrl:await blobToDataUrl(photo)}:null;
   const out={app:'雪落机',version:1,exportedAt:new Date().toISOString(),includesKeys:inc,data,calendarPhoto};const blob=new Blob([JSON.stringify(out)],{type:'application/json'});const a=el('a');a.href=URL.createObjectURL(blob);const d=new Date();a.download='雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
   $('setDataStatus').textContent='已导出 '+Object.keys(data).length+' 项本地数据'+(photo?'及 1 张日历图片':'')+'，大小约 '+Math.ceil(blob.size/1024)+' KB。文件在手机的「下载」里。'+(inc?'里面有密钥，别发给别人。':'')}catch(err){$('setDataStatus').textContent='导出失败：'+err.message;addLog('导出',err.message)}});
  $('setImport').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j||j.app!=='雪落机'||j.version!==1||!j.data||typeof j.data!=='object'||Array.isArray(j.data)||typeof j.includesKeys!=='boolean')throw new Error('备份文件结构无效或版本不受支持。');
@@ -380,14 +377,14 @@ function build(){
    if(!commStore||typeof commStore.exportRaw!=='function'||typeof commStore.restoreRaw!=='function')throw new Error('通讯存储不可用，未执行任何写入。');
    before.set(commKey,await commStore.exportRaw());
   }
-  const photoBefore=hasPhoto?await readCalendarPhoto():null,written=[];
+  const photoBefore=hasPhoto?await calendarPhotoStore.readRaw():undefined,written=[];
   try{for(const item of updates){if(item.key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRaw!=='function'||!owner.restoreRaw(item.value))throw new Error('主文字 API 配置恢复失败')}else if(item.key===commKey){
    // 全量写入可能已成功，而快照写入失败；也要回滚本次尝试。
    written.push(item.key);
    if(!await commStore.restoreRaw(item.value))throw new Error('通讯数据恢复失败');
    continue;
-  }else localStorage.setItem(item.key,item.value);written.push(item.key)}if(hasPhoto)await writeCalendarPhoto(photoBlob)}
-  catch(writeError){const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRawForRollback!=='function'||!owner.restoreRawForRollback(previous))throw new Error('主文字 API 配置回滚失败')}else if(key===commKey){if(previous===null)localStorage.removeItem(key);else if(!await commStore.restoreRaw(previous))throw new Error('通讯数据回滚失败')}else if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push(key)}}if(hasPhoto){try{await writeCalendarPhoto(photoBefore)}catch{rollbackFailed.push('日历背景图片')}}if(rollbackFailed.length)throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请保留原备份并先导出当前状态。原始错误：'+writeError.message);throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message)}
+  }else localStorage.setItem(item.key,item.value);written.push(item.key)}if(hasPhoto){if(photoBlob===null)await calendarPhotoStore.clear();else await calendarPhotoStore.save(photoBlob)}}
+  catch(writeError){const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRawForRollback!=='function'||!owner.restoreRawForRollback(previous))throw new Error('主文字 API 配置回滚失败')}else if(key===commKey){if(previous===null)localStorage.removeItem(key);else if(!await commStore.restoreRaw(previous))throw new Error('通讯数据回滚失败')}else if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push(key)}}if(hasPhoto){try{await calendarPhotoStore.restoreRawForRollback(photoBefore)}catch{rollbackFailed.push('日历背景图片')}}if(rollbackFailed.length)throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请保留原备份并先导出当前状态。原始错误：'+writeError.message);throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message)}
   alert('导入完成，马上刷新。');location.reload()}catch(err){$('setDataStatus').textContent='导入失败：'+(err instanceof SyntaxError?'文件已损坏或不是 JSON。':err.message);addLog('导入',err.message)}});
  
 /* ---------- 报错日志 ---------- */

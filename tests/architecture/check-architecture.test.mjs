@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('../../scripts/check-architecture.mjs', import.meta.url));
-const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'apps/calendar/record.js', 'settings.js', 'schedule-widget.js', 'desktop-widgets.js', 'widgets-ins.js', 'desktop.js', 'theme.js', 'theme-parts.js', 'theme-preview.js'];
+const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'apps/calendar/record.js', 'apps/calendar/photo-store.js', 'settings.js', 'schedule-widget.js', 'desktop-widgets.js', 'widgets-ins.js', 'desktop.js', 'theme.js', 'theme-parts.js', 'theme-preview.js'];
 const shell = scripts => scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
 function runFixture(changes = {}) {
   const root = mkdtempSync(join(tmpdir(), 'phone-architecture-'));
@@ -17,7 +17,7 @@ function runFixture(changes = {}) {
     'styles.css': '/* url(missing.svg) */ @import "nested.css"; .x { background: url(asset.svg); }',
     'nested.css': '', 'asset.svg': '<svg/>',
     'app.js': 'const API_CONFIG_KEY="little-phone-api-v1"; window.snowfallApiConfig={restoreRaw(){},restoreRawForRollback(){}};',
-    'settings.js': 'window.snowfallCalendarRecord.validEvents([]); window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY="snowfall-statusbar-v1"; window.snowStatusBar=Object.freeze({isShown:()=>true});',
+    'settings.js': 'window.snowfallCalendarPhotoStore.readRaw(); window.snowfallCalendarRecord.validEvents([]); window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY="snowfall-statusbar-v1"; window.snowStatusBar=Object.freeze({isShown:()=>true});',
     'apps/schedule/record.js': 'window.snowfallTimetableRecord={key:"snowfall-app-timetable-v1"};',
     'schedule.html': shell(['apps/schedule/record.js','schedule.js']),
     'schedule.js': 'const KEY=window.snowfallTimetableRecord.key;',
@@ -34,7 +34,8 @@ function runFixture(changes = {}) {
     'widgets/pl.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="pl"></script>',
     'widgets/dc.html': '<script src="photo-widget-runtime.js?v=1" data-photo-widget="dc"></script>',
     'widgets/photo-widget-runtime.js': 'const keys=["pwImg1","pwImg2","pwName1","pwName2","plImg1","plImg2","plTxt","dcImg1","dcImg2"];',
-    'calendar.html': '<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script><script>const photoOnly=true;</script>',
+    'calendar.html': '<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script><script src="apps/calendar/photo-store.js"></script><script>window.snowfallCalendarPhotoStore.readRaw();</script>',
+    'apps/calendar/photo-store.js': 'const DB="snowfall-calendar-photo-v1"; window.snowfallCalendarPhotoStore=Object.freeze({readRaw:()=>null});',
     'calendar-snow.html': '<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script>',
     'apps/calendar/record.js': 'window.snowfallCalendarRecord=Object.freeze({validEvents:()=>true});',
     'apps/calendar/runtime.js': 'window.snowfallCalendarRecord.validEvents([]); const keys=["schedule.calendar.v1","schedule.calendar.preferences.v1","schedule.reminded.date"];',
@@ -200,4 +201,15 @@ test('calendar record contract must precede both runtime and backup preflight',(
  });
  assert.equal(r.status,1,r.output);
  for(const message of ['script order in index.html must be apps/calendar/record.js -> settings.js','script order in calendar.html must be apps/calendar/record.js -> apps/calendar/runtime.js','script execution mode in calendar.html must be classic sync: apps/calendar/record.js','apps/calendar/runtime.js must use canonical snowfallCalendarRecord'])assert.ok(r.output.includes(message),r.output);
+});
+
+test('calendar photo database has one owner and only intended entrypoint consumers',()=>{
+ const r=runFixture({
+   'index.html':shell(order.filter(p=>p!=='apps/calendar/photo-store.js').concat('apps/calendar/photo-store.js')),
+   'calendar.html':'<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script><script>window.snowfallCalendarPhotoStore.readRaw(); indexedDB.open("snowfall-calendar-photo-v1",1);</script><script src="apps/calendar/photo-store.js"></script>',
+   'calendar-snow.html':'<script src="apps/calendar/record.js"></script><script src="apps/calendar/runtime.js"></script><script src="apps/calendar/photo-store.js"></script>',
+   'other.js':'const DB="snowfall-calendar-photo-v1";'
+ });
+ assert.equal(r.status,1,r.output);
+ for(const message of ['calendar photo owner must load before inline consumer','calendar photo database literal belongs to apps/calendar/photo-store.js: calendar.html','calendar photo database literal belongs to apps/calendar/photo-store.js: other.js','snow calendar must not load photo store','script order in index.html must be apps/calendar/photo-store.js -> settings.js'])assert.ok(r.output.includes(message),r.output);
 });

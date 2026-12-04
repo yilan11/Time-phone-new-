@@ -352,3 +352,7 @@ At main `5862df8`, searched named globals; production caller `theme-preview.js` 
 ## Phase 3 calendar record contract candidate
 
 Pure frozen `snowfallCalendarRecord` (`apps/calendar/record.js`) precedes runtime in both calendar pages (classic sync), and settings in shell (classic defer). Contains existing runtime date and record validation, no DOM, storage or adapter calls. Backup preflight delegates three calendar keys; missing owner fails closed. Remove duplicate settings date/preferences/event predicates, keep runtime UI normalization and exact write paths. Pin selected dependency and modes with fixtures.
+
+## Calendar photo store boundary candidate
+
+`apps/calendar/photo-store.js` provides frozen `snowfallCalendarPhotoStore` to the photo calendar (sync before its inline consumer) and settings (defer before settings). Snow-only calendar does not load it. The owner holds the existing database/store/key, awaits transaction completion and rejects blocked opens. Normal save validates the same image types/20 MB cap; privileged backup rollback preserves exact raw record including malformed falsy values, with a separate presence flag distinguishing missing from stored undefined. UI protection/reset and backup envelope/compensating sequence stay with existing callers. Narrow literal DB and selected dependency checks, not complete dataflow.
