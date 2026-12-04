@@ -304,3 +304,53 @@ test('theme section quota failure preserves raw storage, live data and applied s
   expect(result.live).toEqual({status:'color: #abcdef;',future:{keep:1}});
   expect(JSON.parse(result.raw)).toEqual(result.live);
 });
+
+test('theme file import and export round-trip preserves prototype-shaped JSON fields and existing unknown precedence',async({page})=>{
+  const keys={desk:'snowfall-desktop-parts-v1',comm:'snowfall-comm-parts-v1',enc:'snowfall-encounter-parts-v1'};
+  const initial={desk:'{"status":"color: #111111;","future":{"old":true}}',enc:'{"__proto__":{"old":true}}'};
+  const payload=JSON.parse('{"type":"xueluo-theme","version":1,"desk":{"status":"color: #123456;","global":"--theme-accent: #abcdef;","future":{"new":true},"__proto__":{"future":1}},"comm":{"top":"color: #654321;","__proto__":null},"enc":{"top":"color: #112233;","__proto__":{"new":true},"newFuture":{"__proto__":{"nested":true}}}}');
+  const expected=JSON.parse('{"desk":{"status":"color: #123456;","global":"--theme-accent: #abcdef;","future":{"old":true},"__proto__":{"future":1}},"comm":{"top":"color: #654321;","__proto__":null},"enc":{"top":"color: #112233;","__proto__":{"old":true},"newFuture":{"__proto__":{"nested":true}}}}');
+  await page.goto('/index.html');
+  await page.evaluate(({keys,initial})=>{for(const [g,raw] of Object.entries(initial))localStorage.setItem(keys[g],raw)},{keys,initial});
+  const open=async()=>{
+    await page.reload();
+    await page.locator('[data-go="beauty"]').first().click();
+    await expect(page.locator('#beauty.active')).toBeVisible();
+    await page.locator('#beauty .theme-nav [aria-controls="themeDesktop"]').click();
+    await expect(page.locator('#tp-desk')).toBeVisible();
+  };
+  await open();
+  let dialogs=0;
+  page.on('dialog',async d=>{dialogs++;await d.accept()});
+  const importJSON=async raw=>{
+    await page.locator('#tp-desk .tp-file input[type="file"]').setInputFiles({name:'theme.json',mimeType:'application/json',buffer:Buffer.from(raw)});
+    await expect(page.locator('#tp-desk > .tp-status').filter({hasText:'导入好了，已经应用。'})).toBeVisible();
+  };
+  const verify=async()=>{
+    const state=await page.evaluate(keys=>{
+      const live=window.snowThemeParts.data();
+      return {raw:Object.fromEntries(Object.entries(keys).map(([g,k])=>[g,localStorage.getItem(k)])),live:JSON.stringify(live),own:Object.values(live).every(v=>Object.prototype.hasOwnProperty.call(v,'__proto__')),polluted:Object.prototype.future!==undefined||Object.prototype.old!==undefined||Object.prototype.nested!==undefined,global:window.snowfallTheme.getGlobalCSS()};
+    },keys);
+    // Parse serialized values in the test realm; preserve own __proto__ keys.
+    for(const g of Object.keys(keys))expect(JSON.parse(state.raw[g])).toEqual(expected[g]);
+    expect(JSON.parse(state.live)).toEqual(expected);
+    expect(state.own).toBe(true);
+    expect(state.polluted).toBe(false);
+    expect(state.global).toBe(expected.desk.global);
+    await expect(page.locator('#themePartsStorageWarning')).toHaveCount(0);
+    await expect(page.locator('#part-desk-status')).toHaveValue(expected.desk.status);
+  };
+  await importJSON(JSON.stringify(payload));
+  await verify();
+  await page.locator('#tp-desk .tp-io > button').first().click();
+  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#tp-desk .tp-menu button').first().click()]);
+  const raw=require('node:fs').readFileSync(await download.path(),'utf8'),exported=JSON.parse(raw);
+  for(const g of Object.keys(keys))expect(exported[g]).toEqual(expected[g]);
+  // Import the exported file into empty section storage, so old unknown values
+  // cannot mask a failure to retain the new file's own keys.
+  await page.evaluate(keys=>{for(const key of Object.values(keys))localStorage.removeItem(key)},keys);
+  await open();
+  await importJSON(raw);
+  await verify();
+  expect(dialogs).toBe(2);
+});

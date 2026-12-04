@@ -333,7 +333,8 @@ async function importFile(f){
   for(const g in GROUPS){
     if(b[g]===undefined)continue;
     const src=b[g];if(!src||typeof src!=='object'||Array.isArray(src)||!validGroupData(g,src))throw Error(GROUPS[g].name+' 分区结构无效，未执行任何写入');
-    const next={},known=new Set([...GROUPS[g].parts.map(p=>p.id),'bgImage','global']);
+    // Keep JSON own keys (including __proto__) compatible with saveGroup's plain-data boundary.
+    const next=Object.create(null),known=new Set([...GROUPS[g].parts.map(p=>p.id),'bgImage','global']);
     for(const p of GROUPS[g].parts){
       if(!Object.prototype.hasOwnProperty.call(src,p.id))continue;
       const value=src[p.id];if(typeof value!=='string')throw Error(GROUPS[g].name+'·'+p.name+' 必须是 CSS 文本，未执行任何写入');
