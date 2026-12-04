@@ -289,24 +289,6 @@ function build(){
   if(!backupRecord(v.widgets))return false;
   return Object.entries(v.widgets).every(([id,w])=>id.startsWith('widget:')&&backupRecord(w)&&typeof w.typeId==='string'&&w.typeId.length>0&&Number.isInteger(w.w)&&w.w>=1&&w.w<=4&&Number.isInteger(w.h)&&w.h>=1&&w.h<=6&&typeof w.removed==='boolean'&&position(w,false)&&(w.settings===undefined||backupRecord(w.settings)));
  }
- function validBackupTheme(v){
-  if(!backupRecord(v))return false;
-  const color=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
-  if(v.title!==undefined&&(typeof v.title!=='string'||v.title.length>30))return false;
-  if(v.subtitle!==undefined&&(typeof v.subtitle!=='string'||v.subtitle.length>60))return false;
-  if(v.bg!==undefined&&!(v.bg==='wallpaper'||v.bg==='custom'||color(v.bg)))return false;
-  if(v.solid!==undefined&&!color(v.solid))return false;
-  if(v.icon!==undefined&&!color(v.icon))return false;
-  if(v.size!==undefined&&!['14','16','18'].includes(v.size))return false;
-  if(v.wallpaper!==undefined&&v.wallpaper!==''&&!backupImage(v.wallpaper))return false;
-  if(v.bg==='custom'&&!backupImage(v.wallpaper))return false;
-  if(v.css!==undefined&&typeof v.css!=='string')return false;
-  if(v.apps!==undefined&&(!backupRecord(v.apps)||!Object.values(v.apps).every(a=>backupRecord(a)&&
-    (a.image===undefined||a.image===''||backupImage(a.image))&&(a.css===undefined||typeof a.css==='string')&&
-    (a.shape===undefined||['default','round','square','diamond','hexagon','custom'].includes(a.shape))&&
-    (a.shapeCSS===undefined||(typeof a.shapeCSS==='string'&&a.shape==='custom'))&&(a.shape!=='custom'||typeof a.shapeCSS==='string'))))return false;
-  return true;
- }
  function validBackupJSON(k,v){
   if(k.startsWith('tarot_')&&v===null)return true;
   if(k===LOG_KEY||Object.values(CFG_KEY).includes(k)||k===PRESET_KEY||k===PROVIDER_KEY||k===TIME_KEY||k===STATUS_KEY)return validStored(k,v);
@@ -335,7 +317,7 @@ function build(){
   if(k==='snowfall-app-timetable-v1')return Boolean(window.snowfallTimetableRecord?.validRecord(v));
   if(k==='snowfall-app-notes-demo-v1')return backupRecord(v)&&(v.title===undefined||typeof v.title==='string')&&(v.body===undefined||typeof v.body==='string')&&(v.savedAt===undefined||Number.isFinite(v.savedAt));
   if(k==='snowfall-desktop-layout-v3'||k==='snowfall-desktop-layout-v4')return validBackupLayout(v);
-  if(k==='little-phone-beauty-v1')return validBackupTheme(v);
+  if(k==='little-phone-beauty-v1')return Boolean(window.snowfallTheme?.validRecord(v));
   if(k==='little-phone-communications-v1'||k==='little-phone-demo-v1'||k==='little-phone-encounter-v1')return backupRecord(v)||Array.isArray(v);
   if(k==='theater_theme')return typeof v==='string'||backupRecord(v);
   return backupRecord(v)||Array.isArray(v);
