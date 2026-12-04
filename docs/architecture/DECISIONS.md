@@ -134,3 +134,10 @@
 `theme.js` captures the exact stored string (including absence) and its current in-memory theme before the importer writes global CSS. Its synchronous rollback callback restores storage first, then republishes the previous runtime theme and refreshes the desktop and form. A rejected forward save leaves the runtime reference intact and needs no compensating write. The importer restores attempted sections in reverse order, then invokes the callback even if a section failed to restore. It reports each key whose compensation failed.
 
 The callback accepts no raw input. It is scoped to the synchronous write phase of a single import. The existing v1 file format and normal owner setters continue to serve existing callers. Cross-tab coordination and crash recovery are separate concerns.
+
+## 聊天回复调度与虚拟红包
+
+- `app.js` 拥有发送、回复计时、请求及写入。输入非空提交一条消息；输入空白时，只有会话末尾有待回复的用户消息才立即发起请求。自动回复复用同一条请求路径，按会话读取设置，默认关闭，启用后默认等待 5 秒。
+- 输入、输入法组合结束及发送都会重置计时。离开会话或页面进入后台时取消尚未开始的计时，回到该会话时重新计算；未发送草稿仅保存在当前页面内。失败的自动请求交由手动重试。
+- 可选字段 `contacts[].replySettings` 继续由通讯存储所有者通过现有键和备份路径读写。缺失或无效的已知字段只影响界面默认值，显式保存时保留未知同级字段，失败则还原先前值。
+- 重新生成仍走原模型接口。请求省略正在替换的末条角色回复，成功保存后替换原气泡，失败保留原回复。模拟红包使用普通用户消息记录，金额与祝福语只用于角色聊天演绎。

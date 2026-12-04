@@ -48,6 +48,8 @@ The communications runtime and its persisted data remain a high-risk compatibili
 | API presets | `snowfall-api-presets-v1` | `settings.js` | Object grouped by `text/sub/image/voice`; each array stores provider/base/key/model/name and optional voice; max 20 per group | No schema version; save de-duplicates by name | Included; preset keys redacted by default |
 | Error log | `snowfall-errorlog-v1` | `settings.js` | Array of `{t,kind,text}`, capped at 200 entries and 800 chars per message | No schema version; malformed log reads as empty; deliberately excluded from backup | Excluded intentionally |
 
+通讯联系人可选的 `replySettings` 包含布尔值 `auto` 与整数秒数 `seconds`（1–86400）。缺失时界面使用关闭和 5 秒。该字段随原有通讯快照、IndexedDB 全量记录与备份保存，由 `app.js` 独占正常写入。
+
 ## 3. Standalone HTML application storage
 
 | Domain | Key(s) | Owner | Representation / current contract | Version / migration | Settings backup |

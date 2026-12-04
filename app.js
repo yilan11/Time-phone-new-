@@ -18,7 +18,22 @@ function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.togg
 document.querySelectorAll('[data-go]').forEach(b=>{b.addEventListener('click',()=>go(b.dataset.go));if(b.getAttribute('role')==='button')b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(b.dataset.go)}})});
 function clock(){const now=window.snowTime?window.snowTime.now():new Date();const time=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});$('clock').textContent=time;$('bigClock').textContent=time;$('homeDate').textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}clock();setInterval(clock,30000);window.snowClock=clock;
 function renderMessages(){const box=$('messages');box.replaceChildren();state.messages.forEach(m=>{const b=el('div','bubble'+(m.mine?' mine':''),m.text);b.append(el('small','',new Date(m.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));box.append(b)});box.scrollTop=box.scrollHeight}
-function message(text,mine){state.messages.push({text,mine,time:Date.now()});save();if(window.commPersist)window.commPersist();renderMessages()}
+function message(text,mine,replace){
+ const entry={text,mine,time:Date.now()};
+ if(replace){
+  if(state.messages.at(-1)!==replace)return false;
+  state.messages[state.messages.length-1]=entry;
+  if(!commPersist()){
+   state.messages[state.messages.length-1]=replace;
+   return false;
+  }
+  save();
+ }else{
+  state.messages.push(entry);save();if(window.commPersist)window.commPersist();
+ }
+ renderMessages();
+ return true;
+}
 const API_CONFIG_KEY='little-phone-api-v1';
 const DEFAULT_API_CONFIG={enabled:false,base:'https://api.openai.com/v1',model:'',key:'',remember:false};
 let apiConfig={...DEFAULT_API_CONFIG},apiStorageReadable=true;
@@ -34,7 +49,71 @@ function validApiConfig(value){
 }
 try{const raw=localStorage.getItem(API_CONFIG_KEY);if(raw!==null){const c=JSON.parse(raw);if(!validApiConfig(c))throw new Error('invalid API configuration');apiConfig={...apiConfig,...c}}}catch{apiStorageReadable=false}
 let chatBusy=false;
-function apiStatus(text){$('apiStatus').textContent=text;$('chatStatus').textContent=chatBusy?'正在回复…':apiConfig.enabled?'AI 接口已启用':'演示模式 · 尚未启用接口'}
+let chatReplyTimer=null,chatComposing=false;
+const chatAutoAttempted=new WeakSet();
+const chatDrafts=new WeakMap();
+const CHAT_REPLY_DEFAULTS=Object.freeze({auto:false,seconds:5});
+const CHAT_REPLY_MAX_SECONDS=86400;
+function chatReplySettings(contact){
+ const value=contact?.replySettings;
+ return {
+  auto:typeof value?.auto==='boolean'?value.auto:CHAT_REPLY_DEFAULTS.auto,
+  seconds:Number.isInteger(value?.seconds)&&value.seconds>=1&&value.seconds<=CHAT_REPLY_MAX_SECONDS
+   ?value.seconds:CHAT_REPLY_DEFAULTS.seconds
+ };
+}
+function chatSaveReplySettings(contact,next){
+ if(!comm.contacts.includes(contact))return false;
+ const previous=contact.replySettings;
+ const existing=previous&&typeof previous==='object'&&!Array.isArray(previous)?previous:{};
+ contact.replySettings={...existing,...chatReplySettings({replySettings:next})};
+ if(commPersist())return true;
+ if(previous===undefined)delete contact.replySettings;
+ else contact.replySettings=previous;
+ return false;
+}
+function chatContact(){return comm.contacts.find(c=>c.id===activeContact)}
+function chatIsOpen(){return $('chat').classList.contains('active')}
+function chatSetActions(open){
+ $('chatActions').hidden=!open;
+ $('chatPlus').setAttribute('aria-expanded',String(open));
+}
+function chatRenderStatus(){
+ let status=apiConfig.enabled?'AI 接口已启用':'演示模式 · 尚未启用接口';
+ const tail=state.messages.at(-1);
+ if(chatBusy)status='正在回复…';
+ else if(chatIsOpen()&&tail?.mine){
+  if(chatAutoAttempted.has(tail))status='回复未完成 · 可再点发送键';
+  else status=chatReplySettings(chatContact()).auto?'等待自动回复…':'再点发送键让角色回复';
+ }
+ $('chatStatus').textContent=status;
+}
+function apiStatus(text){$('apiStatus').textContent=text;chatRenderStatus()}
+function chatClearTimer(){
+ clearTimeout(chatReplyTimer);
+ chatReplyTimer=null;
+}
+function chatScheduleReply(){
+ chatClearTimer();
+ chatRenderStatus();
+ if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open)return;
+ const contact=chatContact(),tail=state.messages.at(-1);
+ const settings=chatReplySettings(contact);
+ if(!contact||!settings.auto||!tail?.mine||chatAutoAttempted.has(tail))return;
+ chatReplyTimer=setTimeout(()=>{
+  chatReplyTimer=null;
+  if(chatIsOpen()&&!document.hidden&&contact===chatContact()&&tail===state.messages.at(-1)){
+   void requestChatReply();
+  }
+ },settings.seconds*1000);
+}
+function sendChatMessage(text){
+ if(!chatIsOpen()||chatBusy||commRestoring)return false;
+ message(text,true);
+ chatSetActions(false);
+ chatScheduleReply();
+ return true;
+}
 function restoreApiConfigRaw(raw,allowInvalidForRollback=false){
  let next={...DEFAULT_API_CONFIG},valid=true;
  if(raw!==null){
@@ -64,23 +143,68 @@ const model=$('apiModel').value.trim(),key=$('apiKey').value.trim(),remember=$('
 const next={enabled:true,base,model,key,remember};localStorage.setItem(API_CONFIG_KEY,JSON.stringify({...next,key:remember?key:''}));apiStorageReadable=true;$('apiForm').querySelector('button[type="submit"]').disabled=false;apiConfig=next;apiStatus('已启用。'+(remember?'密钥已明文保存在本机。':'密钥仅在本次页面有效，刷新后需要重新填写。')+' 尚未验证连接。');
 }catch(err){apiStatus('未保存：'+err.message)}});
 $('disableApi').addEventListener('click',()=>{if(chatBusy||storyBusy){apiStatus('请等待当前回复结束后再关闭接口。');return}try{localStorage.removeItem(API_CONFIG_KEY);apiStorageReadable=true;apiConfig={...DEFAULT_API_CONFIG};$('apiForm').querySelector('button[type="submit"]').disabled=false;$('apiBase').value=apiConfig.base;$('apiModel').value='';$('apiKey').value='';$('rememberKey').checked=false;apiStatus('已关闭接口并忘记密钥，恢复演示模式。')}catch{apiStatus('无法清除本机配置，请检查浏览器存储权限。')}});
-$('chatForm').addEventListener('submit',async e=>{
-e.preventDefault();if(chatBusy)return;const input=$('chatInput');const text=input.value.trim();if(!text)return;
-if(apiConfig.enabled&&!apiConfig.key){apiStatus('请重新填写密钥并保存后再聊天。');go('settings');return}
-message(text,true);input.value='';
-if(!apiConfig.enabled){message('【演示回复】我看到了你的消息。请在设置中连接 AI，启用真实回复。',false);return}
-chatBusy=true;const button=$('chatForm').querySelector('button');button.disabled=true;input.disabled=true;apiStatus('正在请求 AI…');
-const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),window.snowMcp&&window.snowMcp.active()?150000:60000);
+$('chatForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ if(chatComposing)return;
+ const input=$('chatInput'),text=input.value.trim();
+ if(text){
+  if(sendChatMessage(text))input.value='';
+ }else void requestChatReply();
+});
+$('chatInput').addEventListener('input',chatScheduleReply);
+$('chatInput').addEventListener('compositionstart',()=>{chatComposing=true;chatClearTimer()});
+$('chatInput').addEventListener('compositionend',()=>{chatComposing=false;chatScheduleReply()});
+document.addEventListener('visibilitychange',chatScheduleReply);
+window.addEventListener('pagehide',chatClearTimer);
+$('chatGiftDialog').addEventListener('close',chatScheduleReply);
+
+function regenerateChatReply(){
+ const tail=state.messages.at(-1);
+ if(tail?.mine||!tail||!state.messages.some(m=>m?.mine)){
+  commInfo('重新生成','先和角色聊一句，等角色回复后就可以重新生成。');
+  return;
+ }
+ void requestChatReply(tail);
+}
+async function requestChatReply(replace=null){
+ if(chatBusy||!chatIsOpen()||commRestoring)return;
+ const contact=chatContact(),messages=state.messages,tail=messages.at(-1);
+ if(!contact||!tail||(replace?tail!==replace:!tail.mine))return;
+ chatClearTimer();
+ if(!replace)chatAutoAttempted.add(tail);
+ if(apiConfig.enabled&&!apiConfig.key){
+  const prompt='请在设置中重新填写文字 API 密钥。';
+  apiStatus(prompt);
+  commInfo('无法回复',prompt);
+  return;
+ }
+ const input=$('chatInput'),button=$('chatSend'),plus=$('chatPlus');
+ chatSetActions(false);
+ chatBusy=true;button.disabled=true;input.disabled=true;plus.disabled=true;apiStatus('正在请求 AI…');
+ const controller=new AbortController();
+ let timer;
+ function saveReply(reply){
+  if(commRestoring||chatContact()!==contact||state.messages!==messages||messages.at(-1)!==tail)return false;
+  return message(reply,false,replace);
+ }
 try{
+if(!apiConfig.enabled){
+ await new Promise(resolve=>setTimeout(resolve,350));
+ saveReply('【演示回复】我看到了你的消息。请在设置中连接 AI，启用真实回复。');
+ return;
+}
+timer=setTimeout(()=>controller.abort(),window.snowMcp&&window.snowMcp.active()?150000:60000);
 const endpoint=apiConfig.base.endsWith('/chat/completions')?apiConfig.base:apiConfig.base+'/chat/completions';
-const history=state.messages.filter(m=>!m.text.startsWith('【演示回复】')).slice(-30).map(m=>({role:m.mine?'user':'assistant',content:m.text}));
-let systemPrompt='你在虚构小手机中扮演角色。'+(comm.contacts.find(c=>c.id===activeContact)?.persona||'温和自然的阿遥')+'。不要声称能在网页关闭后行动、看到现实环境或主动推送消息。';
-try{if(window.snowWorld)systemPrompt+=window.snowWorld.inject(activeContact,history.slice(-6).map(h=>h.content).join('\n'))}catch(e){console.warn('世界书读取失败',e)}
-try{if(window.snowMasks&&activeContact!=='kk')systemPrompt+=window.snowMasks.inject()}catch(e){console.warn('面具读取失败',e)}
-try{if(window.snowWardrobe)systemPrompt+=window.snowWardrobe.inject(activeContact)}catch(e){console.warn('衣柜读取失败',e)}
-try{if(window.snowMemory)systemPrompt+=window.snowMemory.inject(activeContact,'通讯',{prevAt:state.messages.at(-2)?.time})}catch(e){console.warn('记忆读取失败',e)}
-if(activeContact==='kk'&&window.snowKKKnowledge)systemPrompt+=window.snowKKKnowledge;
-if(activeContact==='kk')systemPrompt+=`
+const context=replace?messages.slice(0,-1):messages;
+const history=context.filter(m=>!m.text.startsWith('【演示回复】')).slice(-30).map(m=>({role:m.mine?'user':'assistant',content:m.text}));
+const roleId=contact.id;
+let systemPrompt='你在虚构小手机中扮演角色。'+(contact.persona||'温和自然的阿遥')+'。不要声称能在网页关闭后行动、看到现实环境或主动推送消息。';
+try{if(window.snowWorld)systemPrompt+=window.snowWorld.inject(roleId,history.slice(-6).map(h=>h.content).join('\n'))}catch(e){console.warn('世界书读取失败',e)}
+try{if(window.snowMasks&&roleId!=='kk')systemPrompt+=window.snowMasks.inject()}catch(e){console.warn('面具读取失败',e)}
+try{if(window.snowWardrobe)systemPrompt+=window.snowWardrobe.inject(roleId)}catch(e){console.warn('衣柜读取失败',e)}
+try{if(window.snowMemory)systemPrompt+=window.snowMemory.inject(roleId,'通讯',{prevAt:context.at(-2)?.time})}catch(e){console.warn('记忆读取失败',e)}
+if(roleId==='kk'&&window.snowKKKnowledge)systemPrompt+=window.snowKKKnowledge;
+if(roleId==='kk')systemPrompt+=`
 用户问到雪落机美化时，按以下实际输入限制给出可手动复制的内容。未指定目标且无法判断时，问清是桌面、App 图标还是哪一种小组件。标注粘贴位置和保存步骤；不同输入框的片段分开。你只能给建议，不能声称自动修改或保存项目，也不能声称已发布或已替用户应用。
 桌面：主题 → 桌面美化 → 全局主题 CSS → 配色与文字，最多 1600 字符，仅允许 --ice-text、--ice-muted、--ice-50、--ice-100、--ice-200、--ice-300、--ice-glass、--ice-border、--ice-dock、--theme-accent，值必须是颜色，不用渐变。标题（30 字）、小字（60 字）、纯色背景和统一图标底色属于独立控件。填好后点「保存桌面美化」。
 App：在主题 → App 美化选中 App，仅改桌面图标，不改 App 内部页面。图标形态选「自定义代码」后填写「形态 CSS」，最多 1000 字符，仅允许 border-radius、clip-path；「图标内部 CSS」单独填写，最多 1600 字符，仅允许 color、background、background-color、background-image、border、border-color、border-style、box-shadow，背景可用纯色或渐变。页面专属的完整 CSS 文件不能粘贴到这些框。填好后点「保存当前 App 图标」。
@@ -91,15 +215,18 @@ let reply;
 if(window.snowMcp&&window.snowMcp.active()){
 try{reply=await window.snowMcp.chat({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,onStatus:t=>{$('apiStatus').textContent=t;$('chatStatus').textContent=t}})}
 catch(err){if(err.status)throw new Error(err.message+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||''));throw err}
-message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
 }else{
 const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
 if(!response.ok)throw new Error('接口返回 HTTP '+response.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[response.status]||'请检查服务商状态。'));
-const data=await response.json();const reply=data?.choices?.[0]?.message?.content;if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
-message(reply.trim(),false);apiStatus('AI 回复成功。');try{window.snowMemory&&window.snowMemory.after(activeContact,'通讯',state.messages)}catch(e){console.warn(e)}
+const data=await response.json();reply=data?.choices?.[0]?.message?.content;
 }
-}catch(err){const reason=err.name==='AbortError'?'请求超时（60 秒）。':err instanceof TypeError?'网络请求失败，可能是跨域限制、地址错误或网络不可用。':err.message;apiStatus('回复失败：'+reason);alert('AI 回复失败：'+reason+'\n你的消息已保留，未生成模拟回复。')}finally{clearTimeout(timer);chatBusy=false;button.disabled=false;input.disabled=false;apiStatus($('apiStatus').textContent)}
-});
+if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
+if(saveReply(reply.trim())){
+ apiStatus('AI 回复成功。');
+ try{if(!replace&&window.snowMemory)window.snowMemory.after(roleId,'通讯',messages)}catch(e){console.warn(e)}
+}
+}catch(err){const reason=err.name==='AbortError'?'请求超时。':err instanceof TypeError?'网络请求失败，可能是跨域限制、地址错误或网络不可用。':err.message;apiStatus('回复失败：'+reason);alert('AI 回复失败：'+reason+'\n原有聊天消息已保留。')}finally{clearTimeout(timer);chatBusy=false;button.disabled=false;input.disabled=false;plus.disabled=false;chatRenderStatus()}
+}
 function renderPosts(){const box=$('posts');box.replaceChildren();state.posts.forEach(post=>{const card=el('article','card');const top=el('div','card-top');top.append(el('strong','','☁ 阿遥'),el('span','tag',post.type));card.append(top,el('p','',post.text));const like=el('button','action'+(post.liked?' selected':''),`♡ ${post.likes} 喜欢`);like.addEventListener('click',()=>{post.liked=!post.liked;post.likes+=post.liked?1:-1;save();renderPosts()});card.append(like);if(post.type==='剧情事件'){const yes=el('button','action'+(post.choice==='去看看'?' selected':''),'去看看');const no=el('button','action'+(post.choice==='先别去'?' selected':''),'先别去');[yes,no].forEach((btn,i)=>{btn.disabled=!!post.choice;btn.addEventListener('click',()=>{post.choice=i===0?'去看看':'先别去';state.notices.unshift({text:`你选择了「${post.choice}」；这段剧情待续（演示）`,target:'feed',read:false});save();renderPosts();renderNotices()});card.append(btn)});if(post.choice)card.append(el('div','comments',`你的选择：${post.choice} · 剧情待续`))}if(post.comments.length){const comments=el('div','comments');post.comments.forEach(c=>comments.append(el('div','',`你：${c}`)));card.append(comments)}const form=el('form','comment-form');const input=el('input');input.placeholder='写一条评论…';input.maxLength=500;input.required=true;const send=el('button','','评论');send.type='submit';form.append(input,send);form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;post.comments.push(text);save();renderPosts()});card.append(form);box.append(card)})}
 function renderNotices(){const box=$('notices');box.replaceChildren();$('badge').style.display=state.notices.some(n=>!n.read)?'block':'none';state.notices.forEach(n=>{const item=el('div','notice-item'+(!n.read?' unread':''),n.text);item.tabIndex=0;item.setAttribute('role','button');const open=()=>{n.read=true;save();renderNotices();go(n.target)};item.addEventListener('click',open);item.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});box.append(item)});if(!state.notices.length)box.append(el('p','','还没有通知'))}
 $('reset').addEventListener('click',()=>{if(chatBusy){alert('请等当前回复结束后再清除。');return}if(!confirm('确定清除本机演示数据吗？此操作不可撤销。'))return;state=initial();save();if(window.commPersist)window.commPersist();renderAll();go('home')});
@@ -460,7 +587,17 @@ if(commStorageUnreadable)commPersist();
 function commCloseMenu(){$('commMenu').hidden=true;$('commPlus').setAttribute('aria-expanded','false')}
 function commFace(c){const a=el('span','comm-face'+(c.group?' group-face':''));if(c.group){Array.from({length:9},(_,i)=>(c.members||[])[i]||'').forEach(n=>a.append(el('span','',n.slice(0,1))))}else a.textContent=c.avatar||c.name.slice(0,1);return a}
 function commRow(title,subtitle,icon,action){const b=el('button','comm-row');b.type='button';const main=el('span','comm-row-main');main.append(el('strong','',title));if(subtitle)main.append(el('span','comm-preview',subtitle));if(icon)b.append(el('span','comm-face',icon));else b.classList.add('no-face');b.append(main,el('span','comm-chevron','›'));b.onclick=action;return b}
-function commOpenChat(c){if(chatBusy){commInfo('正在回复','请等当前回复结束后再切换角色。');return}activeContact=c.id;state.messages=c.messages;c.unread=false;commPersist();renderMessages();$('chat').querySelector('header b').textContent=c.name;$('chatInput').placeholder='给'+c.name+'发消息…';$('chatEditRole').hidden=!!c.group;go('chat');renderComm()}
+function commOpenChat(c){if(chatBusy){commInfo('正在回复','请等当前回复结束后再切换角色。');return}
+ const input=$('chatInput'),current=chatContact();
+ if(current!==c){
+  if(current)chatDrafts.set(current,input.value);
+  input.value=chatDrafts.get(c)||'';
+  chatComposing=false;
+ }
+ activeContact=c.id;state.messages=c.messages;c.unread=false;commPersist();renderMessages();
+ $('chat').querySelector('header b').textContent=c.name;input.placeholder='给'+c.name+'发消息…';
+ $('chatEditRole').hidden=false;go('chat');renderComm();
+}
 function commTime(t){if(!t)return '';const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})}
 function renderComm(){
  const box=$('commContent');box.replaceChildren();commCloseMenu();$('commHeading').textContent=commTab==='messages'?'通讯'+(comm.contacts.some(c=>c.unread)?'('+comm.contacts.filter(c=>c.unread).length+')':''):commTab==='contacts'?'通讯录':'我';
@@ -498,7 +635,15 @@ $('friendSearchForm').onsubmit=e=>{e.preventDefault();const name=$('friendSearch
 $('friendActions').append(commRow('扫一扫','扫描二维码名片 · 暂未接入','▣',commActions.scan),commRow('手机联系人','不读取手机真实通讯录','♙',()=>commInfo('手机联系人','此网页没有读取真实手机通讯录。添加角色请使用上面的搜索框。')),commRow('建群','与本机角色进入同一个群聊','♧',commGroup),commRow('公众号和服务号','功能尚未接入','···',()=>commInfo('公众号和服务号','当前没有公众号或服务号服务。')));
 // 装饰性名片图案，显式标注不可扫码，避免伪造有效二维码。
 {const ctx=$('commQr').getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,210,210);ctx.fillStyle='#777';for(let y=0;y<25;y++)for(let x=0;x<25;x++)if((x*17+y*13+x*y)%7<3)ctx.fillRect(5+x*8,5+y*8,6,6);for(const [x,y]of [[5,5],[149,5],[5,149]]){ctx.fillRect(x,y,56,56);ctx.clearRect(x+8,y+8,40,40);ctx.fillRect(x+16,y+16,24,24)}ctx.fillStyle='white';ctx.fillRect(77,77,56,56);ctx.fillStyle='#555';ctx.fillRect(85,85,40,40);ctx.fillStyle='white';ctx.font='22px sans-serif';ctx.fillText('通',94,113)}
-const originalGo=go;go=function(id){if(id==='communications'){if(document.querySelector('#home.active')){commTab='messages';$('commSearch').value=''}renderComm()}commCloseMenu();originalGo(id)};
+const originalGo=go;go=function(id){
+ if(id==='communications'){if(document.querySelector('#home.active')){commTab='messages';$('commSearch').value=''}renderComm()}
+ if(id!=='chat'&&chatIsOpen()){
+  chatClearTimer();chatSetActions(false);chatComposing=false;
+  if($('chatGiftDialog').open)$('chatGiftDialog').close();
+ }
+ commCloseMenu();originalGo(id);
+ if(id==='chat')chatScheduleReply();
+};
 $('chat').querySelector('.back').dataset.go='communications';
 const originalRenderMessages=renderMessages;renderMessages=function(){originalRenderMessages();if(document.querySelector('#chat.active'))commPersist()};
 const selected=comm.contacts.find(c=>c.id===activeContact)||comm.contacts[0];activeContact=selected.id;state.messages=selected.messages;renderMessages();renderComm();
