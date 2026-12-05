@@ -1,5 +1,7 @@
 # Architecture decision records
 
+独立应用接入规则见 [开发清单](AGENT_GUIDE.md#standalone-app-checklist)。新增页面须核对存储、冒烟测试和最终 ZIP，私有打包清单由发布方验证。
+
 ## ADR-0001 — Preserve runtime while establishing a baseline
 - Status: Accepted; 2026-11-29.
 - Context: Static HTML/CSS app, ordered classic scripts, globals, no root build/test toolchain.
