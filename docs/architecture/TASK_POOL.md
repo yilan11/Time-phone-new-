@@ -123,3 +123,5 @@ Pending staging verification with secured gate, authenticated job endpoint, real
 - 门禁安全构建可复现性、设置测试连接/拉取模型跨域兼容单独处理；旧公开部署风险由维护者审查。正式部署需独立授权。
 
 - 设置 API 检测跨域：独立候选使用已保护路由及默认关闭的精确 base 允许名单；正式启用前需审核 EdgeOne 门禁及环境变量配置，并用真实 API 验收。不得裸包部署。
+
+- EdgeOne 离线候选构建：显式文件清单、已验收私有 ZIP 哈希固定、缺门禁/配置冲突拒绝、可复现 ZIP 和独立私有清单；待合成 CI、独立复审、真实旧 ZIP 打包与线上验收。不得以该工具替代实际门禁认证。
