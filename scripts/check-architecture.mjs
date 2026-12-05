@@ -221,9 +221,44 @@ function backupValidationSite(tokens,key,method,arg,provider='snowfallCalendarRe
     return member?.name===method&&matchesAt(tokens,member.end,['(',...(Array.isArray(arg)?arg:[arg]),')',')',';']);
   });
 }
+// Read the actual public record table. Dynamic keys still need browser coverage.
+const appRegistry = new Set();
+const settingsTokens = calendarTokens(paths.has('settings.js') ? textOf('settings.js') : '');
+const startRegistry = settingsTokens.findIndex((_,i)=>matchesAt(settingsTokens,i,['const','publicAppRecords','=','new','Map','(','[']));
+if (startRegistry >= 0) {
+  let depth = 1;
+  for (let i=startRegistry+7; depth && i<settingsTokens.length; i++) {
+    const token=settingsTokens[i];
+    if (token==='[') {
+      if (depth===1 && settingsTokens[i+1]?.startsWith('string:snowfall-app-') && settingsTokens[i+2]===',') {
+        const key=settingsTokens[i+1].slice(7);
+        if (!/^snowfall-app-[a-z0-9]+(?:-[a-z0-9]+)*-v[1-9]\d*$/.test(key)||appRegistry.has(key)) errors.push('invalid or duplicate app key: '+key);
+        appRegistry.add(key);
+      }
+      depth++;
+    } else if (token===']') depth--;
+  }
+}
+const inventoryPath='docs/architecture/STORAGE_SCHEMA_INVENTORY.md';
+const inventory=paths.has(inventoryPath) ? textOf(inventoryPath) : '';
+const smokePath='tests/browser/shell-smoke.spec.js';
+const smokeTokens=calendarTokens(paths.has(smokePath) ? textOf(smokePath) : '');
+function checkAppFrame(value) {
+  let target;
+  try { target=localTarget(value,'index.html'); } catch { return; }
+  if (!target?.startsWith('apps/') || !target.endsWith('.html')) return;
+  if (!/[?&]v=[^&#]+/.test(value.split('#')[0])) errors.push('missing iframe version: '+target);
+  if (!smokeTokens.some((_,i)=>matchesAt(smokeTokens,i,['path',':','string:/'+target]))) errors.push('missing standalone smoke page: '+target);
+}
 function checkSourceContracts(source, from) {
   if (/^(?:tests|scripts|vendor|mcp-proxy)\//.test(from)) return;
   const tokens = calendarTokens(source);
+  for (const token of new Set(tokens)) {
+    if (!/^string:snowfall-app-/i.test(token)) continue;
+    const key=token.slice(7);
+    if (!appRegistry.has(key)) errors.push('unregistered app backup key: '+key+' in '+from);
+    if (!inventory.includes('`'+key+'`')) errors.push('missing app storage inventory: '+key);
+  }
   if (!calendarRecordConsumers.has(from) && hasGlobal(tokens,'snowfallCalendarRecord')) {
     errors.push('calendar record API reference outside registered consumers: ' + from);
   }
@@ -315,6 +350,7 @@ for (const file of files) {
     for (const name of resourceAttrs[tag] || []) {
       if (!attrs.has(name)) continue;
       const value = attrs.get(name);
+      if (from==='index.html' && tag==='iframe' && name==='src') checkAppFrame(value);
       checkRef(value, 'HTML ' + tag + ' ' + name, from);
       htmlRefCount++;
       if (tag === 'script' && name === 'src') {

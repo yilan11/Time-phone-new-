@@ -84,6 +84,10 @@
 - 不做按会话懒加载（第二阶段再议）。
 - 不碰其他域的存储。
 
+## Standalone app checks
+
+检查器读取 settings.js 实际登记表和存储清单。静态检查只覆盖直接字符串和独立页面路径，动态拼接、模板和实际缓存版本递增仍需审查。
+
 ## ADR — Incremental static architecture enforcement (adopted #54)
 - Status: Adopted on main via #54; later refinements below.
 - Reuse `scripts/check-architecture.mjs`; no parallel checker or root build dependency. Integrate current-main image checks with all-page literal references and established owner/bridge constraints from PR #9/#1.
