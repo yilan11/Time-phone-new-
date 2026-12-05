@@ -77,7 +77,7 @@
 - 不自行占用全屏、拦截系统返回、申请通知或注册 Service Worker。
 
 【数据与安全】
-- 只有我要求保存的内容才保存；每个 APP 使用独立键，例如 snowfall-app-tarot-v1、snowfall-app-calendar-v1、snowfall-app-timetable-v1。
+- 需要持久化的新 APP 默认使用一个 snowfall-app-<英文短名>-v1 键，值为 JSON 对象。先按 docs/architecture/AGENT_GUIDE.md 登记归属、校验及备份策略，既有 APP 沿用原键。
 - 读写存储、解析 JSON 时处理异常，检查数据结构和版本。遇到旧数据损坏时保留原数据，不要静默清空或覆盖。
 - 保存失败时明确告知用户，不假装保存成功；尽量保留页面上的当前内容并提醒备份。
 - 不使用 localStorage.clear()，不修改其他 APP 的存储。
