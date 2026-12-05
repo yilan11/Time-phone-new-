@@ -267,6 +267,13 @@ test('committed replacement does not republish light snapshot on render and clea
       } finally { db.close(); }
     });
   }
+  await expect(page.locator('#messages > .msg-row')).toHaveCount(legacyMessages.length);
+  const lastRow=page.locator('#messages > .msg-row').last();
+  await expect(lastRow.locator('.chat-face')).toHaveCount(1);
+  await expect(lastRow.locator('.bubble')).toHaveText('重新生成成功');
+  await expect(lastRow.locator('.bubble > small')).toHaveCount(0);
+  await expect(lastRow.locator('.msg-meta .msg-time')).toHaveCount(1);
+  await expect(page.locator('#messages > .msg-divider').first()).toBeVisible();
   const saved = await record();
   expect(saved.replacement.nextRaw).toBe(await page.evaluate(key=>localStorage.getItem(key),COMM_KEY));
   const expected = [...legacyMessages.slice(0,-1), { mine: false, text: '重新生成成功', time: legacyMessages.at(-1).time + 1000 }];

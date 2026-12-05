@@ -647,7 +647,7 @@ const originalGo=go;go=function(id){
  if(id==='chat')chatScheduleReply();
 };
 $('chat').querySelector('.back').dataset.go='communications';
-const originalRenderMessages=renderMessages;renderMessages=function(){originalRenderMessages();if(document.querySelector('#chat.active'))commPersist()};
+const originalRenderMessages=renderMessages;renderMessages=function(options){originalRenderMessages();if(options?.persist!==false&&document.querySelector('#chat.active'))commPersist()};
 const selected=comm.contacts.find(c=>c.id===activeContact)||comm.contacts[0];activeContact=selected.id;state.messages=selected.messages;renderMessages();renderComm();
 
 $('chat').querySelector('header b').textContent='kk小助手';$('chatInput').placeholder='给kk小助手发消息…';
@@ -752,7 +752,7 @@ window.snowfallCommReply=Object.freeze({
     if(commPersistenceBlocked)return 'retry';
    }
   }
-  if(contact.messages===state.messages){save();if(replacing)originalRenderMessages();else renderMessages()}
+  if(contact.messages===state.messages){save();if(replacing)renderMessages({persist:false});else renderMessages()}
   renderComm();
   try{if(!replacing)window.snowMemory?.after(contactId,'通讯',contact.messages)}catch(e){console.warn(e)}
   return 'saved';

@@ -40,8 +40,8 @@ const fmt=t=>{const d=new Date(t||Date.now()),now=new Date();const hm=d.toLocale
   if(d.toDateString()===now.toDateString())return hm;const y=new Date(now);y.setDate(now.getDate()-1);if(d.toDateString()===y.toDateString())return '昨天 '+hm;
   return (d.getFullYear()===now.getFullYear()?'':d.getFullYear()+'/')+(d.getMonth()+1)+'/'+d.getDate()+' '+hm};
 const origRender=renderMessages;
-renderMessages=function(){
-  origRender();const c=chatContact();const box=$('messages');if(!box)return;const bubbles=[...box.querySelectorAll(':scope>.bubble')];
+renderMessages=function(options){
+  origRender(options);const c=chatContact();const box=$('messages');if(!box)return;const bubbles=[...box.querySelectorAll(':scope>.bubble')];
   const me=(typeof comm!=='undefined'&&comm.profile)||{};
   let lastTheirs=-1;state.messages.forEach((m,i)=>{if(!m.mine)lastTheirs=i});
   let prevTime=0;
