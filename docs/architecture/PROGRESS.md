@@ -350,3 +350,7 @@ Local static check passed, architecture and job tests 53/53, focused browser tes
 ### #89 P1-01 独立审查修复
 
 基于 #91 集成树单独补丁：替换 IDB-first，失败保留旧快照与内存，light 失败补偿，IDB wrapper journal 处理两步间中断；直连替换复用 owner。新增长会话真实事务 abort+重载+重试、quota、启动中断恢复回归。CI/独立增量复审待完成；不部署。
+
+### #90 P1-01 独立审查修复
+
+仅主文字检测按次主动勾选；默认/保护状态/非主文字不发送 key 到本站。无密钥 capability 在实际转发前确认精确允许名单，未知提交结果不重试。恢复原直连 redirect 策略；补充真实设置 UI、无密钥预检及其他 API 类型回归。待新 CI 和独立复审；不启用配置、不部署。

@@ -66,22 +66,22 @@ applyStatus();
 window.snowSubApi=()=>{const c=jget(CFG_KEY.sub,null);if(c&&c.base&&c.key&&c.model)return {enabled:true,base:c.base,key:c.key,model:c.model,sub:true};return window.snowApi?window.snowApi():jget('little-phone-api-v1',{})};
 const clean=u=>u.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');
 function checkUrl(u){const url=new URL(u);if(url.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(url.hostname))throw new Error('请用 https:// 开头的地址。');return u}
-async function req(base,key,path,opt={},ms=30000){
+async function req(base,key,path,opt={},ms=30000,allowRelay=false){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  try{
   const diagnostic=path==='/models'?'models':path==='/chat/completions'?'connection':null;
-  if(diagnostic&&window.snowReply?.diagnose){
+  if(allowRelay===true&&diagnostic&&window.snowReply?.diagnose){
    const model=diagnostic==='connection'?JSON.parse(opt.body).model:undefined;
-   const result=await window.snowReply.diagnose(clean(base),key,diagnostic,model,c.signal);
+   const result=await window.snowReply.diagnose(clean(base),key,diagnostic,model,c.signal,true);
    if(result!==null)return result;
   }
-  const r=await fetch(clean(base)+path,{...opt,headers:{'Authorization':'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})},signal:c.signal,credentials:'omit',redirect:'error'});
+  const r=await fetch(clean(base)+path,{...opt,headers:{'Authorization':'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})},signal:c.signal,credentials:'omit'});
   if(!r.ok)throw new Error('HTTP '+r.status+({401:' 密钥不对或已过期',403:' 没有权限',404:' 地址或模型不对',429:' 请求太多或额度不足'}[r.status]||''));
   return await r.json()}
  catch(e){throw new Error(e.name==='AbortError'?'超时，没有回应。':e instanceof TypeError?'连不上：地址不对、网络不通，或服务商不允许网页直连。':e.message)}
  finally{clearTimeout(t)}
 }
-async function listModels(base,key){const j=await req(base,key,'/models');const ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(s=>typeof s==='string'&&s&&!s.includes(key)).map(s=>s.replace(/^models\//,''));if(!ids.length)throw new Error('服务商没有返回模型列表，请手动填写。');return ids.sort()}
+async function listModels(base,key,allowRelay=false){const j=await req(base,key,'/models',{},30000,allowRelay);const ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(s=>typeof s==='string'&&s&&!s.includes(key)).map(s=>s.replace(/^models\//,''));if(!ids.length)throw new Error('服务商没有返回模型列表，请手动填写。');return ids.sort()}
 
 /* ---------- 页面骨架 ---------- */
 const ICON={profile:'',text:'✎',image:'▣',voice:'♪',data:'⇅',log:'!',mcp:'⚙'};
@@ -175,10 +175,12 @@ function build(){
  const models=el('div','set-models');models.hidden=true;modelL.after(models);
  const submit=form.querySelector('button[type=submit]');submit.textContent='保存';submit.classList.add('set-save');
  const remember=form.querySelector('.remember');submit.before(remember);
+ const relayLabel=el('label','remember');const relayConsent=el('input');relayConsent.type='checkbox';relayConsent.id='apiDiagnosticRelay';relayConsent.autocomplete='off';relayConsent.checked=false;relayLabel.append(relayConsent,document.createTextNode('本次文字 API 检测允许本站服务器转发 key（仅此一次）'));submit.before(relayLabel);
+ const takeRelayConsent=()=>{const allowed=relayConsent.checked;relayConsent.checked=false;return allowed};
  const off=$('disableApi');off.classList.add('secondary');off.textContent='关闭接口并忘记密钥';
  const two=el('div','set-two');const bp=el('button','secondary set-preset','设为预设'),bt=el('button','secondary set-test','测试连接');bp.type=bt.type='button';two.append(bp,bt);submit.after(two);
  const presets=el('div','set-presets');two.after(presets);two.after(st);presets.after(off);
- const hint=old.querySelector('.hint');if(hint){const h=el('p','hint','用 OpenAI 兼容接口，URL 填到 /v1。聊天和相遇都用这里的设置。消息会发给服务商，可能产生费用；服务商必须允许网页直连。');off.after(h)}
+ const hint=old.querySelector('.hint');if(hint){const h=el('p','hint','用 OpenAI 兼容接口，URL 填到 /v1。聊天和相遇都用这里的设置。消息会发给服务商，可能产生费用。检测默认直连；仅在勾选本次转发、后台保活可用且本站允许该供应商时，检测会经本站服务器转发 key。');off.after(h)}
  // 旧的清除按钮放到数据页
  const reset=$('reset');if(reset){const rh=old.querySelector('#reset+.hint');$('setOldReset').append(el('h3','','清除'),reset);if(rh)$('setOldReset').append(rh)}
  // MCP
@@ -187,7 +189,7 @@ function build(){
  /* 导航 */
  let view='main';
  const backBtn=header.querySelector('.back');
- function show(v){view=v;wrap.querySelectorAll('.set-view').forEach(s=>s.hidden=s.dataset.v!==v);title.textContent=v==='main'?'设置':v==='profile'?'个人资料':v==='data'?'备份导入与导出':v==='log'?'报错日志':v==='mcp'?'MCP 工具':v==='time'?'时间':v==='statusbar'?'顶部状态栏':KIND_NAME[v];
+ function show(v){relayConsent.checked=false;view=v;wrap.querySelectorAll('.set-view').forEach(s=>s.hidden=s.dataset.v!==v);title.textContent=v==='main'?'设置':v==='profile'?'个人资料':v==='data'?'备份导入与导出':v==='log'?'报错日志':v==='mcp'?'MCP 工具':v==='time'?'时间':v==='statusbar'?'顶部状态栏':KIND_NAME[v];
   if(v==='main')renderMain();if(v==='log')renderLog();if(v==='profile')fillProfile();if(v==='text')renderPresets('text');if(v==='time')fillTime();if(v==='statusbar'){$('setStatusShow').checked=statusShown();$('setStatusShow').disabled=!storageReadable(STATUS_KEY)}
   const sec=wrap.querySelector(`[data-v="${v}"]`);if(sec)sec.scrollTop=0}
  wrap.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)show(b.dataset.view)});
@@ -220,11 +222,12 @@ function build(){
   const draw=()=>{list.replaceChildren();ids.filter(i=>i.toLowerCase().includes(f.value.toLowerCase())).slice(0,200).forEach(id=>{const b=el('button','',id);b.type='button';b.onclick=()=>{input.value=id;box.hidden=true};list.append(b)})};f.oninput=draw;draw()}
  // 文字
  const tBase=$('apiBase'),tKey=$('apiKey'),tModel=$('apiModel');
+ for(const control of [tBase,tKey,sel]){control.addEventListener('input',()=>{relayConsent.checked=false});control.addEventListener('change',()=>{relayConsent.checked=false})}
  fillProviders(sel,'text',jget(PROVIDER_KEY,'')||guess('text',tBase.value));hookProvider(sel,tBase,'text');
  form.addEventListener('submit',()=>jset(PROVIDER_KEY,sel.value),true);
- pull.addEventListener('click',async()=>{const base=tBase.value,key=tKey.value.trim();if(!base||!key){st.textContent='先填 URL 和 key。';return}st.textContent='正在拉取模型…';pull.disabled=true;try{const ids=await listModels(base,key);modelPicker(models,tModel,ids);st.textContent='拉取到 '+ids.length+' 个模型。'}catch(e){st.textContent='拉取失败：'+e.message;addLog('文字 API',e.message)}finally{pull.disabled=false}});
+ pull.addEventListener('click',async()=>{const base=tBase.value,key=tKey.value.trim();if(!base||!key){st.textContent='先填 URL 和 key。';return}st.textContent='正在拉取模型…';pull.disabled=true;try{const ids=await listModels(base,key,takeRelayConsent());modelPicker(models,tModel,ids);st.textContent='拉取到 '+ids.length+' 个模型。'}catch(e){st.textContent='拉取失败：'+e.message;addLog('文字 API',e.message)}finally{pull.disabled=false}});
  bt.addEventListener('click',async()=>{const base=tBase.value,key=tKey.value.trim(),model=tModel.value.trim();if(!base||!key||!model){st.textContent='URL、key、模型都要填。';return}st.textContent='正在测试…';bt.disabled=true;const t0=Date.now();
-  try{checkUrl(clean(base));const j=await req(base,key,'/chat/completions',{method:'POST',body:JSON.stringify({model,messages:[{role:'user',content:'只回复：好'}],max_tokens:16,stream:false})},60000);const r=j.choices&&j.choices[0]&&j.choices[0].message;st.textContent=r?'连接成功（'+((Date.now()-t0)/1000).toFixed(1)+' 秒）。还没保存的话记得点「保存」。':'连上了，但返回格式不对，请检查模型。'}
+  try{checkUrl(clean(base));const j=await req(base,key,'/chat/completions',{method:'POST',body:JSON.stringify({model,messages:[{role:'user',content:'只回复：好'}],max_tokens:16,stream:false})},60000,takeRelayConsent());const r=j.choices&&j.choices[0]&&j.choices[0].message;st.textContent=r?'连接成功（'+((Date.now()-t0)/1000).toFixed(1)+' 秒）。还没保存的话记得点「保存」。':'连上了，但返回格式不对，请检查模型。'}
   catch(e){st.textContent='测试失败：'+e.message;addLog('文字 API',e.message)}finally{bt.disabled=false}});
  bp.addEventListener('click',()=>savePreset('text',{provider:sel.value,base:clean(tBase.value),key:tKey.value.trim(),model:tModel.value.trim()},st));
  // 图像、语音

@@ -73,3 +73,14 @@ test('upstream errors are reduced to status and never echo the secret', async ()
   assert.deepEqual(await response.json(), { error: 'upstream-error' });
   assert.equal(h.calls.length, 1);
 });
+
+
+test('capability confirms exact allowed base without key or upstream call', async () => {
+  const h = harness();
+  const response = await h.post({ diagnostic: 'capability', key: undefined });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { allowed: true });
+  assert.equal((await h.post({ diagnostic: 'capability' })).status, 400);
+  assert.equal((await h.post({ diagnostic: 'capability', key: undefined, base: 'https://other.example.com' })).status, 400);
+  assert.equal(h.calls.length, 0);
+});

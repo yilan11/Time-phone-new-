@@ -353,6 +353,10 @@ async function handleDiagnostic(context, input, fetchImpl) {
     return diagnosticJSON(403, { error: 'diagnostic-forbidden' });
   }
   const { diagnostic, key, model } = input;
+  if (diagnostic === 'capability') {
+    if (Object.hasOwn(input, 'key')) return diagnosticJSON(400, { error: 'bad-diagnostic' });
+    return diagnosticJSON(200, { allowed: true });
+  }
   if (!['models', 'connection'].includes(diagnostic) ||
       typeof key !== 'string' || !key.length || key.length > 4096 ||
       (diagnostic === 'connection' && (typeof model !== 'string' || !model.length || model.length > 200))) {
@@ -440,7 +444,7 @@ export async function handleReplyJob(context, {
     return json(400, { error: 'bad-json' });
   }
 
-  if (input?.diagnostic === 'models' || input?.diagnostic === 'connection') {
+  if (['capability', 'models', 'connection'].includes(input?.diagnostic)) {
     return handleDiagnostic(context, input, fetchImpl);
   }
 

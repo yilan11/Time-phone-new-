@@ -205,13 +205,28 @@
 
   // Only use the same-origin diagnostic relay when the user allows server forwarding.
   // Explicit unavailable responses mean no upstream request was made.
-  async function diagnose(base, key, diagnostic, model, signal) {
-    if (!replyMode.keepAlive) return null;
-    const response = await fetch('/api/reply-job', {
+  async function diagnose(base, key, diagnostic, model, signal, consent = false) {
+    if (consent !== true || saved.protected || !replyMode.keepAlive) return null;
+    const request = body => fetch('/api/reply-job', {
       method: 'POST', credentials: 'same-origin', redirect: 'error', signal,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ diagnostic, base, key, ...(model ? { model } : {}) })
+      body: JSON.stringify(body)
     });
+    // No credential is sent until the same-origin server confirms the exact base.
+    // Any capability failure is safe to fall back from: no upstream call was made.
+    let capability;
+    try {
+      capability = await request({ diagnostic: 'capability', base });
+      if (!capability.ok || capability.headers.get('X-Snow-Api-Diagnostic') !== '1') {
+        discard(capability);
+        return null;
+      }
+      if ((await capability.json())?.allowed !== true) return null;
+    } catch (error) {
+      if (callerAborted(error, signal)) throw error;
+      return null;
+    }
+    const response = await request({ diagnostic, base, key, ...(model ? { model } : {}) });
     if (response.headers.get('X-Snow-Api-Diagnostic') === '1') {
       const value = await response.json();
       if (response.status === 400 && value?.error === 'diagnostic-unavailable') return null;
@@ -220,13 +235,7 @@
         ? { choices: value?.connected ? [{ message: {} }] : [] }
         : value;
     }
-    if (response.headers.get('X-Snow-Reply-Job') === '1' && response.status === 400) {
-      const value = await response.json();
-      if (value?.error === 'bad-job') return null; // previous server version
-    } else if ([404, 405, 501].includes(response.status)) {
-      discard(response);
-      return null; // static hosting without a function
-    }
+    // After submitting the key, an unrecognized response is ambiguous; never retry direct.
     discard(response);
     throw new Error('本站接口检测不可用；未自动重试，请检查设置后再试。');
   }
