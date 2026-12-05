@@ -304,3 +304,9 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 该基线合并后，架构自测 26/26、浏览器回归 228/228。验收范围是仓库代码与 CI。EdgeOne 发布另行安排。[架构日志](https://github.com/yilan11/Time-phone-new-/actions/runs/47369949072/job/145169825029) · [浏览器日志](https://github.com/yilan11/Time-phone-new-/actions/runs/47369948903/job/145169824349) · [独立审查](https://github.com/yilan11/Time-phone-new-/pull/75#pullrequestreview-6192099351)
 
 新功能从仓库根目录的 [AGENTS.md](../../AGENTS.md) 接手。七类后续事项保留在[维护任务池](TASK_POOL.md#phase-4-maintenance)，随功能开发或已确认的风险推进。
+
+## 聊天回复与输入栏交互
+
+- 开发基线为 `main` 的 `f1a7068`。`feature/chat-reply-controls` 提供主线改动。
+- Playwright 新增 4 项，覆盖手动批量触发、5 秒和 10 秒计时、草稿隔离、设置重载和通讯导出、红包、重新生成失败保留和成功替换。
+- 发布验收仍需 EdgeOne 测试站、真实文字 API 和手机输入法。候选需保留上一个已验证的正式包用于回滚。

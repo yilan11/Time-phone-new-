@@ -90,3 +90,5 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Audit remaining duplicated validation, persistence, helpers and error handling by domain; migrate all real callers and delete replaced code before closure.
 - [ ] CSS: trace actual cascade and selectors before consolidation; maintain mobile appearance and existing intentional scopes.
 - [ ] Historical PR audit: compare actual content with current main; retain evidence, do not mass close or resurrect superseded implementations. Audit MCP proxy dependencies/lockfile and GitHub Actions Node.js 20 deprecation separately.
+
+- [ ] 聊天回复与输入栏交互已实现并补充浏览器用例，待主线 PR 审查及测试站验收。
