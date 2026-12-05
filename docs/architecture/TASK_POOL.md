@@ -55,6 +55,10 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Whether calendar experiences should converge; differences need product review.
 
 
+## Calendar field compatibility
+
+日历字段兼容验收覆盖跨页面事件编辑、装饰编辑及明确清除。
+
 ## Current acceptance gate — 2026-12-03
 - [x] PR #4 merged; PR #48 fail-closed sweep, PR #49 image cleanup, PR #50 compression and PR #52 communications IndexedDB merged into main.
 - [x] Main `b26957f2` architecture checks and browser smoke CI completed successfully (runs `46931540749` and `46931540741`).

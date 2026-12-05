@@ -96,6 +96,10 @@
 - Scope: established thirteen keys only; this is still a source-text rule, not AST or runtime security. Event attributes, aliases, computed keys, dynamic JS and privileged backup coordination require separate evidence and tests.
 - Status: adopted via #62; current owner map subsequently expanded via #63/#64. Rollback is revert of checker/fixture/doc commit; no persisted data migration.
 
+## Calendar field compatibility
+
+日历装饰编辑只覆盖表单字段。保留既有清空行为和明确删除操作，沿用两个页面共用的 runtime。
+
 ## Calendar common core extraction (adopted #63)
 - Decision: extract the two byte-identical inline calendar cores unchanged into one domain runtime. Preserve distinct entrypoints, markup, CSS, photo-storage and photo-contrast behavior; no product convergence.
 - Consequence: no storage/schema/global or adapter changes. Enforce canonical runtime reference and three core key literals/owners with fixtures. Test inter-entrypoint event creation/editing and existing photo/storage contracts. Revert candidate to restore previous exact inline scripts if necessary.

@@ -18,7 +18,7 @@ test('both calendar entrypoints load one shared runtime and exchange edits throu
   await page.goto('/calendar.html');
   await page.evaluate(()=>{
     localStorage.setItem('schedule.calendar.v1','[]');
-    localStorage.setItem('schedule.calendar.preferences.v1',JSON.stringify({version:1,caption:'Shared calendar',manualDate:'2024-02-29',decorations:{},futureField:'keep'}));
+    localStorage.setItem('schedule.calendar.preferences.v1',JSON.stringify({version:1,caption:'Shared calendar',manualDate:'2024-02-29',decorations:{'2024-02-29':{note:'old',future:{value:42}}},futureField:'keep'}));
   });
   await page.reload();
   const ready=async()=>{
@@ -35,8 +35,16 @@ test('both calendar entrypoints load one shared runtime and exchange edits throu
   const before=await read();
   expect(before).toHaveLength(1);
   expect(before[0]).toMatchObject({date:'2024-02-29',title:'Shared event',note:'Original note'});
+  before[0].future={nested:['keep']};
+  await page.evaluate(events=>localStorage.setItem('schedule.calendar.v1',JSON.stringify(events)),before);
   await page.goto('/calendar-snow.html');
   await ready();
+  await page.locator('#decorateBtn').click();
+  await page.locator('#decorationNote').fill('edited');
+  await page.locator('#saveDecorationBtn').click();
+  await expect(page.locator('#decorationWrap')).toBeHidden();
+  const decoration=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('schedule.calendar.preferences.v1')).decorations['2024-02-29']);
+  expect(await decoration()).toMatchObject({note:'edited',future:{value:42}});
   await expect(page.locator('#eventList')).toContainText('Shared event');
   await expect(page.locator('#bgPick')).toHaveCount(0);
   await page.locator('#eventList .edit').click();
@@ -49,6 +57,10 @@ test('both calendar entrypoints load one shared runtime and exchange edits throu
   await ready();
   await expect(page.locator('#eventList')).toContainText('Edited in snow');
   await expect(page.locator('#bgPick')).toBeAttached();
+  await page.locator('#decorateBtn').click();
+  await page.locator('#clearDecorationBtn').click();
+  await expect(page.locator('#decorationWrap')).toBeHidden();
+  expect(await decoration()).toBeUndefined();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('schedule.calendar.preferences.v1')).futureField)).toBe('keep');
 });
 
