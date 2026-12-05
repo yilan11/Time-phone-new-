@@ -1,0 +1,28 @@
+html.snow-boot #home {
+  overflow: hidden !important;
+  touch-action: none !important;
+}
+
+html.snow-boot #home > *,
+html.snow-boot #home > * * {
+  visibility: hidden !important;
+}
+
+html.snow-boot #home::after {
+  content: "正在加载…";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  color: #8a9aab;
+  font-size: 13px;
+  letter-spacing: .2em;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+html.snow-boot.snow-boot-slow #home::after {
+  content: "网络较慢，仍在加载…可刷新重试";
+}

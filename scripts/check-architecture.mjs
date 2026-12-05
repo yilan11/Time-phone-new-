@@ -89,6 +89,7 @@ const owners = new Map([
   ['little-phone-beauty-v1', 'theme.js'],
   ['snowfall-statusbar-v1', 'settings.js'],
   ['little-phone-api-v1', 'app.js'],
+  ['snowfall-reply-mode-v1', 'modules/reply-stream/index.js'],
   [timetableKey, 'schedule.js'],
   ...['schedule.calendar.v1','schedule.calendar.preferences.v1','schedule.reminded.date'].map(key => [key, calendarRuntime]),
   ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
@@ -97,8 +98,8 @@ const owners = new Map([
 // data-flow analysis. Keep unrelated APIs (e.g. main API rollback) independent.
 const calendarRecordConsumers = new Set([calendarContract, calendarRuntime, 'settings.js']);
 const calendarPhotoConsumers = new Set([calendarPhotoStore, 'calendar.html', 'settings.js']);
-const photoUICalls = [["readRaw"],["validBlob","b"],["save","blob"],["clear"]];
-const photoBackupCalls = [["readRaw"],["validBlob","photo"],["save","photoBlob"],["clear"],["restoreRawForRollback","photoBefore"]];
+const photoUICalls = ["readRaw", "validBlob", "save", "clear"];
+const photoBackupCalls = [...photoUICalls, "restoreRawForRollback"];
 // Limited lexical token scan for the registered shapes below. Comments and text
 // literals cannot act as code tokens; this is not a JS parser or scope analysis.
 function calendarTokens(source) {
@@ -193,7 +194,13 @@ function photoReceivers(tokens) {
 }
 function hasPhotoStoreCalls(tokens, expected) {
   const members=photoReceivers(tokens);
-  return expected.every(([name,...args])=>members.some(member=>member.name===name&&matchesAt(tokens,member.end,['(',...args,')'])));
+  return expected.every(name => members.some(({ name: method, end }) => {
+    if (name !== method || tokens[end] !== '(') return false;
+    if (name === 'readRaw' || name === 'clear') return tokens[end + 1] === ')';
+    const arg = tokens[end + 1];
+    return tokens[end + 2] === ')' && /^[a-zA-Z_$][\w$]*$/.test(arg)
+      && !['null', 'undefined', 'true', 'false', 'NaN', 'Infinity'].includes(arg);
+  }));
 }
 function hasRootShape(tokens,shape) {
   return tokens.some((_,i)=>rootAt(tokens,i)&&matchesAt(tokens,i,shape));
@@ -221,9 +228,48 @@ function backupValidationSite(tokens,key,method,arg,provider='snowfallCalendarRe
     return member?.name===method&&matchesAt(tokens,member.end,['(',...(Array.isArray(arg)?arg:[arg]),')',')',';']);
   });
 }
+// The shell and CI consume the same non-executable JSON registration list.
+const appRegistry = new Set();
+const shellHTML = textOf('index.html').replace(/<!--[\s\S]*?-->/g, '');
+const registries = [...shellHTML.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+  .filter(match => attributes(match[1]).get('id') === 'publicAppRecords');
+try {
+  if (registries.length !== 1 || attributes(registries[0][1]).get('type') !== 'application/json') {
+    throw Error('expected one application/json registry');
+  }
+  const entries = JSON.parse(registries[0][2]);
+  if (!Array.isArray(entries)) throw Error('expected key and validator pairs');
+  for (const [key, validator] of entries) {
+    if (!/^snowfall-app-[a-z0-9]+(?:-[a-z0-9]+)*-v[1-9]\d*$/.test(key) || appRegistry.has(key)
+        || typeof validator !== 'string' || !validator) throw Error('invalid or duplicate app key: '+key);
+    appRegistry.add(key);
+  }
+} catch (error) {
+  errors.push('invalid publicAppRecords registry: '+error.message);
+}
+const inventoryPath='docs/architecture/STORAGE_SCHEMA_INVENTORY.md';
+const inventory=paths.has(inventoryPath) ? textOf(inventoryPath) : '';
+for (const key of appRegistry) {
+  if (!inventory.includes('`'+key+'`')) errors.push('missing app storage inventory: '+key);
+}
+const smokePath='tests/browser/shell-smoke.spec.js';
+const smokeTokens=calendarTokens(paths.has(smokePath) ? textOf(smokePath) : '');
+function checkAppFrame(value) {
+  let target;
+  try { target=localTarget(value,'index.html'); } catch { return; }
+  if (!target?.startsWith('apps/') || !target.endsWith('.html')) return;
+  if (!/[?&]v=[^&#]+/.test(value.split('#')[0])) errors.push('missing iframe version: '+target);
+  if (!smokeTokens.some((_,i)=>matchesAt(smokeTokens,i,['path',':','string:/'+target]))) errors.push('missing standalone smoke page: '+target);
+}
 function checkSourceContracts(source, from) {
   if (/^(?:tests|scripts|vendor|mcp-proxy)\//.test(from)) return;
   const tokens = calendarTokens(source);
+  for (const token of new Set(tokens)) {
+    if (!/^string:snowfall-app-/i.test(token)) continue;
+    const key=token.slice(7);
+    if (!appRegistry.has(key)) errors.push('unregistered app backup key: '+key+' in '+from);
+    if (!inventory.includes('`'+key+'`')) errors.push('missing app storage inventory: '+key);
+  }
   if (!calendarRecordConsumers.has(from) && hasGlobal(tokens,'snowfallCalendarRecord')) {
     errors.push('calendar record API reference outside registered consumers: ' + from);
   }
@@ -315,6 +361,7 @@ for (const file of files) {
     for (const name of resourceAttrs[tag] || []) {
       if (!attrs.has(name)) continue;
       const value = attrs.get(name);
+      if (from==='index.html' && tag==='iframe' && name==='src') checkAppFrame(value);
       checkRef(value, 'HTML ' + tag + ' ' + name, from);
       htmlRefCount++;
       if (tag === 'script' && name === 'src') {
@@ -409,6 +456,9 @@ for (const consumer of consumers) {
 }
 const ordered = (before, after) => shellScripts.indexOf(before) >= 0 && shellScripts.indexOf(after) > shellScripts.indexOf(before);
 for (const [before, after] of [
+  ['modules/reply-stream/wire.js', 'modules/reply-jobs/index.js'],
+  ['modules/reply-jobs/index.js', 'modules/reply-stream/index.js'],
+  ['modules/reply-stream/index.js', 'app.js'],
   ['comm-idb.js', 'app.js'], ['app.js', 'comm-read-contract.js'],
   ['desktop-widgets.js', 'desktop.js'], ['widgets-ins.js', 'desktop.js'],
   ['schedule-widget.js', 'desktop.js'], ['theme.js', 'theme-parts.js'],

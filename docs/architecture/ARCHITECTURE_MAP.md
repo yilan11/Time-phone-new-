@@ -4,7 +4,7 @@ Original baseline: `fix/first-round-bugfix-2026-11-29` / `b708386`. Reconciled m
 
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
-- Main script order: `kk-knowledge`, `apps/schedule/record`, `apps/calendar/record`, `apps/calendar/photo-store`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `schedule-widget`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
+- Main script order: `kk-knowledge`, `apps/schedule/record`, `apps/calendar/record`, `apps/calendar/photo-store`, `apps/tarot/record`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `schedule-widget`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
 - Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `schedule.html`, `widgets/*.html`.
 - `mcp-proxy/` is a separate Node >=18 service.
 
@@ -18,7 +18,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | Settings/backup/logging | `settings.js` |
 | MCP/knowledge | `mcp.js`, `kk-knowledge.js` |
 | Standalone calendar | `apps/calendar/runtime.js` shared core; `apps/calendar/record.js` canonical pure record contract; `apps/calendar/photo-store.js` photo IndexedDB owner; `calendar.html`, `calendar-snow.html` distinct entrypoints; photo UI/contrast stays in `calendar.html` |
-| Standalone tarot/theater/notes | `tarot.html`, `theater.html`, `notes-demo.*` |
+| Standalone tarot/theater/notes | `tarot.html` and shared `apps/tarot/record.js`, `theater.html`, `notes-demo.*` |
 | Standalone timetable | `schedule.html`, `schedule.js`, `schedule.css`, `apps/schedule/record.js` (shared record contract); `schedule-widget.js` is a read-only desktop consumer |
 | Standalone widgets | `widgets/*.html` and `widgets/index.html` preview; `widgets/photo-widget-runtime.js` owns shared pw/pl/dc behavior |
 | Shared document parsing | `docx-reader.js` |
@@ -67,3 +67,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 Resolved 2026-12-02 (branch `cleanup/duplicate-images-2026-12-02`): the nine unreferenced root-level copies and the unused `snowfall-assets/blue-panel-avatar.png` were deleted; all code references already pointed at `snowfall-assets/`. `scripts/check-architecture.mjs` now fails on byte-identical images and on missing local image references.
 
 The original baseline passed individual JS syntax checks. Current main has Playwright browser tests and two CI workflows; there is still no root package/build/lint configuration. See PROGRESS.md for commit-specific CI evidence. Do not change communications behavior, persisted schemas, API payloads, backup formats or global contracts without compatibility tests. Architecture-only changes may enter main through an explicitly authorized and validated PR.
+
+### #53 测试候选模块
+
+主壳的慢网启动归 modules/desktop-boot，浏览器返回归 modules/history-nav，流式偏好与直连归 modules/reply-stream，待取回列表和断线恢复归 modules/reply-jobs。app.js 继续拥有通讯写入。cloud-functions/api/reply-job.js 把 EdgeOne Blob 接到同目录树内的任务核心。公开接口、依赖顺序和回滚见 ADR-0006。

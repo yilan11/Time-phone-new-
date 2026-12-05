@@ -105,7 +105,7 @@ function build(){
  <h3>API</h3><div class="set-group">${row('text','文字 API','',`<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>`)}${row('sub','副文字 API','',`<svg viewBox="0 0 24 24"><path d="M5 7h10M5 12h14M5 17h8"/><path d="M17 15.5l2 2 3.5-4"/></svg>`)}${row('image','图像 API','',`<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.5-4 3 2.5L16 12l3.5 3.5"/></svg>`)}${row('voice','语音 API','',`<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>`)}</div>
  <h3>显示</h3><div class="set-group">${row('time','时间','',`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`)}${row('statusbar','顶部状态栏','',`<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M9 6h6"/></svg>`)}</div>
  <h3>数据</h3><div class="set-group">${row('data','备份导入与导出','',`<svg viewBox="0 0 24 24"><path d="M8 4v14M4.5 14.5L8 18l3.5-3.5M16 20V6M12.5 9.5L16 6l3.5 3.5"/></svg>`)}</div>
- <h3>其他</h3><div class="set-group">${row('log','报错日志','',`<svg viewBox="0 0 24 24"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 16.8v.2"/></svg>`)}${row('mcp','MCP 工具','让角色查天气、点瑞幸',`<svg viewBox="0 0 24 24"><path d="M9 4v4M15 4v4M7 8h10v3a5 5 0 01-10 0zM12 16v4"/></svg>`)}</div>
+ <h3>其他</h3><div class="set-group" id="setOtherGroup">${row('log','报错日志','',`<svg viewBox="0 0 24 24"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 16.8v.2"/></svg>`)}${row('mcp','MCP 工具','让角色查天气、点瑞幸',`<svg viewBox="0 0 24 24"><path d="M9 4v4M15 4v4M7 8h10v3a5 5 0 01-10 0zM12 16v4"/></svg>`)}</div>
  <p class="hint set-ver">雪落机 1.0</p>
 </section>
 <section class="set-view scroll" data-v="profile" hidden>
@@ -156,7 +156,7 @@ function build(){
  <p class="hint" id="setLogStatus"></p><div id="setLogList" class="set-log"></div>
 </section>
 <section class="set-view scroll" data-v="mcp" hidden><div id="setMcpHost"></div></section>`;
- old.after(wrap);old.hidden=true;old.classList.add('set-old');const storageWarning=el('p','hint');storageWarning.id='settingsStorageWarning';storageWarning.setAttribute('role','alert');storageWarning.hidden=true;wrap.querySelector('[data-v="main"]').prepend(storageWarning);
+ old.after(wrap);document.dispatchEvent(new Event('snowfall-settings-built'));old.hidden=true;old.classList.add('set-old');const storageWarning=el('p','hint');storageWarning.id='settingsStorageWarning';storageWarning.setAttribute('role','alert');storageWarning.hidden=true;wrap.querySelector('[data-v="main"]').prepend(storageWarning);
  // 文字 API：搬入原表单，加上供应商、拉取模型、预设、测试
  const form=$('apiForm');const host=$('setTextHost');host.append(form);
  const st=$('apiStatus');
@@ -289,7 +289,17 @@ function build(){
   if(!backupRecord(v.widgets))return false;
   return Object.entries(v.widgets).every(([id,w])=>id.startsWith('widget:')&&backupRecord(w)&&typeof w.typeId==='string'&&w.typeId.length>0&&Number.isInteger(w.w)&&w.w>=1&&w.w<=4&&Number.isInteger(w.h)&&w.h>=1&&w.h<=6&&typeof w.removed==='boolean'&&position(w,false)&&(w.settings===undefined||backupRecord(w.settings)));
  }
+ // Only reviewed, credential-free app records may enter a keyless backup.
+ const publicAppRecords = new Map(JSON.parse($('publicAppRecords').textContent));
+ const appValidators = {
+   timetable: value => Boolean(window.snowfallTimetableRecord?.validRecord(value)),
+   notes: value => backupRecord(value)
+     && (value.title === undefined || typeof value.title === 'string')
+     && (value.body === undefined || typeof value.body === 'string')
+     && (value.savedAt === undefined || Number.isFinite(value.savedAt))
+ };
  function validBackupJSON(k,v){
+  if(k==='snowfall-reply-mode-v1')return Boolean(window.snowReply?.validRecord(v));
   if(k.startsWith('tarot_')&&v===null)return true;
   if(k===LOG_KEY||Object.values(CFG_KEY).includes(k)||k===PRESET_KEY||k===PROVIDER_KEY||k===TIME_KEY||k===STATUS_KEY)return validStored(k,v);
   if(k==='little-phone-api-v1')return backupRecord(v)&&(v.enabled===undefined||typeof v.enabled==='boolean')&&['base','model','key'].every(x=>v[x]===undefined||typeof v[x]==='string')&&(v.remember===undefined||typeof v.remember==='boolean');
@@ -310,14 +320,16 @@ function build(){
   if(k==='snowfall-encounter-parts-v1')return Boolean(window.snowThemeParts?.validRecord(k,v));
   if(k==='schedule.calendar.v1')return Boolean(window.snowfallCalendarRecord?.validEvents(v));
   if(k==='schedule.calendar.preferences.v1')return Boolean(window.snowfallCalendarRecord?.validPrefs(v));
-  if(k==='tarot_history_v1')return Array.isArray(v)&&v.length<=30&&v.every(x=>backupRecord(x)&&Number.isFinite(x.ts)&&typeof x.spread==='string'&&typeof x.q==='string'&&Array.isArray(x.cards)&&x.cards.length<=12&&x.cards.every(c=>backupRecord(c)&&typeof c.key==='string'&&typeof c.pos==='string'&&typeof c.rev==='boolean'));
-  if(k==='tarot_daily_v1')return backupRecord(v)&&typeof v.date==='string'&&typeof v.key==='string'&&typeof v.rev==='boolean';
-  if(k==='tarot_flip_v1')return v==='manual'||v==='auto';
-  if(k==='tarot_spreads_v1')return Array.isArray(v)&&v.length<=50&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.positions)&&x.positions.length>=1&&x.positions.length<=12&&x.positions.every(p=>typeof p==='string'&&p.length>0));
-  if(k==='tarot_interp_v1')return backupRecord(v)&&(v.mode===undefined||['standard','custom','char'].includes(v.mode))&&(v.name===undefined||typeof v.name==='string')&&(v.persona===undefined||typeof v.persona==='string')&&(v.charVer===undefined||['serious','fun'].includes(v.charVer))&&(v.charStyle===undefined||typeof v.charStyle==='string');
+  if (k.startsWith('tarot_')) {
+    const tarot = window.snowfallTarotRecord;
+    if (!tarot) return false;
+    if (tarot.keys.includes(k)) return tarot.validRecord(k, v);
+  }
   if(k==='rain_theater_studio_v1')return backupRecord(v)&&['files','categories','history','running','kkChats'].every(x=>v[x]===undefined||Array.isArray(v[x]));
-  if(k==='snowfall-app-timetable-v1')return Boolean(window.snowfallTimetableRecord?.validRecord(v));
-  if(k==='snowfall-app-notes-demo-v1')return backupRecord(v)&&(v.title===undefined||typeof v.title==='string')&&(v.body===undefined||typeof v.body==='string')&&(v.savedAt===undefined||Number.isFinite(v.savedAt));
+  if (publicAppRecords.has(k)) {
+    const name = publicAppRecords.get(k);
+    return Object.hasOwn(appValidators, name) && appValidators[name](v);
+  }
   if(k==='snowfall-desktop-layout-v3'||k==='snowfall-desktop-layout-v4')return validBackupLayout(v);
   if(k==='little-phone-beauty-v1')return Boolean(window.snowfallTheme?.validRecord(v));
   if(k==='little-phone-communications-v1'||k==='little-phone-demo-v1'||k==='little-phone-encounter-v1')return backupRecord(v)||Array.isArray(v);
@@ -338,12 +350,54 @@ function build(){
  function strip(k,v){try{const o=JSON.parse(v);if(API_SECRET_KEYS.has(k)){o.key='';if(k==='little-phone-api-v1')o.remember=false}if(k===PRESET_KEY)Object.values(o).forEach(l=>Array.isArray(l)&&l.forEach(x=>{if(x)x.key=''}));if(/mcp-v1$/.test(k))(o.servers||[]).forEach(x=>{x.token='';x.url=String(x.url||'').replace(/([?&](?:key|token|api[_-]?key|access_token)=)[^&]*/ig,'$1')});if(/music-v1$/.test(k))o.cookie='';return JSON.stringify(o)}catch{if(SECRET.test(k)||/music-v1$/.test(k))throw new Error('检测到无法解析的密钥数据。为避免静默丢失，请勾选「包含密钥」后再导出；备份文件含密钥，请妥善保管。');return v}}
  function preserveSecrets(k,v){const raw=localStorage.getItem(k);if(!raw)return v;try{const o=JSON.parse(v),c=JSON.parse(raw);if(API_SECRET_KEYS.has(k)){if(c.key){o.key=c.key;if(k==='little-phone-api-v1')o.remember=c.remember}}else if(k===PRESET_KEY){Object.values(o).forEach(list=>Array.isArray(list)&&list.forEach(x=>{const old=Object.values(c).flat().find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old&&old.key)x.key=old.key}))}else if(/mcp-v1$/.test(k)){(o.servers||[]).forEach(x=>{const old=(c.servers||[]).find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old){if(old.token)x.token=old.token;if(old.url&&/[?&](?:key|token|api[_-]?key|access_token)=/i.test(old.url))x.url=old.url}})}else if(/music-v1$/.test(k)&&c.cookie)o.cookie=c.cookie;return JSON.stringify(o)}catch{return v}}
 
- $('setExport').addEventListener('click',async()=>{try{const inc=$('setIncKeys').checked,data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!OURS.test(k)||k===LOG_KEY)continue;let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)))v=strip(k,v);data[k]=v}
-  const commStore=window.snowfallCommStore;if(commStore&&typeof commStore.exportRaw==='function')data['little-phone-communications-v1']=await commStore.exportRaw();
-  const {present:hasStoredPhoto,value:photo}=await calendarPhotoStore.readRaw();if(hasStoredPhoto&&!calendarPhotoStore.validBlob(photo))throw new Error('日历背景图片数据无法识别或超过 20 MB，未导出不完整备份。');const calendarPhoto=photo?{type:photo.type,dataUrl:await blobToDataUrl(photo)}:null;
-  const out={app:'雪落机',version:1,exportedAt:new Date().toISOString(),includesKeys:inc,data,calendarPhoto};const blob=new Blob([JSON.stringify(out)],{type:'application/json'});const a=el('a');a.href=URL.createObjectURL(blob);const d=new Date();a.download='雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
-  $('setDataStatus').textContent='已导出 '+Object.keys(data).length+' 项本地数据'+(photo?'及 1 张日历图片':'')+'，大小约 '+Math.ceil(blob.size/1024)+' KB。文件在手机的「下载」里。'+(inc?'里面有密钥，别发给别人。':'')}catch(err){$('setDataStatus').textContent='导出失败：'+err.message;addLog('导出',err.message)}});
- $('setImport').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j||j.app!=='雪落机'||j.version!==1||!j.data||typeof j.data!=='object'||Array.isArray(j.data)||typeof j.includesKeys!=='boolean')throw new Error('备份文件结构无效或版本不受支持。');
+ function collectLocalRecords(inc) {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+   const k = localStorage.key(i);
+   if (!OURS.test(k) || k === LOG_KEY) continue;
+   const raw=localStorage.getItem(k);
+   const appKey=/^snowfall-app-/i.test(k);
+   if(appKey&&!validBackupEntry(k,raw))throw new Error('应用数据无法通过恢复校验，未生成备份：'+k);
+   const secret=SECRET.test(k);
+   const canStrip=API_SECRET_KEYS.has(k)||k===PRESET_KEY||k==='snowfall-mcp-v1'||k==='snowfall-music-v1';
+   if(!inc&&((appKey&&!publicAppRecords.has(k))||(secret&&!canStrip))){
+    throw new Error('未登记脱敏规则，已停止导出：'+k+'。如需完整备份，请勾选「包含密钥」并妥善保管。');
+   }
+   data[k]=!inc&&secret?strip(k,raw):raw;
+  }
+  return data;
+ }
+
+ async function exportBackup() {
+  const inc = $('setIncKeys').checked;
+  const data = collectLocalRecords(inc);
+  const commStore = window.snowfallCommStore;
+  if (typeof commStore?.exportRaw === 'function') {
+   data['little-phone-communications-v1'] = await commStore.exportRaw();
+  }
+  const { present, value: photo } = await calendarPhotoStore.readRaw();
+  if (present && !calendarPhotoStore.validBlob(photo)) {
+   throw new Error('日历背景图片数据无法识别或超过 20 MB，未导出不完整备份。');
+  }
+  const calendarPhoto = photo ? { type: photo.type, dataUrl: await blobToDataUrl(photo) } : null;
+  const out = { app:'雪落机', version:1, exportedAt:new Date().toISOString(), includesKeys:inc, data, calendarPhoto };
+  const blob = new Blob([JSON.stringify(out)], { type:'application/json' });
+  const a = el('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  a.download = '雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  $('setDataStatus').textContent = '已导出 '+Object.keys(data).length+' 项本地数据'
+   +(photo?'及 1 张日历图片':'')+'，大小约 '+Math.ceil(blob.size/1024)+' KB。文件在手机的「下载」里。'
+   +(inc?'里面有密钥，别发给别人。':'');
+ }
+
+ function inspectBackup(j) {
+  if (!j || j.app !== '雪落机' || j.version !== 1 || !backupRecord(j.data) || typeof j.includesKeys !== 'boolean') {
+   throw new Error('备份文件结构无效或版本不受支持。');
+  }
   if(Object.keys(j.data).some(k=>OURS.test(k)&&typeof j.data[k]!=='string'))throw new Error('备份中存在损坏的数据项。');
   const hasPhoto=Object.prototype.hasOwnProperty.call(j,'calendarPhoto');if(hasPhoto&&j.calendarPhoto!==null&&(!j.calendarPhoto||typeof j.calendarPhoto!=='object'||!['image/webp','image/jpeg','image/png'].includes(j.calendarPhoto.type)||typeof j.calendarPhoto.dataUrl!=='string'))throw new Error('日历图片备份结构无效。');
   const photoBlob=hasPhoto&&j.calendarPhoto?dataUrlToBlob(j.calendarPhoto):null;
@@ -352,6 +406,11 @@ function build(){
   const invalidKeys=keys.filter(k=>!validBackupEntry(k,j.data[k]));
   if(invalidKeys.length)throw new Error('备份数据项结构无效，未执行任何写入：'+invalidKeys.join('、'));
   if(!keys.length&&!hasPhoto)throw new Error('备份里没有内容。');
+  return { keys, hasPhoto, photoBlob };
+ }
+
+ async function restoreBackup(j) {
+  const { keys, hasPhoto, photoBlob } = inspectBackup(j);
   if(!confirm('导入会用备份覆盖这台手机上的 '+keys.length+' 项内容'+(hasPhoto?'及日历背景图片':'')+'（导出时间 '+(j.exportedAt||'未知').slice(0,10)+'）。确定吗？'))return;
   // Snapshot all destinations before the first write; compensate if either storage write fails.
   const updates=keys.map(k=>({key:k,value:!j.includesKeys&&(SECRET.test(k)||/music-v1$/.test(k))?preserveSecrets(k,j.data[k]):j.data[k]}));
@@ -362,15 +421,79 @@ function build(){
    before.set(commKey,await commStore.exportRaw());
   }
   const photoBefore=hasPhoto?await calendarPhotoStore.readRaw():undefined,written=[];
-  try{for(const item of updates){if(item.key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRaw!=='function'||!owner.restoreRaw(item.value))throw new Error('主文字 API 配置恢复失败')}else if(item.key===commKey){
-   // 全量写入可能已成功，而快照写入失败；也要回滚本次尝试。
-   written.push(item.key);
-   if(!await commStore.restoreRaw(item.value))throw new Error('通讯数据恢复失败');
-   continue;
-  }else localStorage.setItem(item.key,item.value);written.push(item.key)}if(hasPhoto){if(photoBlob===null)await calendarPhotoStore.clear();else await calendarPhotoStore.save(photoBlob)}}
-  catch(writeError){const rollbackFailed=[];for(let i=written.length-1;i>=0;i--){const key=written[i],previous=before.get(key);try{if(key==='little-phone-api-v1'){const owner=window.snowfallApiConfig;if(!owner||typeof owner.restoreRawForRollback!=='function'||!owner.restoreRawForRollback(previous))throw new Error('主文字 API 配置回滚失败')}else if(key===commKey){if(previous===null)localStorage.removeItem(key);else if(!await commStore.restoreRaw(previous))throw new Error('通讯数据回滚失败')}else if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{rollbackFailed.push(key)}}if(hasPhoto){try{await calendarPhotoStore.restoreRawForRollback(photoBefore)}catch{rollbackFailed.push('日历背景图片')}}if(rollbackFailed.length)throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请保留原备份并先导出当前状态。原始错误：'+writeError.message);throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message)}
-  alert('导入完成，马上刷新。');location.reload()}catch(err){$('setDataStatus').textContent='导入失败：'+(err instanceof SyntaxError?'文件已损坏或不是 JSON。':err.message);addLog('导入',err.message)}});
- 
+  try {
+   for (const item of updates) {
+    if (item.key === 'little-phone-api-v1') {
+     const owner = window.snowfallApiConfig;
+     if (typeof owner?.restoreRaw !== 'function' || !owner.restoreRaw(item.value)) {
+      throw new Error('主文字 API 配置恢复失败');
+     }
+    } else if (item.key === commKey) {
+     // 全量写入可能已成功，而快照写入失败。也要回滚本次尝试。
+     written.push(item.key);
+     if (!await commStore.restoreRaw(item.value)) throw new Error('通讯数据恢复失败');
+     continue;
+    } else {
+     localStorage.setItem(item.key, item.value);
+    }
+    written.push(item.key);
+   }
+   if (hasPhoto) {
+    if (photoBlob === null) await calendarPhotoStore.clear();
+    else await calendarPhotoStore.save(photoBlob);
+   }
+  } catch (writeError) {
+   const rollbackFailed = [];
+   for (const key of written.reverse()) {
+    const previous = before.get(key);
+    try {
+     if (key === 'little-phone-api-v1') {
+      const owner = window.snowfallApiConfig;
+      if (typeof owner?.restoreRawForRollback !== 'function' || !owner.restoreRawForRollback(previous)) {
+       throw new Error('主文字 API 配置回滚失败');
+      }
+     } else if (previous === null) {
+      localStorage.removeItem(key);
+     } else if (key === commKey) {
+      if (!await commStore.restoreRaw(previous)) throw new Error('通讯数据回滚失败');
+     } else {
+      localStorage.setItem(key, previous);
+     }
+    } catch {
+     rollbackFailed.push(key);
+    }
+   }
+   if (hasPhoto) {
+    try { await calendarPhotoStore.restoreRawForRollback(photoBefore); }
+    catch { rollbackFailed.push('日历背景图片'); }
+   }
+   if (rollbackFailed.length) {
+    throw new Error('导入中断；自动恢复时以下项目失败：'+rollbackFailed.join('、')+'。请保留原备份并先导出当前状态。原始错误：'+writeError.message);
+   }
+   throw new Error('导入中断，已恢复导入前的数据。原始错误：'+writeError.message);
+  }
+  alert('导入完成，马上刷新。');
+  location.reload();
+ }
+
+ $('setExport').addEventListener('click', async () => {
+  try { await exportBackup(); }
+  catch (err) {
+   $('setDataStatus').textContent = '导出失败：'+err.message;
+   addLog('导出', err.message);
+  }
+ });
+ $('setImport').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  try { await restoreBackup(JSON.parse(await file.text())); }
+  catch (err) {
+   $('setDataStatus').textContent = '导入失败：'+(err instanceof SyntaxError?'文件已损坏或不是 JSON。':err.message);
+   addLog('导入', err.message);
+  }
+ });
+
 /* ---------- 报错日志 ---------- */
  function renderLog(){const box=$('setLogList');box.replaceChildren();const list=readLog().slice().reverse();$('setLogStatus').textContent=list.length?'共 '+list.length+' 条，最新的在上面。最多保留 200 条。':'还没有报错记录。';
   list.forEach(x=>{const d=el('div','set-log-item');d.append(el('small','',new Date(x.t).toLocaleString('zh-CN',{hour12:false})+' · '+x.kind),el('div','',x.text));box.append(d)})}

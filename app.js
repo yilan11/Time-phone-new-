@@ -216,9 +216,13 @@ if(window.snowMcp&&window.snowMcp.active()){
 try{reply=await window.snowMcp.chat({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,onStatus:t=>{$('apiStatus').textContent=t;$('chatStatus').textContent=t}})}
 catch(err){if(err.status)throw new Error(err.message+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||''));throw err}
 }else{
-const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiConfig.key},body:JSON.stringify({model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],stream:false}),signal:controller.signal,credentials:'omit',redirect:'error'});
-if(!response.ok)throw new Error('接口返回 HTTP '+response.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[response.status]||'请检查服务商状态。'));
-const data=await response.json();reply=data?.choices?.[0]?.message?.content;
+// Partial replies are display-only. Persist the completed message once.
+let live=null;const dropLive=()=>{if(live){live.remove();live=null}};
+const onDelta=t=>{if(chatContact()!==contact||state.messages!==messages)return;clearTimeout(timer);timer=setTimeout(()=>controller.abort(),60000);const box=$('messages');if(!box)return;if(!live||!live.isConnected){live=el('div','bubble streaming');box.append(live)}live.textContent=t;box.scrollTop=box.scrollHeight};
+const onStatus=t=>{$('apiStatus').textContent=t;if($('chatStatus'))$('chatStatus').textContent=t};
+try{reply=await window.snowReply.complete({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,contactId:roleId,replace,onDelta,onStatus})}
+catch(err){dropLive();if(err?.background){onStatus(err.message);return}if(err&&err.status)throw new Error('接口返回 HTTP '+err.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||'请检查服务商状态。'));throw err}
+dropLive();if(reply===null){apiStatus('AI 回复成功。');return}
 }
 if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
 if(saveReply(reply.trim())){
@@ -652,6 +656,39 @@ $('chat').querySelector('header b').textContent='kk小助手';$('chatInput').pla
 
 $('chatEditRole').onclick=()=>commEditRole(comm.contacts.find(c=>c.id===activeContact));
 $('contactAvatarClear').onclick=()=>{contactAvatarData='';contactAvatarShow()};
+
+// Background jobs acknowledge delivery only after the communications owner saves the reply.
+window.snowfallCommReply=Object.freeze({
+ notice:apiStatus,
+ async deliver(contactId,text,createdAt){
+  if(typeof text!=='string'||!text.trim()||!Number.isFinite(createdAt))return 'retry';
+  await window.snowfallCommStore.ready;
+  if(commStorageUnreadable||commPersistenceBlocked||commRestoring)return 'retry';
+  const contact=comm.contacts.find(item=>item.id===contactId);
+  if(!contact)return 'missing';
+  const body=text.trim();
+  // A retry after chat persistence but before pending-job cleanup reuses the original timestamp.
+  if(contact.messages.some(m=>!m.mine&&m.time===createdAt&&m.text===body))return 'saved';
+  const entry={mine:false,text:body,time:createdAt};
+  const oldUnread=contact.unread;
+  contact.messages.push(entry);
+  if(contactId!==activeContact||!document.querySelector('#chat.active'))contact.unread=true;
+  if(!commPersist()){
+   contact.messages.pop();
+   contact.unread=oldUnread;
+   return 'retry';
+  }
+  if(commIDBMode){
+   commFlushFull();
+   await commWriteTail;
+   if(commPersistenceBlocked)return 'retry';
+  }
+  if(contact.messages===state.messages){save();renderMessages()}
+  renderComm();
+  try{window.snowMemory?.after(contactId,'通讯',contact.messages)}catch(e){console.warn(e)}
+  return 'saved';
+ }
+});
 
 // 给小剧场等内嵌 App 读取接口配置与通讯角色（同源 iframe）。
 window.snowApi=()=>apiConfig;

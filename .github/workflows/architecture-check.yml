@@ -16,3 +16,6 @@ jobs:
 
       - name: Verify architecture checker regression fixtures
         run: node --test tests/architecture/check-architecture.test.mjs
+
+      - name: Run reply job unit tests
+        run: node --test tests/unit/*.test.mjs
