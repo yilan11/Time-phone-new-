@@ -18,6 +18,7 @@ DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 REQUIRED = {"index.html", "edgeone.json", "cloud-functions/api/reply-job.js",
             "cloud-functions/_lib/reply-job-core.js", "cloud-functions/package.json"}
 OVERLAY = {"middleware.js", "edgeone.json"}
+BLOB_SDK = "cloud-functions/node_modules/@edgeone/pages-blob/"
 
 
 def digest(data):
@@ -75,7 +76,7 @@ def load_source(repo, commit):
     return out
 
 
-def read_approved_overlay(path, expected):
+def read_approved_overlay(path, expected, retain_blob_sdk=False):
     require(DIGEST.fullmatch(expected), "approved ZIP SHA256 required")
     # Hash the exact bytes that will be read, rather than reopening a mutable path.
     require(path.stat().st_size <= MAX_TOTAL, "approved ZIP too large")
@@ -87,15 +88,22 @@ def read_approved_overlay(path, expected):
         require(len(names) == len(set(names)), "duplicate approved ZIP entries")
         require(OVERLAY <= set(names), "approved ZIP lacks gate/config")
         out = {}
-        for name in sorted(OVERLAY):
+        old_files = {info.filename for info in z.infolist() if not info.is_dir()}
+        require(all(safe_path(name) for name in old_files), "unsafe approved ZIP path")
+        retained = {name for name in old_files if name.startswith(BLOB_SDK)} if retain_blob_sdk else set()
+        if retain_blob_sdk:
+            require(BLOB_SDK + "package.json" in retained and len(retained) > 1,
+                    "approved Blob SDK package missing or incomplete")
+        total = 0
+        for name in sorted(OVERLAY | retained):
             info = z.getinfo(name)
             kind = (info.external_attr >> 16) & 0o170000
             require(kind in (0, 0o100000) and not info.is_dir() and 0 < info.file_size <= MAX_FILE,
                     "invalid approved overlay file")
+            total += info.file_size
+            require(total <= MAX_TOTAL, "approved overlay size limit")
             out[name] = z.read(info)
-        old_files = {info.filename for info in z.infolist() if not info.is_dir()}
-        require(all(safe_path(name) for name in old_files), "unsafe approved ZIP path")
-        return out, old_files
+        return out, old_files, retained
 
 
 def merged_config(source, approved):
@@ -130,20 +138,29 @@ def merged_config(source, approved):
     return (json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n").encode()
 
 
-def build(repo, commit, approved_zip, approved_hash, output, approved_removals=()):
+def build(repo, commit, approved_zip, approved_hash, output, approved_removals=(), retain_blob_sdk=False):
     require(output.suffix == ".zip", "output must be a ZIP")
     report_path = output.with_suffix(".manifest.json")
     require(not output.exists() and not report_path.exists(), "refuse to overwrite existing artifact")
     require(output.parent.is_dir(), "output directory missing")
     files = load_source(repo, commit)
-    overlay, old_files = read_approved_overlay(approved_zip, approved_hash)
-    # An old runtime-only path is not silently dropped. The maintainer must review
-    # the private prior/new inventories and name exactly the intended removals.
-    old_only = {p for p in old_files - set(files) - OVERLAY if not excluded(p)}
+    overlay, old_files, retained = read_approved_overlay(approved_zip, approved_hash, retain_blob_sdk)
+    require(not retained.intersection(files), "retained SDK conflicts with source")
+    if retained:
+        source_package = json.loads(files["cloud-functions/package.json"])
+        sdk_package = json.loads(overlay[BLOB_SDK + "package.json"])
+        pinned = source_package.get("dependencies", {}).get("@edgeone/pages-blob")
+        require(isinstance(pinned, str) and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", pinned)
+                and sdk_package.get("name") == "@edgeone/pages-blob"
+                and sdk_package.get("version") == pinned, "approved Blob SDK version/name mismatch")
+    # Exact reviewed removals remain required for every other old runtime path.
+    old_only = {p for p in old_files - set(files) - OVERLAY - retained if not excluded(p)}
     require(set(approved_removals) == old_only and len(approved_removals) == len(old_only),
             "unreviewed previous-package-only paths; compare private inventories first")
     files["middleware.js"] = overlay["middleware.js"]
     files["edgeone.json"] = merged_config(files["edgeone.json"], overlay["edgeone.json"])
+    files.update({name: overlay[name] for name in retained})
+    require(sum(map(len, files.values())) <= MAX_TOTAL, "combined package size limit")
     # Fixed ordering, timestamps, modes and uncompressed ZIP records.
     # The private manifest is separate, never served as a site asset.
     with tempfile.TemporaryDirectory(dir=output.parent) as work:
@@ -163,9 +180,11 @@ def build(repo, commit, approved_zip, approved_hash, output, approved_removals=(
                   "format": "snowfall-edgeone-zip-v1",
                   "previous_package_only_paths": sorted(old_files - set(files)),
                   "reviewed_runtime_removals": sorted(old_only),
+                  "retained_approved_blob_sdk_paths": sorted(retained),
                   "files": [{"path": name, "bytes": len(data), "sha256": digest(data),
                              "origin": "approved-overlay" if name == "middleware.js" else
-                             "merged-config" if name == "edgeone.json" else "source"}
+                             "merged-config" if name == "edgeone.json" else
+                             "approved-blob-sdk" if name in retained else "source"}
                             for name, data in sorted(files.items())]}
         # Exclusive creation protects existing files. Clean up if output/report creation fails.
         created = []
@@ -193,10 +212,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--approved-removed-path", action="append", default=[],
                         help="exact previously deployed runtime-only path explicitly reviewed for removal")
+    parser.add_argument("--retain-approved-blob-sdk", action="store_true",
+                        help="retain the complete reviewed cloud-functions Blob SDK from the hash-verified ZIP")
     args = parser.parse_args()
     try:
         result = build(args.repo, args.commit, args.approved_zip, args.approved_sha256, args.output,
-                       args.approved_removed_path)
+                       args.approved_removed_path, args.retain_approved_blob_sdk)
     except (ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile, TypeError, AttributeError) as exc:
         # Do not echo raw source, env, JSON content or subprocess command output.
         print("Build refused: " + (str(exc) if type(exc) is ValueError and not isinstance(exc, json.JSONDecodeError)

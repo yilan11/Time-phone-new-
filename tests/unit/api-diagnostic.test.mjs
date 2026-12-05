@@ -7,10 +7,11 @@ if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: web
 const origin = 'https://app.example.com';
 const base = 'https://provider.example.com/v1';
 const key = 'fixture-key';
-function harness(env = { SNOWFALL_API_DIAGNOSTIC_BASES: base }, upstream = () => Response.json({ data: [{ id: 'model-a' }] })) {
+const enabledEnv = { SNOWFALL_API_DIAGNOSTIC_BASES: base, SNOWFALL_API_DIAGNOSTIC_ORIGIN: origin };
+function harness(env = enabledEnv, upstream = () => Response.json({ data: [{ id: 'model-a' }] }), requestOrigin = origin) {
   const calls = [];
   async function post(input, headers = { Origin: origin, Cookie: 'xl_gate=fixture' }) {
-    return handleReplyJob({ env, request: new Request(origin + '/api/reply-job', {
+    return handleReplyJob({ env, request: new Request(requestOrigin + '/api/reply-job', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ diagnostic: 'models', base, key, ...input })
     }) }, {
@@ -82,5 +83,45 @@ test('capability confirms exact allowed base without key or upstream call', asyn
   assert.deepEqual(await response.json(), { allowed: true });
   assert.equal((await h.post({ diagnostic: 'capability' })).status, 400);
   assert.equal((await h.post({ diagnostic: 'capability', key: undefined, base: 'https://other.example.com' })).status, 400);
+  assert.equal(h.calls.length, 0);
+});
+
+test('configured public origin works when cloud gateway rewrites the request URL', async () => {
+  const h = harness(enabledEnv, undefined, 'http://internal-gateway.example.com');
+  const headers = { Origin: origin, Cookie: 'xl_gate=fixture', 'Sec-Fetch-Site': 'same-origin' };
+  assert.deepEqual(await (await h.post({ diagnostic: 'capability', key: undefined }, headers)).json(), { allowed: true });
+  assert.equal(h.calls.length, 0);
+  assert.equal((await h.post({}, headers)).status, 200);
+  assert.equal(h.calls.length, 1);
+});
+
+test('public origin must be configured as one exact HTTPS origin, with no URL fallback', async () => {
+  for (const value of [undefined, '', 'http://app.example.com', origin + '/', origin + '/x',
+    origin + '?q=1', origin + '#x', 'https://user@app.example.com', origin + ':444',
+    origin + ',https://other.example.com', 'null']) {
+    const h = harness({ ...enabledEnv, SNOWFALL_API_DIAGNOSTIC_ORIGIN: value });
+    assert.equal((await h.post({ diagnostic: 'capability', key: undefined })).status, 403);
+    assert.equal((await h.post({})).status, 403);
+    assert.equal(h.calls.length, 0);
+  }
+});
+
+test('forwarded host, internal URL, preview domains and cross-site metadata cannot authorize diagnostics', async () => {
+  const internal = 'http://internal-gateway.example.com';
+  const h = harness(enabledEnv, undefined, internal);
+  for (const headers of [
+    { Origin: 'https://other.example.com', Cookie: 'xl_gate=fixture', Host: 'other.example.com', 'X-Forwarded-Host': 'other.example.com' },
+    { Origin: internal, Cookie: 'xl_gate=fixture', 'X-Forwarded-Host': 'app.example.com' },
+    { Origin: 'https://preview.example.com', Cookie: 'xl_gate=fixture' },
+    { Origin: origin + ':444', Cookie: 'xl_gate=fixture' },
+    { Origin: 'null', Cookie: 'xl_gate=fixture' },
+    { Origin: origin, Cookie: 'xl_gate=fixture', 'Sec-Fetch-Site': 'cross-site' },
+    { Origin: origin, Cookie: 'xl_gate=fixture', 'Sec-Fetch-Site': 'same-site' },
+    { Origin: origin, 'X-Forwarded-Host': 'app.example.com' },
+    { Cookie: 'xl_gate=fixture', 'X-Forwarded-Host': 'app.example.com' }
+  ]) {
+    assert.equal((await h.post({ diagnostic: 'capability', key: undefined }, headers)).status, 403);
+    assert.equal((await h.post({}, headers)).status, 403);
+  }
   assert.equal(h.calls.length, 0);
 });
