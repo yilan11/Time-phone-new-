@@ -6,7 +6,9 @@
 
 ## Standalone app backup policy
 
-settings.js 的 publicAppRecords 登记无凭据的 snowfall-app-timetable-v1 和 snowfall-app-notes-demo-v1，两者沿用原校验。未登记的 snowfall-app-* 对象或数组仅允许明确包含密钥时原样导出，非法值两种模式均拒绝。未识别的 SECRET 后缀默认停止导出。既有 v1 导入维持原规则。
+塔罗页面和备份共用 apps/tarot/record.js。五个历史键的格式沿用原约定。
+
+index.html 的 publicAppRecords JSON 清单 登记无凭据的 snowfall-app-timetable-v1 和 snowfall-app-notes-demo-v1，两者沿用原校验。未登记的 snowfall-app-* 对象或数组仅允许明确包含密钥时原样导出，非法值两种模式均拒绝。未识别的 SECRET 后缀默认停止导出。既有 v1 导入维持原规则。
 
 ## 1. Scope and evidence rules
 

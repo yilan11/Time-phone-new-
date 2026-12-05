@@ -19,7 +19,7 @@ This is a repository-grounded first-pass map of HTML entrypoints, stylesheet att
 
 The stylesheet order is a cascade contract, not an arbitrary list. A selector or token change must be checked against later overrides, especially `desktop.css`, `theme.css` and `ins.css`.
 
-The shell loads 31 external local classic deferred scripts (plus one synchronous inline preview script) at `af0939c` (including `comm-idb.js`, `comm-read-contract.js`, and the timetable record, calendar record and calendar photo store contracts). Their exact order is recorded in `ARCHITECTURE_MAP.md`; it is an implicit runtime contract because these are classic scripts sharing globals.
+The shell loads 32 external local classic deferred scripts (plus one synchronous inline preview script) (including `comm-idb.js`, `comm-read-contract.js`, and the timetable record, calendar record, calendar photo store and tarot record contracts). Their exact order is recorded in `ARCHITECTURE_MAP.md`; it is an implicit runtime contract because these are classic scripts sharing globals.
 
 ## 2. Shell-hosted independent pages
 
@@ -164,41 +164,42 @@ This is a responsibility graph, not a complete symbol-level call graph. Dynamic 
 
 ### Main-shell load-order contract
 
-The verified `index.html` external deferred script sequence at `af0939ccba5adbf7f65bd7cb6aabaaafd33f9bcc` is:
+The main shell loads the following external deferred scripts in order.
 
 1. `kk-knowledge.js`
 2. `apps/schedule/record.js`
 3. `apps/calendar/record.js`
 4. `apps/calendar/photo-store.js`
-5. `settings.js`
-6. `mcp.js`
-7. `comm-idb.js`
-8. `app.js`
-9. `comm-read-contract.js`
-10. `docx-reader.js`
-11. `worldbook.js`
-12. `memory.js`
-13. `wardrobe.js`
-14. `snowfall.js`
-15. `wallet.js`
-16. `vendor/qrcode.js`
-17. `profiles.js`
-18. `masks.js`
-19. `nav.js`
-20. `chat-tools.js`
-21. `music.js`
-22. `desktop-widgets.js`
-23. `widgets-ins.js`
-24. `schedule-widget.js`
-25. `desktop.js`
-26. `theme.js`
-27. `theme-parts.js`
-28. `theme-preview.js`
-29. `css-presets.js`
-30. `gomoku.js`
-31. `image-picker.js`
+5. `apps/tarot/record.js`
+6. `settings.js`
+7. `mcp.js`
+8. `comm-idb.js`
+9. `app.js`
+10. `comm-read-contract.js`
+11. `docx-reader.js`
+12. `worldbook.js`
+13. `memory.js`
+14. `wardrobe.js`
+15. `snowfall.js`
+16. `wallet.js`
+17. `vendor/qrcode.js`
+18. `profiles.js`
+19. `masks.js`
+20. `nav.js`
+21. `chat-tools.js`
+22. `music.js`
+23. `desktop-widgets.js`
+24. `widgets-ins.js`
+25. `schedule-widget.js`
+26. `desktop.js`
+27. `theme.js`
+28. `theme-parts.js`
+29. `theme-preview.js`
+30. `css-presets.js`
+31. `gomoku.js`
+32. `image-picker.js`
 
-The count is 31 external scripts. All are classic deferred scripts; declaration order is preserved at execution. The additional inline preview script executes synchronously during parsing and is not counted in the deferred sequence. A change to this order or execution mode requires compatibility review and browser coverage for affected consumers.
+The count is 32 external scripts. All are classic deferred scripts; declaration order is preserved at execution. The additional inline preview script executes synchronously during parsing and is not counted in the deferred sequence. A change to this order or execution mode requires compatibility review and browser coverage for affected consumers.
 
 ## 10. Persisted-state ownership matrix
 

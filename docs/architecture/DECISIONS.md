@@ -84,6 +84,8 @@
 
 ## Standalone app checks
 
+登记表采用主壳内的 JSON，避免独立网络请求及解析业务源码。照片检查验证方法和实参形态，局部变量名可变，运行时行为由浏览器回归覆盖。
+
 检查器读取 settings.js 实际登记表和存储清单。静态检查只覆盖直接字符串和独立页面路径，动态拼接、模板和实际缓存版本递增仍需审查。
 
 ## ADR — Incremental static architecture enforcement (adopted #54)

@@ -29,6 +29,13 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 - Avoid speculative abstractions, cosmetic directory moves and compatibility layers without a concrete need.
 - Preserve intentional differences between standalone applications unless product behavior is explicitly approved to converge.
 
+## Incremental review fixes
+
+- Track each finding by ID, severity, status and evidence. Update only changed findings on follow-up.
+- Fix failed requirements and proven regressions with the smallest patch. Reopen passed items only when affected by the fix and explain the dependency.
+- Data loss, secret exposure, broken behavior and failed required checks block acceptance. Track optional style changes and unconfirmed risks separately.
+- Run focused tests during iteration. Batch the complete patch for final CI and verify both required checks on the latest head.
+
 ## Required workflow
 1. Inspect callers, readers/writers, storage keys, migrations, load order, CSS selectors, HTML entrypoints and external contracts before changing a module.
 2. State the task boundary and expected behavior; record material architecture decisions in `docs/architecture/DECISIONS.md`.

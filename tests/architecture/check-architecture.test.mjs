@@ -8,10 +8,11 @@ import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('../../scripts/check-architecture.mjs', import.meta.url));
 const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'apps/calendar/record.js', 'apps/calendar/photo-store.js', 'settings.js', 'schedule-widget.js', 'desktop-widgets.js', 'widgets-ins.js', 'desktop.js', 'theme.js', 'theme-parts.js', 'theme-preview.js'];
-const shell = scripts => scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
+const registry = '<script type="application/json" id="publicAppRecords">[["snowfall-app-timetable-v1","timetable"]]</script>';
+const shell = scripts => registry + scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
 // These fixtures isolate false positives from false negatives. The source-token
 // checks intentionally do not claim full scope or execution analysis.
-const validCalendarSettings = "const publicAppRecords=new Map([['snowfall-app-timetable-v1',v=>true]]); const calendarPhotoStore=window.snowfallCalendarPhotoStore; calendarPhotoStore.readRaw(); calendarPhotoStore.validBlob(photo); calendarPhotoStore.save(photoBlob); calendarPhotoStore.clear(); calendarPhotoStore.restoreRawForRollback(photoBefore); function validBackup(k,v,raw){if(k===\"snowfall-theme-sets-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-desktop-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-comm-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-encounter-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"little-phone-beauty-v1\")return Boolean(window.snowfallTheme?.validRecord(v));if(k===\"schedule.calendar.v1\")return Boolean(window.snowfallCalendarRecord?.validEvents(v));if(k===\"schedule.calendar.preferences.v1\")return Boolean(window.snowfallCalendarRecord?.validPrefs(v));if(k===\"schedule.reminded.date\")return Boolean(window.snowfallCalendarRecord?.validReminder(raw));} window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY=\"snowfall-statusbar-v1\"; window.snowStatusBar=Object.freeze({isShown:()=>true});";
+const validCalendarSettings = "const calendarPhotoStore=window.snowfallCalendarPhotoStore; calendarPhotoStore.readRaw(); calendarPhotoStore.validBlob(photo); calendarPhotoStore.save(photoBlob); calendarPhotoStore.clear(); calendarPhotoStore.restoreRawForRollback(photoBefore); function validBackup(k,v,raw){if(k===\"snowfall-theme-sets-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-desktop-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-comm-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-encounter-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"little-phone-beauty-v1\")return Boolean(window.snowfallTheme?.validRecord(v));if(k===\"schedule.calendar.v1\")return Boolean(window.snowfallCalendarRecord?.validEvents(v));if(k===\"schedule.calendar.preferences.v1\")return Boolean(window.snowfallCalendarRecord?.validPrefs(v));if(k===\"schedule.reminded.date\")return Boolean(window.snowfallCalendarRecord?.validReminder(raw));} window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY=\"snowfall-statusbar-v1\"; window.snowStatusBar=Object.freeze({isShown:()=>true});";
 const validCalendarRuntime = "const {validEvents,validPrefs,validReminder}=window.snowfallCalendarRecord; const EVENT_KEY=\"schedule.calendar.v1\", PREF_KEY=\"schedule.calendar.preferences.v1\", REMIND_KEY=\"schedule.reminded.date\"; readData(EVENT_KEY,validEvents,[]); readData(PREF_KEY,validPrefs,{}); async function reminders(){const value=await window.rain?.storage?.get?.(REMIND_KEY);if(value!=null){if(!validReminder(value)){} } const raw=localStorage.getItem(REMIND_KEY);if(raw!==null){if(!validReminder(raw)){} } }";
 const validCalendarPhotoPage = "<script src=\"apps/calendar/record.js\"></script><script src=\"apps/calendar/runtime.js\"></script><script src=\"apps/calendar/photo-store.js\"></script><script>const photoStore=window.snowfallCalendarPhotoStore; photoStore.readRaw(); photoStore.validBlob(b); photoStore.save(blob); photoStore.clear();</script>";
 
@@ -65,6 +66,14 @@ function runFixture(changes = {}) {
     rmSync(root, { recursive: true, force: true });
   }
 }
+test('registry rejects duplicates and photo checks allow local renames', () => {
+  const good = runFixture({'settings.js':validCalendarSettings.replace('validBlob(photo)', 'validBlob(image)')});
+  assert.equal(good.status, 0, good.output);
+  const bad = runFixture({'index.html':shell(order).replace(']]', '],["snowfall-app-timetable-v1","notes"]]')});
+  assert.equal(bad.status, 1);
+  assert.match(bad.output, /duplicate app key/);
+});
+
 test('app keys require actual registry and inventory entries, including inline scripts',()=>{
   const key='snowfall-app-weather-v1';
   const r=runFixture({'apps/weather/index.html':"<script>const k='"+key+"'</script>",'weather.js':"localStorage.setItem('snowfall-app-unit','c')",'settings.js':validCalendarSettings+"// '"+key+"'"});
