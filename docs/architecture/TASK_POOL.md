@@ -125,3 +125,5 @@ Pending staging verification with secured gate, authenticated job endpoint, real
 - 设置 API 检测跨域：独立候选使用已保护路由及默认关闭的精确 base 允许名单；正式启用前需审核 EdgeOne 门禁及环境变量配置，并用真实 API 验收。不得裸包部署。
 
 - EdgeOne 离线候选构建：显式文件清单、已验收私有 ZIP 哈希固定、缺门禁/配置冲突拒绝、可复现 ZIP 和独立私有清单；待合成 CI、独立复审、真实旧 ZIP 打包与线上验收。不得以该工具替代实际门禁认证。
+
+- #89 P1-01：IndexedDB 事务失败与全量/轻量两步中断恢复补丁待 CI 和独立复审；回滚前排空任务并验证两存储一致。

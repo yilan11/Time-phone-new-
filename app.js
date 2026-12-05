@@ -18,19 +18,9 @@ function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.togg
 document.querySelectorAll('[data-go]').forEach(b=>{b.addEventListener('click',()=>go(b.dataset.go));if(b.getAttribute('role')==='button')b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(b.dataset.go)}})});
 function clock(){const now=window.snowTime?window.snowTime.now():new Date();const time=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});$('clock').textContent=time;$('bigClock').textContent=time;$('homeDate').textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}clock();setInterval(clock,30000);window.snowClock=clock;
 function renderMessages(){const box=$('messages');box.replaceChildren();state.messages.forEach(m=>{const b=el('div','bubble'+(m.mine?' mine':''),m.text);b.append(el('small','',new Date(m.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));box.append(b)});box.scrollTop=box.scrollHeight}
-function message(text,mine,replace){
+function message(text,mine){
  const entry={text,mine,time:Date.now()};
- if(replace){
-  if(state.messages.at(-1)!==replace)return false;
-  state.messages[state.messages.length-1]=entry;
-  if(!commPersist()){
-   state.messages[state.messages.length-1]=replace;
-   return false;
-  }
-  save();
- }else{
-  state.messages.push(entry);save();if(window.commPersist)window.commPersist();
- }
+ state.messages.push(entry);save();if(window.commPersist)window.commPersist();
  renderMessages();
  return true;
 }
@@ -158,7 +148,10 @@ document.addEventListener('visibilitychange',chatScheduleReply);
 window.addEventListener('pagehide',chatClearTimer);
 $('chatGiftDialog').addEventListener('close',chatScheduleReply);
 
-function regenerateChatReply(){
+async function regenerateChatReply(){
+ const selected=chatContact(),oldTail=state.messages.at(-1);
+ await commStoreReady;
+ if(commStorageUnreadable||commPersistenceBlocked||selected!==chatContact()||oldTail!==state.messages.at(-1))return;
  const tail=state.messages.at(-1);
  if(tail?.mine||!tail||!state.messages.some(m=>m?.mine)){
   commInfo('重新生成','先和角色聊一句，等角色回复后就可以重新生成。');
@@ -183,14 +176,19 @@ async function requestChatReply(replace=null){
  chatBusy=true;button.disabled=true;input.disabled=true;plus.disabled=true;apiStatus('正在请求 AI…');
  const controller=new AbortController();
  let timer;
- function saveReply(reply){
+ async function saveReply(reply){
   if(commRestoring||chatContact()!==contact||state.messages!==messages||messages.at(-1)!==tail)return false;
-  return message(reply,false,replace);
+  if(replace){
+   const target={contactId:contact.id,index:messages.length-1,time:replace.time,text:replace.text};
+   const now=Date.now(),createdAt=now===replace.time?now+1:now;
+   return await window.snowfallCommReply.deliver(contact.id,reply,createdAt,target)==='saved';
+  }
+  return message(reply,false);
  }
 try{
 if(!apiConfig.enabled){
  await new Promise(resolve=>setTimeout(resolve,350));
- saveReply('【演示回复】我看到了你的消息。请在设置中连接 AI，启用真实回复。');
+ await saveReply('【演示回复】我看到了你的消息。请在设置中连接 AI，启用真实回复。');
  return;
 }
 timer=setTimeout(()=>controller.abort(),window.snowMcp&&window.snowMcp.active()?150000:60000);
@@ -225,7 +223,7 @@ catch(err){dropLive();if(err?.background){onStatus(err.message);return}if(err&&e
 dropLive();if(reply===null){apiStatus('AI 回复成功。');return}
 }
 if(typeof reply!=='string'||!reply.trim())throw new Error('接口没有返回可显示的文字，请检查模型是否支持 Chat Completions。');
-if(saveReply(reply.trim())){
+if(await saveReply(reply.trim())){
  apiStatus('AI 回复成功。');
  try{if(!replace&&window.snowMemory)window.snowMemory.after(roleId,'通讯',messages)}catch(e){console.warn(e)}
 }
@@ -456,7 +454,7 @@ async function commLoadFull(){
  let full;
  try{
   // 启动时是旧版完整数据（首次迁移，或导入/恢复后）：以它为准，覆盖数据库中的旧记录。
-  full=commLegacyAtStartup?null:await commIDB.readFull();
+  full=commLegacyAtStartup?null:await commIDB.readFullForStartup(commStartupRaw);
   if(commStorageUnreadable||commPersistenceBlocked)return;
   if(full===null){
    if(commStartupLight)throw new Error('未找到通讯全量记录');
@@ -657,6 +655,59 @@ $('chat').querySelector('header b').textContent='kk小助手';$('chatInput').pla
 $('chatEditRole').onclick=()=>commEditRole(comm.contacts.find(c=>c.id===activeContact));
 $('contactAvatarClear').onclick=()=>{contactAvatarData='';contactAvatarShow()};
 
+// Replacement must not publish a new light snapshot before the full IDB transaction.
+// Serialize with other owner writes; leave memory unchanged until both stores commit.
+async function commCommitReplacement(contact,replace,entry){
+ return commQueueWrite(async()=>{
+  if(commStorageUnreadable||commPersistenceBlocked||commRestoring)return 'retry';
+  const current=comm.contacts.find(c=>c.id===contact.id);
+  if(current!==contact)return 'missing';
+  const original=contact.messages[replace.index];
+  if(original?.mine===false&&original.time===entry.time&&original.text===entry.text)return 'saved';
+  if(replace.index!==contact.messages.length-1||original?.mine!==false||
+     original.time!==replace.time||original.text!==replace.text)return 'missing';
+  commRestoring=true;
+  const wasDirty=commDirty;
+  let previousRaw,previousFull,fullWritten=false;
+  try{
+   previousRaw=localStorage.getItem(COMM_KEY);
+   if(previousRaw!==commLastLocalRaw||typeof previousRaw!=='string')return 'retry';
+   // Persist any queued ordinary changes before making the replacement journal.
+   // Existing light data may include new ordinary messages; this write aligns it.
+   clearTimeout(commWriteTimer);commWriteTimer=null;
+   const before=JSON.stringify(comm);
+   previousFull=JSON.parse(before);
+   const draft=JSON.parse(before);
+   draft.contacts.find(c=>c.id===contact.id).messages[replace.index]=entry;
+   const nextRaw=commSnapshotRaw(draft);
+   if(commIDBMode){
+    if(!commFullLoaded)return 'retry';
+    if(wasDirty)await commIDB.writeFull(previousFull);
+    if(localStorage.getItem(COMM_KEY)!==previousRaw||JSON.stringify(comm)!==before)return 'retry';
+    await commIDB.writeFull(draft,{previousRaw,nextRaw,contactId:contact.id,index:replace.index,original,entry});
+    fullWritten=true;
+   }
+   if(localStorage.getItem(COMM_KEY)!==previousRaw||JSON.stringify(comm)!==before)throw new Error('Communications changed during replacement');
+   localStorage.setItem(COMM_KEY,nextRaw);commLastLocalRaw=nextRaw;
+   contact.messages[replace.index]=entry;
+   commDirty=false;
+   return 'saved';
+  }catch(error){
+   // The light snapshot and live reply have not been changed on an IDB abort.
+   // If the full commit succeeded but the light write failed, compensate the full
+   // record; if compensation also fails, the durable journal protects startup.
+   if(fullWritten){
+    try{await commIDB.writeFull(previousFull)}catch(rollbackError){commFallback(rollbackError)}
+   }
+   if(commIDBMode&&error?.name!=='QuotaExceededError')commFallback(error);
+   return 'retry';
+  }finally{
+   commRestoring=false;
+   if(commDirty&&!commPersistenceBlocked&&commIDBMode&&commFullLoaded)commScheduleFull();
+  }
+ });
+}
+
 // Background jobs acknowledge delivery only after the communications owner saves the reply.
 window.snowfallCommReply=Object.freeze({
  notice:apiStatus,
@@ -682,24 +733,24 @@ window.snowfallCommReply=Object.freeze({
     apiStatus('原回复已变化，未应用重新生成的结果。');
     return 'missing';
    }
-   contact.messages[replace.index]=entry;
+   const result=await commCommitReplacement(contact,replace,entry);
+   if(result!=='saved')return result;
   }else{
    // A retry after chat persistence but before pending-job cleanup reuses the original timestamp.
    if(contact.messages.some(m=>!m.mine&&m.time===createdAt&&m.text===body))return 'saved';
+   const oldUnread=contact.unread;
    contact.messages.push(entry);
-  }
-  const oldUnread=contact.unread;
-  if(!replacing&&(contactId!==activeContact||!document.querySelector('#chat.active')))contact.unread=true;
-  if(!commPersist()){
-   if(replacing)contact.messages[replace.index]=original;
-   else contact.messages.pop();
-   contact.unread=oldUnread;
-   return 'retry';
-  }
-  if(commIDBMode){
-   commFlushFull();
-   await commWriteTail;
-   if(commPersistenceBlocked)return 'retry';
+   if(contactId!==activeContact||!document.querySelector('#chat.active'))contact.unread=true;
+   if(!commPersist()){
+    contact.messages.pop();
+    contact.unread=oldUnread;
+    return 'retry';
+   }
+   if(commIDBMode){
+    commFlushFull();
+    await commWriteTail;
+    if(commPersistenceBlocked)return 'retry';
+   }
   }
   if(contact.messages===state.messages){save();renderMessages()}
   renderComm();
