@@ -89,6 +89,7 @@ const owners = new Map([
   ['little-phone-beauty-v1', 'theme.js'],
   ['snowfall-statusbar-v1', 'settings.js'],
   ['little-phone-api-v1', 'app.js'],
+  ['snowfall-reply-mode-v1', 'modules/reply-stream/index.js'],
   [timetableKey, 'schedule.js'],
   ...['schedule.calendar.v1','schedule.calendar.preferences.v1','schedule.reminded.date'].map(key => [key, calendarRuntime]),
   ...['pwImg1','pwImg2','pwName1','pwName2','plImg1','plImg2','plTxt','dcImg1','dcImg2'].map(key => [key, photoRuntime])
@@ -455,6 +456,9 @@ for (const consumer of consumers) {
 }
 const ordered = (before, after) => shellScripts.indexOf(before) >= 0 && shellScripts.indexOf(after) > shellScripts.indexOf(before);
 for (const [before, after] of [
+  ['modules/reply-stream/wire.js', 'modules/reply-jobs/index.js'],
+  ['modules/reply-jobs/index.js', 'modules/reply-stream/index.js'],
+  ['modules/reply-stream/index.js', 'app.js'],
   ['comm-idb.js', 'app.js'], ['app.js', 'comm-read-contract.js'],
   ['desktop-widgets.js', 'desktop.js'], ['widgets-ins.js', 'desktop.js'],
   ['schedule-widget.js', 'desktop.js'], ['theme.js', 'theme-parts.js'],

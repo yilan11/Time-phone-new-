@@ -147,7 +147,7 @@ function render(){
       const txt=el('span','mem-role-text');txt.append(el('b','',ro.name),el('small','',r?`${r.mems.length} 条记忆`+(r.bookmark&&r.bookmark.text?' · '+r.bookmark.text:''):'还没有记忆'));
       const cn=counts(ro);const cnt=el('span','mem-count',cn.todo+'/'+cn.total);cnt.title='还没整理的聊天层数 / 总聊天层数';card.append(avatarNode(ro),txt,cnt,el('span','mem-chev','›'));card.onclick=()=>{cur=ro.id;render();b.scrollTop=0};b.append(card)});
     const set=el('div','wb-card');const row=el('div','mem-line');row.append(el('span','','聊天时自动整理记忆'));
-    const sw=el('label','wb-switch');const i=el('input');i.type='checkbox';i.checked=!!db.settings.auto;i.onchange=()=>{db.settings.auto=i.checked;save();render()};sw.append(i,el('i'));row.append(sw);set.append(row);
+    const sw=el('label','wb-switch');const i=el('input');i.type='checkbox';i.checked=!!db.settings.auto;i.setAttribute('aria-label','聊天时自动整理记忆');i.onchange=()=>{db.settings.auto=i.checked;save();render()};sw.append(i);row.append(sw);set.append(row);
     if(db.settings.auto){const r2=el('div','mem-line');r2.append(el('span','','每多少条新消息整理一次'));
       const wrap=el('span','mem-every');const inp=el('input','mem-num');inp.type='number';inp.min=2;inp.max=500;inp.step=1;inp.inputMode='numeric';inp.value=db.settings.every;
       const ok=()=>{let n=Math.round(+inp.value);if(!(n>=2))n=2;if(n>500)n=500;inp.value=n;db.settings.every=n;save()};inp.onchange=ok;inp.onblur=ok;

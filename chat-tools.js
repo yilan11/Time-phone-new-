@@ -8,7 +8,6 @@ if(/[?&]preview=/.test(location.search))return;
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 const LANGS=['简体中文','繁體中文','粤语（广东话口语）','English','日本語','한국어','Français','Deutsch','Español','Русский','ภาษาไทย','Tiếng Việt'];
-const contact=()=>{try{return comm.contacts.find(c=>c.id===activeContact)}catch{return null}};
 const isImg=s=>typeof s==='string'&&/^(data:image\/|https?:\/\/|blob:)/.test(s);
 function avatar(src,name,cls){const a=el('span',cls);if(isImg(src)){const i=el('img');i.src=src;i.alt='';a.append(i)}else a.textContent=(src&&src.length<=2?src:(name||'?').slice(0,1));return a}
 
@@ -30,19 +29,24 @@ async function translateMsg(c,m){
   catch(e){if(window.snowLog)window.snowLog('翻译',e.message||String(e))}finally{busy.delete(key)}
 }
 const origMessage=message;
-message=function(text,mine){origMessage(text,mine);if(!mine&&!String(text).startsWith('【演示回复】')){const c=contact();const m=state.messages.at(-1);if(c&&c.tr&&c.tr.on)translateMsg(c,m)}};
+message=function(text,mine,replace){
+  if(!origMessage(text,mine,replace))return false;
+  if(!mine&&!String(text).startsWith('【演示回复】')){const c=chatContact();const m=state.messages.at(-1);if(c&&c.tr&&c.tr.on)translateMsg(c,m)}
+  return true;
+};
 
 /* ---------- 头像 + 时间 + 已读 ---------- */
 const fmt=t=>{const d=new Date(t||Date.now()),now=new Date();const hm=d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   if(d.toDateString()===now.toDateString())return hm;const y=new Date(now);y.setDate(now.getDate()-1);if(d.toDateString()===y.toDateString())return '昨天 '+hm;
   return (d.getFullYear()===now.getFullYear()?'':d.getFullYear()+'/')+(d.getMonth()+1)+'/'+d.getDate()+' '+hm};
 const origRender=renderMessages;
-renderMessages=function(){
-  origRender();const c=contact();const box=$('messages');if(!box)return;const bubbles=[...box.querySelectorAll(':scope>.bubble')];
+renderMessages=function(options){
+  origRender(options);const c=chatContact();const box=$('messages');if(!box)return;const bubbles=[...box.querySelectorAll(':scope>.bubble')];
   const me=(typeof comm!=='undefined'&&comm.profile)||{};
   let lastTheirs=-1;state.messages.forEach((m,i)=>{if(!m.mine)lastTheirs=i});
   let prevTime=0;
   state.messages.forEach((m,i)=>{const b=bubbles[i];if(!b)return;
+    if(m.mine&&String(m.text).startsWith('【虚拟红包】¥'))b.classList.add('chat-gift-bubble');
     if(m.tr&&!m.mine&&!(c&&c.tr&&c.tr.hide)){const t=el('div','bubble-tr',m.tr);b.insertBefore(t,b.querySelector('small')||null)}
     const small=b.querySelector(':scope>small');if(small)small.remove();
     // 隔了 5 分钟以上，中间显示一行时间（真实聊天 App 的样子）
@@ -60,13 +64,41 @@ function screen(){let s=$('chatSettings');if(s)return s;s=el('section','screen')
   s.innerHTML='<header><button class="back" aria-label="返回聊天">‹</button><b>聊天设置</b></header><div class="wb-body cs-body" id="csBody"></div>';
   document.querySelector('.phone').append(s);s.querySelector('.back').onclick=()=>{go('chat');renderMessages()};return s}
 function row(label,sub){const r=el('div','cs-row');const t=el('span','cs-text');t.append(el('b','',label));if(sub)t.append(el('small','',sub));r.append(t);return r}
-function toggle(r,on,fn){const i=el('input');i.type='checkbox';i.className='cs-switch';i.checked=!!on;i.onchange=()=>fn(i.checked);r.append(i);return i}
+function toggle(r,on,fn){const i=el('input');i.type='checkbox';i.className='cs-switch';i.checked=!!on;i.setAttribute('aria-label',r.querySelector('b').textContent);i.onchange=()=>fn(i.checked);r.append(i);return i}
+function replySection(c,body){
+  const card=el('div','cs-card');
+  const auto=row('自动回复');
+  const interval=el('label','cs-row cs-interval');
+  const seconds=el('input');
+  seconds.type='number';seconds.min='1';seconds.max=String(CHAT_REPLY_MAX_SECONDS);seconds.step='1';
+  seconds.inputMode='numeric';seconds.setAttribute('aria-label','回复时间间隔（秒）');
+  const checked=toggle(auto,false,persist);
+  function refresh(){
+    const settings=chatReplySettings(c);
+    checked.checked=settings.auto;
+    seconds.value=settings.seconds;
+    seconds.disabled=!settings.auto;
+  }
+  function persist(){
+    if(seconds.value&&seconds.validity.valid){
+      chatSaveReplySettings(c,{auto:checked.checked,seconds:seconds.valueAsNumber});
+    }
+    refresh();
+  }
+  seconds.addEventListener('change',persist);
+  seconds.addEventListener('keydown',e=>{if(e.key==='Enter')seconds.blur()});
+  interval.append(el('b','','回复时间间隔'),seconds,el('span','','秒'));
+  card.append(auto,interval);
+  body.append(el('h4','cs-h','回复'),card);
+  refresh();
+}
 function open(){
-  const c=contact();if(!c)return;const s=screen();const b=$('csBody');b.replaceChildren();
+  const c=chatContact();if(!c)return;const s=screen();const b=$('csBody');b.replaceChildren();
   const head=el('div','cs-card cs-head');head.append(avatar(c.avatar,c.name,'cs-avatar'));const ht=el('div','cs-text');ht.append(el('b','',c.name),el('small','',c.group?'群聊':(c.commId?'通讯号 '+c.commId:'本机角色')));head.append(ht);b.append(head);
+  replySection(c,b);
   // 资料
   const g1=el('div','cs-card');
-  const edit=row('编辑资料','名字、人设、头像');edit.classList.add('cs-link');edit.append(el('i','cs-chev','›'));edit.onclick=()=>{if(!c.group)commEditRole(c)};g1.append(edit);
+  if(!c.group){const edit=row('编辑资料','名字、人设、头像');edit.classList.add('cs-link');edit.append(el('i','cs-chev','›'));edit.onclick=()=>commEditRole(c);g1.append(edit)}
   const mem=row('ta 的记忆','核心设定、记住的事、书签');mem.classList.add('cs-link');mem.append(el('i','cs-chev','›'));mem.onclick=()=>{if(window.snowMemory)window.snowMemory.open(c.id)};g1.append(mem);
   b.append(el('h4','cs-h','资料'),g1);
   // 显示
@@ -85,10 +117,36 @@ function open(){
     const list=c.messages.filter(m=>!m.mine&&!String(m.text).startsWith('【演示回复】')).slice(-10).filter(m=>!m.tr||m.trLang!==sel.value);
     try{for(const m of list){m.tr=await translate(m.text,sel.value);m.trLang=sel.value}commPersist();save();tip.textContent=list.length?`翻译好了 ${list.length} 条。`:'最近的消息都已经翻译过了。'}catch(e){tip.textContent='翻译失败：'+(e.message||e)}delete r4.dataset.busy};
   b.append(el('h4','cs-h','翻译'),g3);
-  b.append(el('p','cs-foot','更多聊天功能做好后会放在这里。'));
   go('chatSettings');
 }
-function init(){const b=$('chatEditRole');if(!b)return;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';b.setAttribute('aria-label','聊天设置');b.classList.add('chat-more');b.onclick=open;renderMessages()}
+function initActions(){
+  const plus=$('chatPlus'),actions=$('chatActions'),dialog=$('chatGiftDialog'),form=$('chatGiftForm');
+  plus.addEventListener('click',()=>chatSetActions(actions.hidden));
+  $('chat').addEventListener('click',e=>{
+    if(!actions.hidden&&!plus.contains(e.target)&&!actions.contains(e.target))chatSetActions(false);
+  });
+  $('chat').addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!actions.hidden){chatSetActions(false);plus.focus()}
+  });
+  $('chatRegenerate').addEventListener('click',()=>{chatSetActions(false);regenerateChatReply()});
+  $('chatGift').addEventListener('click',()=>{
+    chatSetActions(false);
+    chatClearTimer();
+    form.reset();
+    dialog.showModal();
+  });
+  $('chatGiftCancel').addEventListener('click',()=>{dialog.close();plus.focus()});
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const amount=$('chatGiftAmount').valueAsNumber;
+    const greeting=$('chatGiftGreeting').value.trim()||'祝你今天开心';
+    if(sendChatMessage('【虚拟红包】¥'+amount.toFixed(2)+'\n'+greeting)){
+      dialog.close();
+      plus.focus();
+    }
+  });
+}
+function init(){const b=$('chatEditRole');if(!b)return;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';b.setAttribute('aria-label','聊天设置');b.classList.add('chat-more');b.onclick=open;initActions();renderMessages()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.snowTranslate=translate;window.snowChatSettings=open;
 })();

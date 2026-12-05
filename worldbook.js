@@ -62,7 +62,7 @@ function render(){const body=$('wbBody');body.replaceChildren();body.scrollTop=0
   if(!storageReadable)body.append(el('p','wb-tip','原始世界书数据无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。'));
   if(view==='list')renderList(body);else if(view==='book')renderBook(body);else if(view==='entry')renderEntry(body);else if(view==='import')renderImport(body)}
 
-function switchRow(on,onChange,label){const l=el('label','wb-switch');const i=el('input');i.type='checkbox';i.checked=on;i.onchange=()=>onChange(i.checked);i.onclick=e=>e.stopPropagation();l.onclick=e=>e.stopPropagation();l.append(i,el('i'));if(label)l.setAttribute('aria-label',label);return l}
+function switchRow(on,onChange,label){const l=el('label','wb-switch');const i=el('input');i.type='checkbox';i.checked=on;i.onchange=()=>onChange(i.checked);i.onclick=e=>e.stopPropagation();l.onclick=e=>e.stopPropagation();l.append(i);if(label)i.setAttribute('aria-label',label);return l}
 
 function renderList(body){title('世界书');
   const tabs=el('div','wb-tabs');[['global','全局'],['local','局部']].forEach(([k,t])=>{const b=el('button',tab===k?'on':'',t);b.onclick=()=>{tab=k;render()};tabs.append(b)});body.append(tabs);

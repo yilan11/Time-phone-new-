@@ -154,3 +154,43 @@
 `theme.js` captures the exact stored string (including absence) and its current in-memory theme before the importer writes global CSS. Its synchronous rollback callback restores storage first, then republishes the previous runtime theme and refreshes the desktop and form. A rejected forward save leaves the runtime reference intact and needs no compensating write. The importer restores attempted sections in reverse order, then invokes the callback even if a section failed to restore. It reports each key whose compensation failed.
 
 The callback accepts no raw input. It is scoped to the synchronous write phase of a single import. The existing v1 file format and normal owner setters continue to serve existing callers. Cross-tab coordination and crash recovery are separate concerns.
+
+## 聊天回复调度与虚拟红包
+
+- `app.js` 拥有发送、回复计时、请求及写入。输入非空提交一条消息；输入空白时，只有会话末尾有待回复的用户消息才立即发起请求。自动回复复用同一条请求路径，按会话读取设置，默认关闭，启用后默认等待 5 秒。
+- 输入、输入法组合结束及发送都会重置计时。离开会话或页面进入后台时取消尚未开始的计时，回到该会话时重新计算；未发送草稿仅保存在当前页面内。失败的自动请求交由手动重试。
+- 可选字段 `contacts[].replySettings` 继续由通讯存储所有者通过现有键和备份路径读写。缺失或无效的已知字段只影响界面默认值，显式保存时保留未知同级字段，失败则还原先前值。
+- 重新生成仍走原模型接口。请求省略正在替换的末条角色回复，成功保存后替换原气泡，失败保留原回复。模拟红包使用普通用户消息记录，金额与祝福语只用于角色聊天演绎。
+## ADR-0006 — 从 #53 重放四项主壳改动（测试候选）
+
+基线 f1a7068，原型 f107ea8。四项分别提交。desktop-boot 在主壳解析前设置加载提示，DOMContentLoaded 解除；history-nav 通过 History API 及当前可见返回控件导航。两者独立于通讯传输。
+
+modules/reply-stream 独占流式偏好、设置界面和直连请求。普通通讯默认流式，服务商明确拒绝流式时降级一次。MCP 继续走原有发送逻辑。完整回复写入通讯，临时气泡只作显示。settings 的导入预检调用 snowReply.validRecord(value)。app.js 调用 snowReply.complete(options)，成功返回直连文本或已由通讯所有者交付的 null，失败抛错。
+
+modules/reply-stream/wire.js 提供两个传输模块共用的 SSE 解码及响应处理。wire、reply-jobs、reply-stream、app.js 依次使用 classic defer。保活默认关闭。开启后仅普通聊天可向同源 /api/reply-job 发送模型、输入消息和密钥。确认提交前先写本机待取回记录。网络断开且提交状态不明时查询原任务，避免盲目重复请求。页面再次打开或变为可见时取回；snowfallCommReply.deliver(contactId,text,createdAt) 在通讯所有者内执行，返回 saved、missing 或 retry。已保存的相同时间和文字用于重试去重。支持 Web Locks 的同源页面按 jobId 串行处理。
+
+云函数入口与依赖保留 EdgeOne 部署目录。配置运行上限 120 秒，上游截止 110 秒；Blob 强一致读写，进行中按文字变化限频保存。记录按进入码 cookie 摘要绑定；进入码的有效性由部署端私有门禁验证。同一进入码不区分设备。只允许在对整个 API 生效的测试门禁后试用。域名字符串检查不覆盖 DNS 解析层。日志与打包时均不得包含真实密钥。回滚前停止新任务并取回已有回复，再恢复上一份测试 ZIP（含函数路由及配置）；保留设备数据。
+
+### ADR-0006 补充：重新生成的保活交付（#88 候选修复）
+
+重新生成与普通回复走同一传输入口。待取回库由 reply-jobs 所有者记录可选的替换目标，通讯所有者 snowfallCommReply.deliver(contactId,text,createdAt,replace) 校验原末条角色消息的位置、时间和文字，完整成功才替换；已经交付的目标位置和任务时间用于幂等确认；目标变化或不存在时丢弃，不追加。失败/部分回复不覆盖原消息；普通任务保持原路径。旧客户端读取新替换任务时外层 contactId 为 null，宁可丢弃任务也不追加。仅改变临时本机任务元数据；不改聊天持久化格式、备份、服务端 API/Blob 或权限。不保证多个标签页同时写通讯数据的原子性。
+
+### 设置接口检测转发（独立候选）
+
+设置的拉取模型与主文字连接检测复用已验收的同源 /api/reply-job 路由，不增加公开路由、不创建后台任务或 Blob。开启后台保活（已有服务器转发授权）才尝试；服务端环境变量 SNOWFALL_API_DIAGNOSTIC_BASES 默认空，须由运营者配置受信任的精确 HTTPS API base（含路径），不接受任意目标、凭据 URL、查询、端口或跳转。仅固定 models GET 或限 16 token 的固定测试 POST；同源 Origin 与会话存在检查不能代替部署门禁的签名认证。未知/未配置目标或明确旧版路由可退回直连；提交结果不确定时禁止自动重试。云函数不存储 key，不透传上游错误正文，模型列表过滤明显的 key 回显。禁用保活则完全直连。信任已配置供应商的 DNS/域名所有权；上线前须审核门禁及运营配置，实测鹊桥。
+
+### #89 P1-01 补偿与中断恢复
+
+替换统一经通讯 owner（包含直连和演示），等待全量启动完成，保留原末条验证。先串行写全量草稿（IDB 原 wrapper 增加可选 replacement 恢复元数据），再同步发布 light 和内存；IDB abort 时原轻量/内存不变，light 失败补偿 full。若两步之间中断或补偿失败，启动对照精确旧/新 raw 与目标快照；旧 raw 恢复原 full，无法证明已提交则暂停保存。普通追加、键名、聊天/备份格式及旧 wrapper 读取不变。旧版本不会识别此恢复元数据，回滚前须排空替换任务、确认 full/light 一致。不是多标签页原子事务。
+
+### #90 P1-01：诊断转发明确授权
+
+普通聊天保活的现有默认 true 不代表诊断密钥授权。主文字设置增加默认不勾选、仅本次操作使用的明确授权；离开页、编辑 URL/key/供应商后取消，非主文字 API 不走转发；保护状态及关闭保活均拒绝。授权后先无密钥 capability POST 校验精确 base、同源及外部门禁会话；允许才提交 key；提交后不对未识别响应自动直连重试。未启用/拒绝 capability 时保持直连；直连重定向恢复原有行为，错误正文仍不回显。无新增持久化设置/键；真实 EdgeOne 签名门禁仍是启用前置条件。此前 ADR 的保活默认关闭是历史描述，#88 实际默认开启，不在本增量改变。
+
+补充：成功替换仅刷新聊天界面，不再经过带隐式保存的 renderMessages 包装；启动确认已提交的 journal 在刷新轻量快照前清除，失败则走原保护路径。补偿也失败时依靠同事务 journal 恢复原 full。新增两项长会话回归。
+
+补充：一次性授权绑定勾选时的 URL/key/model/供应商表单值；任何真实输入变化或套用预设取消，程序直接赋值即使没有 DOM 事件也不能复用授权；凭据快照仅在当前表单内存中，用后清空。
+
+### #92 P1-02 完整聊天渲染契约
+
+替换成功调用现有 renderMessages({persist:false})；app.js 的保存包装接收该选项，chat-tools.js 装饰包装原样转发。禁止绕过头像、消息行、时间、翻译显示、红包样式和已读装饰；默认无选项仍按原路径渲染及保存。仅替换完成后的刷新跳过重复写 light；存储提交、journal 恢复、普通消息与测试断言不变。

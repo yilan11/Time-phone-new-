@@ -322,3 +322,40 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 该基线合并后，架构自测 26/26、浏览器回归 228/228。验收范围是仓库代码与 CI。EdgeOne 发布另行安排。[架构日志](https://github.com/yilan11/Time-phone-new-/actions/runs/47369949072/job/145169825029) · [浏览器日志](https://github.com/yilan11/Time-phone-new-/actions/runs/47369948903/job/145169824349) · [独立审查](https://github.com/yilan11/Time-phone-new-/pull/75#pullrequestreview-6192099351)
 
 新功能从仓库根目录的 [AGENTS.md](../../AGENTS.md) 接手。七类后续事项保留在[维护任务池](TASK_POOL.md#phase-4-maintenance)，随功能开发或已确认的风险推进。
+
+## 聊天回复与输入栏交互
+
+- 开发基线为 `main` 的 `f1a7068`。`feature/chat-reply-controls` 提供主线改动。
+- Playwright 新增 4 项，覆盖手动批量触发、5 秒和 10 秒计时、草稿隔离、设置重载和通讯导出、红包、重新生成失败保留和成功替换。
+- 发布验收仍需 EdgeOne 测试站、真实文字 API 和手机输入法。候选需保留上一个已验证的正式包用于回滚。
+### #53 保活测试候选
+
+从 f1a706877222853463dabb4f44dfb5284b95ac62 重放 f107ea8 的启动、导航、流式、保活。保留旧草稿用于对照。候选增加关页重开取回、偏好未知字段保留和本机待取回库不可写时的直连回归。维护者报告旧测试包已在模拟上游下验证关页继续、跨 30 秒、110 秒截止和 Blob 读写；测试站随后已换包。此次代码的 CI 与新包的站点验收分别记录。测试环境和生产环境由维护者发布。
+
+## Combined chat and keepalive test candidate
+Local static check passed, architecture and job tests 53/53, focused browser tests 16/16, full browser suite 259/259 (Chromium 158). Deployment must supply the secured server gate and route policy separately. No credentials or legacy middleware included.
+
+### #88 重新生成保活修复候选
+
+基于 50036723c1e194409ca0f4e489adcc38c02710d4，恢复统一传输入口，待取回记录携带替换目标；通讯所有者校验、去重与失败保护，恢复中的部分回复不替换。旧任务兼容；回滚旧客户端丢弃待替换任务而非误追加。补充模拟真实同源任务接口的浏览器回归；本次未在本地执行完整 CI/真机，须等待最新分支 CI、独立复审及后续真实服务商验收。未合并或部署，门禁构建与旧版设置跨域另行处理。
+
+### 设置 API 检测跨域独立候选
+
+基于 #89 head，复用已有受保护路由，服务端允许名单默认空，固定两项操作，无 Blob/备份/配置格式变化；失败不自动重试，脱敏错误。新增单元测试与浏览器回归待 CI。Hark 所述 c090d1c 的仓库内容是 Cloudflare functions/_middleware.js，非实际 EdgeOne middleware.js，待取得无密钥的真实构建输入后整合。未部署或启用服务端允许名单。
+
+### EdgeOne 可复现构建候选
+
+基于设置检测候选，新增离线构建器、显式运行时清单及六项合成 ZIP/Git 仓库测试，接入现有架构 CI。安全门禁仅从已验收且哈希匹配的私有 ZIP 复用，配置冲突拒绝打包，最终 ZIP 和逐文件清单分离；不提交实际门禁、不修改云端配置。真实私有 ZIP 尚不可用，线上安全和正式发布未验证。待 CI 与独立复审。
+
+### #89 P1-01 独立审查修复
+
+基于 #91 集成树单独补丁：替换 IDB-first，失败保留旧快照与内存，light 失败补偿，IDB wrapper journal 处理两步间中断；直连替换复用 owner。新增长会话真实事务 abort+重载+重试、quota、启动中断恢复回归。CI/独立增量复审待完成；不部署。
+
+### #90 P1-01 独立审查修复
+
+仅主文字检测按次主动勾选；默认/保护状态/非主文字不发送 key 到本站。无密钥 capability 在实际转发前确认精确允许名单，未知提交结果不重试。恢复原直连 redirect 策略；补充真实设置 UI、无密钥预检及其他 API 类型回归。待新 CI 和独立复审；不启用配置、不部署。
+
+- #92 开发者自查补充：避免成功替换二次隐式保存；启动确认后清除 journal，新增已提交 journal 重载两次及 light 失败+补偿 abort 恢复测试，待最新 CI。
+- #93 开发者自查补充：程序化设置赋值/预设可能绕过 input 事件，授权按勾选时准确表单值绑定，增加程序改 key 不转发用例；同步 #92 最新恢复补丁。
+
+- #92 独立复审：原 P1-01 数据保护专项通过，新增 P1-02（跳过完整渲染链，4 个浏览器失败）。修复只贯穿 renderMessages({persist:false}) 选项，保留装饰链及所有原断言；长历史成功替换测试加强 DOM 行/头像/正文/时间与 journal 原值断言。#93 同步 #92 最新修复，密钥授权增量不变；最新 CI/独立复审待完成。

@@ -16,3 +16,9 @@ jobs:
 
       - name: Verify architecture checker regression fixtures
         run: node --test tests/architecture/check-architecture.test.mjs
+
+      - name: Run reply job unit tests
+        run: node --test tests/unit/*.test.mjs
+
+      - name: Verify offline EdgeOne candidate builder
+        run: python3 -m unittest discover -s tests/unit -p 'test_edgeone_build.py'
