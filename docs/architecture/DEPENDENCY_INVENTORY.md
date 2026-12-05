@@ -122,7 +122,7 @@ This document records observed dependencies, not a target design. Re-verify agai
 - `comm-read-contract.js` loads after `app.js` and before `worldbook.js`.
 - The bridge exposes frozen contact snapshots (`id`, `name`, `avatar`, `group`), profile snapshots (`name`, `account`, `status`) and per-contact message snapshots (`text`, `mine`, `time`). No mutable source records or write methods are exposed.
 - `worldbook.js`, `memory.js` and `wardrobe.js` consume `window.snowfallCommRead`; they no longer read `window.comm`, `comm.contacts` or `comm.profile` directly.
-- `memory.js` obtains message snapshots through `messages(contactId)` and profile display names through `profile()`; the other consumers request only contact metadata/profile fields.
+- `memory.js` uses `messageCounts(contactId, since, excludePrefix)` for list and detail counts. It returns frozen `{total, todo}` with zeroes for unavailable histories. Only summarization requests a selected contact’s `messages(contactId)` and the display name from `profile()`; the other consumers request only contact metadata/profile fields.
 - The adopted checker enforces the three selected read-only consumers and the registered script order; it does not prove every dynamic call. A Playwright contract verifies contact, message and profile snapshot immutability and separation from source records.
 
 The bridge is intentionally read-only and does not create a new communications API for writes. `profiles.js` and `masks.js` still have explicit write integrations and remain outside this read-only migration. Any future consumer needing mutations must use an explicitly reviewed owner operation rather than extending this snapshot contract.

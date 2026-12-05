@@ -110,6 +110,10 @@
 ## Calendar photo store ownership (adopted #67)
 - One owner for existing database v1, images/background; no migration. Expose normal validated save/clear/readRaw and explicitly privileged restoreRawForRollback; distinguish absent records from stored malformed values including undefined with a presence/value snapshot. Await transaction completion and reject blocked opens. Existing UI protection, Blob encoding, backup preflight/confirmation/compensation remain with callers. Keep snow-only entrypoint independent. Revert isolated PR to roll back.
 
+## Memory message counts
+
+记忆页沿用通讯只读接口，按时间和前缀统计消息。每次读取即时计算，避免引入跨模块缓存失效逻辑。
+
 ## Theme section save JSON boundary (adopted #70)
 - Keep the existing `theme-parts.js` saveGroup owner, public names, keys and merge precedence. Snapshot plain JSON data through own property descriptors before validation; reject executable/non-JSON input without invoking ordinary getters or toJSON. A null-prototype staging record preserves unknown JSON keys (including __proto__) without prototype mutation. Existing unknown persisted fields still take precedence; commit the same serialized record only after setItem succeeds.
 - Scope: public section save and its existing theme-file import staging caller (null-prototype own-key copying); preserve validation, existing unknown precedence and compensation order. Broader file import behavior, preset transactions, theme/backup acceptance discrepancies, arbitrary Proxy or hostile global built-ins and cross-document conflicts are separate. No schema migration or protected communication behavior change. Roll back via isolated PR revert.

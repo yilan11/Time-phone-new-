@@ -77,6 +77,10 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 - [x] #68 documentation closure merged at `1c30b1e861c5758e1e448501896b6d301f5b4a3c`; post-merge architecture 47283900585 (15/15), browser 47283900484 (201/201) verified from exact main logs.
 
+## Memory message counts
+
+记忆页计数已覆盖演示消息、整理时间边界和角色隔离。后续性能评估可结合真机长历史数据。
+
 ## Phase 4 maintenance
 
 #69–#75 已合入，第四阶段的集中开发交接已完成。[基线与验收证据](PROGRESS.md#phase-4-handoff)记录在进度文件。以下七类事项继续开放。接入新功能时按受影响模块选取；发现可复现的缺陷或数据风险时也可独立处理。
