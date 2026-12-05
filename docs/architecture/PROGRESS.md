@@ -1,5 +1,7 @@
 # Architecture governance progress
 
+独立应用接入规则见 [开发清单](AGENT_GUIDE.md#standalone-app-checklist)。新增页面须核对存储、冒烟测试和最终 ZIP，私有打包清单由发布方验证。
+
 ## Checkpoint — 2026-11-29
 - Repository: `yilan11/Time-phone-new-` (trailing hyphen is significant).
 - Base: `fix/first-round-bugfix-2026-11-29` at `b70838662e7d27bf67f68801b08d2e45e351a634`.
