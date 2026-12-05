@@ -58,8 +58,8 @@
     (() => {
       'use strict';
       // 在此编写原生 JavaScript。此空白模板不读写任何数据。
-      // 需要保存时，为各 APP 使用不同的键，例如：
-      // snowfall-app-tarot-v1 / snowfall-app-calendar-v1 / snowfall-app-timetable-v1
+      // 新 APP 默认使用 snowfall-app-<英文短名>-v1，保存一个 JSON 对象。
+      // 先登记所有者、校验及备份策略。普通记录禁止混入密钥，详见 AGENT_GUIDE.md。
       // 读取、JSON.parse 和写入都必须 try/catch；校验结构后再使用。
       // 数据损坏时保留原数据并停止覆盖；保存失败时提示用户备份。
       // 禁止 localStorage.clear()，禁止访问其他 APP 的存储键。
