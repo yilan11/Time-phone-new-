@@ -49,7 +49,8 @@ class BuildTests(unittest.TestCase):
         self.hash = b.digest(self.approved.read_bytes())
 
     def build(self, name="out.zip", **kw):
-        return b.build(self.repo, kw.get("commit", self.commit), self.approved, kw.get("hash", self.hash), self.root / name)
+        return b.build(self.repo, kw.get("commit", self.commit), self.approved, kw.get("hash", self.hash),
+                       self.root / name, kw.get("removed", ()))
 
     def test_reproducible_and_exact_overlay(self):
         first, second = self.build(), self.build("other.zip")
@@ -95,6 +96,17 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.build()
         self.assertEqual((self.root / "out.zip").read_bytes(), before)
+
+    def test_previous_runtime_only_paths_require_exact_review(self):
+        with zipfile.ZipFile(self.approved, "a") as z:
+            z.writestr("previous-extra.js", "previous runtime")
+        self.hash = b.digest(self.approved.read_bytes())
+        for removed in ((), ("incorrect.js",), ("previous-extra.js", "incorrect.js")):
+            with self.assertRaises(ValueError):
+                self.build(removed=removed)
+        result = self.build(removed=("previous-extra.js",))
+        self.assertEqual(result["reviewed_runtime_removals"], ["previous-extra.js"])
+        self.assertEqual(result["previous_package_only_paths"], ["previous-extra.js", "tests/old-fixture.js"])
 
     def test_duplicate_overlay_entries_refused(self):
         import warnings

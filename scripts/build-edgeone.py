@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 MANIFEST = "scripts/edgeone-runtime-files.txt"
 MAX_FILE = 64 * 1024 * 1024
@@ -93,7 +93,9 @@ def read_approved_overlay(path, expected):
             require(kind in (0, 0o100000) and not info.is_dir() and 0 < info.file_size <= MAX_FILE,
                     "invalid approved overlay file")
             out[name] = z.read(info)
-        return out
+        old_files = {info.filename for info in z.infolist() if not info.is_dir()}
+        require(all(safe_path(name) for name in old_files), "unsafe approved ZIP path")
+        return out, old_files
 
 
 def merged_config(source, approved):
@@ -128,13 +130,18 @@ def merged_config(source, approved):
     return (json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n").encode()
 
 
-def build(repo, commit, approved_zip, approved_hash, output):
+def build(repo, commit, approved_zip, approved_hash, output, approved_removals=()):
     require(output.suffix == ".zip", "output must be a ZIP")
     report_path = output.with_suffix(".manifest.json")
     require(not output.exists() and not report_path.exists(), "refuse to overwrite existing artifact")
     require(output.parent.is_dir(), "output directory missing")
     files = load_source(repo, commit)
-    overlay = read_approved_overlay(approved_zip, approved_hash)
+    overlay, old_files = read_approved_overlay(approved_zip, approved_hash)
+    # An old runtime-only path is not silently dropped. The maintainer must review
+    # the private prior/new inventories and name exactly the intended removals.
+    old_only = {p for p in old_files - set(files) - OVERLAY if not excluded(p)}
+    require(set(approved_removals) == old_only and len(approved_removals) == len(old_only),
+            "unreviewed previous-package-only paths; compare private inventories first")
     files["middleware.js"] = overlay["middleware.js"]
     files["edgeone.json"] = merged_config(files["edgeone.json"], overlay["edgeone.json"])
     # Fixed ordering, timestamps, modes and uncompressed ZIP records.
@@ -154,6 +161,8 @@ def build(repo, commit, approved_zip, approved_hash, output):
         result = {"source_commit": commit, "approved_overlay_zip_sha256": approved_hash,
                   "zip_sha256": digest(tmp.read_bytes()), "file_count": len(files),
                   "format": "snowfall-edgeone-zip-v1",
+                  "previous_package_only_paths": sorted(old_files - set(files)),
+                  "reviewed_runtime_removals": sorted(old_only),
                   "files": [{"path": name, "bytes": len(data), "sha256": digest(data),
                              "origin": "approved-overlay" if name == "middleware.js" else
                              "merged-config" if name == "edgeone.json" else "source"}
@@ -182,9 +191,12 @@ def main():
     parser.add_argument("--approved-zip", type=Path, required=True)
     parser.add_argument("--approved-sha256", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--approved-removed-path", action="append", default=[],
+                        help="exact previously deployed runtime-only path explicitly reviewed for removal")
     args = parser.parse_args()
     try:
-        result = build(args.repo, args.commit, args.approved_zip, args.approved_sha256, args.output)
+        result = build(args.repo, args.commit, args.approved_zip, args.approved_sha256, args.output,
+                       args.approved_removed_path)
     except (ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile, TypeError, AttributeError) as exc:
         # Do not echo raw source, env, JSON content or subprocess command output.
         print("Build refused: " + (str(exc) if type(exc) is ValueError and not isinstance(exc, json.JSONDecodeError)
