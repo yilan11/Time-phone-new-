@@ -346,3 +346,11 @@ Local static check passed, architecture and job tests 53/53, focused browser tes
 ### EdgeOne 可复现构建候选
 
 基于设置检测候选，新增离线构建器、显式运行时清单及六项合成 ZIP/Git 仓库测试，接入现有架构 CI。安全门禁仅从已验收且哈希匹配的私有 ZIP 复用，配置冲突拒绝打包，最终 ZIP 和逐文件清单分离；不提交实际门禁、不修改云端配置。真实私有 ZIP 尚不可用，线上安全和正式发布未验证。待 CI 与独立复审。
+
+### #89 P1-01 独立审查修复
+
+基于 #91 集成树单独补丁：替换 IDB-first，失败保留旧快照与内存，light 失败补偿，IDB wrapper journal 处理两步间中断；直连替换复用 owner。新增长会话真实事务 abort+重载+重试、quota、启动中断恢复回归。CI/独立增量复审待完成；不部署。
+
+- #92 开发者自查补充：避免成功替换二次隐式保存；启动确认后清除 journal，新增已提交 journal 重载两次及 light 失败+补偿 abort 恢复测试，待最新 CI。
+
+- #92 独立复审：原 P1-01 数据保护专项通过，新增 P1-02（跳过完整渲染链，4 个浏览器失败）。修复只贯穿 renderMessages({persist:false}) 选项，保留装饰链及所有原断言；长历史成功替换测试加强 DOM 行/头像/正文/时间与 journal 原值断言。最新 CI/独立复审待完成。

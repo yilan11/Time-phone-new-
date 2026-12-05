@@ -174,3 +174,140 @@ test('a full localStorage record written after migration replaces the older Inde
   expect(await page.evaluate(() => comm.contacts.find(c => c.id === 'kk').messages)).toEqual(replacement.contacts[0].messages);
   expect(await readFullMessages(page)).toEqual(replacement.contacts[0].messages);
 });
+
+
+async function replaceLast(page, text = '重新生成成功') {
+  return page.evaluate(async text => {
+    const c = comm.contacts.find(c => c.id === 'kk');
+    const original = c.messages.at(-1);
+    return window.snowfallCommReply.deliver(c.id, text, original.time + 1000,
+      { contactId: c.id, index: c.messages.length - 1, time: original.time, text: original.text });
+  }, text);
+}
+
+test('aborted full replacement keeps exact light snapshot and all 100 messages after reload, then retries', async ({ page }) => {
+  await openLegacy(page);
+  await page.reload();
+  await waitForComm(page);
+  const rawBefore = await page.evaluate(key => localStorage.getItem(key), COMM_KEY);
+  await page.evaluate(dbName => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, ...args) {
+      const request = original.call(this, value, ...args);
+      if (this.transaction.db.name === dbName && value?.replacement) this.transaction.abort();
+      return request;
+    };
+  }, IDB_NAME);
+  expect(await replaceLast(page)).toBe('retry');
+  expect(await page.evaluate(key => localStorage.getItem(key), COMM_KEY)).toBe(rawBefore);
+  expect(await page.evaluate(() => comm.contacts.find(c => c.id === 'kk').messages)).toEqual(legacyMessages);
+  await page.reload();
+  await waitForComm(page);
+  expect(await readFullMessages(page)).toEqual(legacyMessages);
+  expect(await page.evaluate(() => comm.contacts.find(c => c.id === 'kk').messages)).toEqual(legacyMessages);
+  expect(await replaceLast(page)).toBe('saved');
+  const expected = [...legacyMessages.slice(0,-1), { mine: false, text: '重新生成成功', time: legacyMessages.at(-1).time + 1000 }];
+  await page.reload();
+  await waitForComm(page);
+  expect(await readFullMessages(page)).toEqual(expected);
+  expect(await page.evaluate(() => comm.contacts.find(c => c.id === 'kk').messages)).toEqual(expected);
+});
+
+test('replacement light quota failure compensates full history', async ({ page }) => {
+  await openLegacy(page);
+  const rawBefore = await page.evaluate(key => localStorage.getItem(key), COMM_KEY);
+  await page.evaluate(key => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k, v) {
+      if(k === key && v.includes('重新生成成功')) throw new DOMException('fixture', 'QuotaExceededError');
+      return set.call(this,k,v);
+    };
+  }, COMM_KEY);
+  expect(await replaceLast(page)).toBe('retry');
+  expect(await page.evaluate(key => localStorage.getItem(key), COMM_KEY)).toBe(rawBefore);
+  expect(await readFullMessages(page)).toEqual(legacyMessages);
+  expect(await page.evaluate(() => comm.contacts.find(c => c.id === 'kk').messages)).toEqual(legacyMessages);
+});
+
+test('startup recovers original full history when interrupted between full and light replacement commits', async ({ page }) => {
+  await openLegacy(page);
+  await page.evaluate(async key => {
+    const previousRaw = localStorage.getItem(key);
+    const draft = await window.snowfallCommIDB.readFull();
+    const contact = draft.contacts.find(c => c.id === 'kk');
+    const index = contact.messages.length - 1, original = contact.messages[index];
+    const entry = { mine: false, text: 'not yet published', time: original.time + 1 };
+    contact.messages[index] = entry;
+    const nextRaw = JSON.stringify(window.snowfallCommIDB.buildLight(draft));
+    await window.snowfallCommIDB.writeFull(draft,{previousRaw,nextRaw,contactId:contact.id,index,original,entry});
+  }, COMM_KEY);
+  await page.reload();
+  await waitForComm(page);
+  expect(await readFullMessages(page)).toEqual(legacyMessages);
+  expect(await page.evaluate(() => comm.contacts.find(c => c.id === 'kk').messages)).toEqual(legacyMessages);
+});
+
+
+test('committed replacement does not republish light snapshot on render and clears journal on reload', async ({ page }) => {
+  await openLegacy(page);
+  await page.locator('[data-go="communications"]').first().click();
+  await page.locator('#commContent .comm-row').first().click();
+  await expect(page.locator('#chat.active')).toBeVisible();
+  expect(await replaceLast(page)).toBe('saved');
+  async function record() {
+    return page.evaluate(async () => {
+      const db = await window.snowfallCommIDB.open();
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction('kv','readonly');
+          const req = tx.objectStore('kv').get('comm');
+          tx.oncomplete = () => resolve(req.result);
+          tx.onabort = () => reject(tx.error);
+        });
+      } finally { db.close(); }
+    });
+  }
+  await expect(page.locator('#messages > .msg-row')).toHaveCount(legacyMessages.length);
+  const lastRow=page.locator('#messages > .msg-row').last();
+  await expect(lastRow.locator('.chat-face')).toHaveCount(1);
+  await expect(lastRow.locator('.bubble')).toHaveText('重新生成成功');
+  await expect(lastRow.locator('.bubble > small')).toHaveCount(0);
+  await expect(lastRow.locator('.msg-meta .msg-time')).toHaveCount(1);
+  await expect(page.locator('#messages > .msg-divider').first()).toBeVisible();
+  const saved = await record();
+  expect(saved.replacement.nextRaw).toBe(await page.evaluate(key=>localStorage.getItem(key),COMM_KEY));
+  const expected = [...legacyMessages.slice(0,-1), { mine: false, text: '重新生成成功', time: legacyMessages.at(-1).time + 1000 }];
+  for(let i=0;i<2;i++){
+    await page.reload();await waitForComm(page);
+    expect(await page.evaluate(()=>window.snowfallCommStore.mode())).toBe('idb');
+    expect(await page.evaluate(()=>comm.contacts.find(c=>c.id==='kk').messages)).toEqual(expected);
+    expect((await record()).replacement).toBeUndefined();
+  }
+});
+
+test('failed light write and aborted compensation recover original history on reload', async ({ page }) => {
+  await openLegacy(page);
+  const rawBefore = await page.evaluate(key => localStorage.getItem(key), COMM_KEY);
+  await page.evaluate(({key,dbName})=>{
+    const set=Storage.prototype.setItem,put=IDBObjectStore.prototype.put;
+    let wroteJournal=false;
+    Storage.prototype.setItem=function(k,v){
+      if(k===key&&v.includes('重新生成成功'))throw new DOMException('fixture','QuotaExceededError');
+      return set.call(this,k,v);
+    };
+    IDBObjectStore.prototype.put=function(value,...args){
+      const req=put.call(this,value,...args);
+      if(this.transaction.db.name===dbName){
+        if(value?.replacement)wroteJournal=true;
+        else if(wroteJournal)this.transaction.abort();
+      }
+      return req;
+    };
+  },{key:COMM_KEY,dbName:IDB_NAME});
+  expect(await replaceLast(page)).toBe('retry');
+  expect(await page.evaluate(key=>localStorage.getItem(key),COMM_KEY)).toBe(rawBefore);
+  expect(await page.evaluate(()=>comm.contacts.find(c=>c.id==='kk').messages)).toEqual(legacyMessages);
+  await page.reload();await waitForComm(page);
+  expect(await readFullMessages(page)).toEqual(legacyMessages);
+  expect(await page.evaluate(()=>comm.contacts.find(c=>c.id==='kk').messages)).toEqual(legacyMessages);
+});
