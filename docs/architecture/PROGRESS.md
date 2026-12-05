@@ -132,6 +132,8 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 
 ## Standalone app checks
 
+应用登记表由页面与 CI 共读。塔罗校验共用，备份按收集、预检与恢复拆分。世界书和衣柜沿用只读接口的异常处理。
+
 增加独立应用键登记、iframe 版本及冒烟页面检查。静态检查通过，架构自测 28/28。
 
 ## Timetable adoption baseline candidate — 2026-12-03

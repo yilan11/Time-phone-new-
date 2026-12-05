@@ -15,15 +15,22 @@
   <script src="apps/schedule/record.js?v=2" defer></script>
   <script src="apps/calendar/record.js?v=1" defer></script>
   <script src="apps/calendar/photo-store.js?v=1" defer></script>
-  <script src="settings.js?v=app-backup-1" defer></script>
+  <script id="publicAppRecords" type="application/json">
+    [
+      ["snowfall-app-timetable-v1", "timetable"],
+      ["snowfall-app-notes-demo-v1", "notes"]
+    ]
+  </script>
+  <script src="apps/tarot/record.js?v=1" defer></script>
+  <script src="settings.js?v=app-backup-2" defer></script>
   <script src="mcp.js?v=mcp-2" defer></script>
   <script src="comm-idb.js?v=1" defer></script>
   <script src="app.js?v=idb-1" defer></script>
   <script src="comm-read-contract.js?v=1" defer></script>
   <script src="docx-reader.js?v=1" defer></script>
-  <script src="worldbook.js?v=2" defer></script>
+  <script src="worldbook.js?v=3" defer></script>
   <script src="memory.js?v=5" defer></script>
-  <script src="wardrobe.js?v=2" defer></script>
+  <script src="wardrobe.js?v=3" defer></script>
   <link rel="stylesheet" href="snowfall.css?v=1">
   <script src="snowfall.js?v=1" defer></script>
   <style>@keyframes sf-safety{to{visibility:hidden;pointer-events:none}}</style>
@@ -459,7 +466,7 @@ color: #3e3655;
     </section>
     <section class="screen" id="app-tarot">
       <header class="html-app-header"><button type="button" class="back" data-go="home" aria-label="返回桌面">‹</button><b>塔罗</b></header>
-      <iframe class="html-app-frame" src="tarot.html?v=10" title="塔罗抽牌" loading="lazy"></iframe>
+      <iframe class="html-app-frame" src="tarot.html?v=11" title="塔罗抽牌" loading="lazy"></iframe>
     </section>
     <section class="screen" id="app-memory"><header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>记忆</b></header><div class="app-placeholder"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5a4 4 0 0 0-5 6 5 5 0 0 0 5 8m8-14a4 4 0 0 1 5 6 5 5 0 0 1-5 8M8 3v18m8-18v18M4 11h4m8 0h4"/></svg></span><h2>记忆</h2><p>入口已就位，具体功能待完善。</p><button data-go="home">返回桌面</button></div></section>
     <section class="screen" id="app-countdown"><header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>倒数日</b></header><div class="app-placeholder"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14M5 21h14M7 3v4l5 5-5 5v4m10-18v4l-5 5 5 5v4"/></svg></span><h2>倒数日</h2><p>入口已就位，具体功能待完善。</p><button data-go="home">返回桌面</button></div></section>

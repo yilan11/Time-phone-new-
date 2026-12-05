@@ -4,7 +4,7 @@ Original baseline: `fix/first-round-bugfix-2026-11-29` / `b708386`. Reconciled m
 
 ## Runtime
 - `index.html` is the main shell: classic deferred scripts + global CSS. No root package/build/test/lint/TS config or module loader.
-- Main script order: `kk-knowledge`, `apps/schedule/record`, `apps/calendar/record`, `apps/calendar/photo-store`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `schedule-widget`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
+- Main script order: `kk-knowledge`, `apps/schedule/record`, `apps/calendar/record`, `apps/calendar/photo-store`, `apps/tarot/record`, `settings`, `mcp`, `comm-idb`, `app`, `comm-read-contract`, `docx-reader`, `worldbook`, `memory`, `wardrobe`, `snowfall`, `wallet`, `vendor/qrcode`, `profiles`, `masks`, `nav`, `chat-tools`, `music`, `desktop-widgets`, `widgets-ins`, `schedule-widget`, `desktop`, `theme`, `theme-parts`, `theme-preview`, `css-presets`, `gomoku`, `image-picker` (all `.js`). Order is an implicit contract.
 - Standalone pages: `calendar.html`, `calendar-snow.html`, `theater.html`, `tarot.html`, `notes-demo.html`, `schedule.html`, `widgets/*.html`.
 - `mcp-proxy/` is a separate Node >=18 service.
 
@@ -18,7 +18,7 @@ New-feature placement is defined in [AGENT_GUIDE.md](AGENT_GUIDE.md); this table
 | Settings/backup/logging | `settings.js` |
 | MCP/knowledge | `mcp.js`, `kk-knowledge.js` |
 | Standalone calendar | `apps/calendar/runtime.js` shared core; `apps/calendar/record.js` canonical pure record contract; `apps/calendar/photo-store.js` photo IndexedDB owner; `calendar.html`, `calendar-snow.html` distinct entrypoints; photo UI/contrast stays in `calendar.html` |
-| Standalone tarot/theater/notes | `tarot.html`, `theater.html`, `notes-demo.*` |
+| Standalone tarot/theater/notes | `tarot.html` and shared `apps/tarot/record.js`, `theater.html`, `notes-demo.*` |
 | Standalone timetable | `schedule.html`, `schedule.js`, `schedule.css`, `apps/schedule/record.js` (shared record contract); `schedule-widget.js` is a read-only desktop consumer |
 | Standalone widgets | `widgets/*.html` and `widgets/index.html` preview; `widgets/photo-widget-runtime.js` owns shared pw/pl/dc behavior |
 | Shared document parsing | `docx-reader.js` |
