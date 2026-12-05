@@ -17,6 +17,7 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 - Do not claim a test, build, browser run or deployment succeeded unless it was actually executed and its result observed.
 
 ## Mandatory placement and merge policy
+- Before adding a standalone app, follow [app integration and backup checks](docs/architecture/AGENT_GUIDE.md#standalone-app-checklist), including cache versions and release ZIP verification.
 - Follow the new-feature directory, module interface, storage registration and CSS rules in `docs/architecture/AGENT_GUIDE.md` before writing code; existing functionality remains with its canonical owner in `ARCHITECTURE_MAP.md`.
 - Do not bypass static-architecture-check or browser-smoke. Both checks must pass for the latest PR head before authorized merge. GitHub required-check protection is a separate repository setting; never claim it is enabled without evidence.
 - Dynamic storage/backup writes and dependency/selector gaps still require tests and review.
@@ -28,6 +29,13 @@ This file is the repository-wide entry point for AI coding agents. Read it befor
 - Complete caller migration and verify behavior before deleting replaced implementations.
 - Avoid speculative abstractions, cosmetic directory moves and compatibility layers without a concrete need.
 - Preserve intentional differences between standalone applications unless product behavior is explicitly approved to converge.
+
+## Incremental review fixes
+
+- Track each finding by ID, severity, status and evidence. Update only changed findings on follow-up.
+- Fix failed requirements and proven regressions with the smallest patch. Reopen passed items only when affected by the fix and explain the dependency.
+- Data loss, secret exposure, broken behavior and failed required checks block acceptance. Track optional style changes and unconfirmed risks separately.
+- Run focused tests during iteration. Batch the complete patch for final CI and verify both required checks on the latest head.
 
 ## Required workflow
 1. Inspect callers, readers/writers, storage keys, migrations, load order, CSS selectors, HTML entrypoints and external contracts before changing a module.

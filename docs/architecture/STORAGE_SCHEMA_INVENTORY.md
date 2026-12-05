@@ -4,6 +4,12 @@
 > Original branch: `integration/safe-adoptions-2026-11-30`; communications/API and photo-widget ownership reconciled against main `b26957f2` on 2026-12-03. Other rows remain first-pass evidence; re-audit after PR #48 before changing contracts.  
 > Purpose: establish the current persisted-data contract before schema normalization or migration work. This document is an evidence-based inventory, not permission to rewrite data.
 
+## Standalone app backup policy
+
+塔罗页面和备份共用 apps/tarot/record.js。五个历史键的格式沿用原约定。
+
+index.html 的 publicAppRecords JSON 清单 登记无凭据的 snowfall-app-timetable-v1 和 snowfall-app-notes-demo-v1，两者沿用原校验。未登记的 snowfall-app-* 对象或数组仅允许明确包含密钥时原样导出，非法值两种模式均拒绝。未识别的 SECRET 后缀默认停止导出。既有 v1 导入维持原规则。
+
 ## 1. Scope and evidence rules
 
 This inventory covers repository-owned browser persistence found in the main shell scripts, standalone HTML applications, widget documents, and embedded storage adapters. It distinguishes:
@@ -47,6 +53,8 @@ The communications runtime and its persisted data remain a high-risk compatibili
 | API providers | `snowfall-sub-api-v1`, `snowfall-image-api-v1`, `snowfall-voice-api-v1` | `settings.js` | Object with provider/base/key/model and optional voice | No schema version; form validation on save | Included; keys redacted unless credentials included |
 | API presets | `snowfall-api-presets-v1` | `settings.js` | Object grouped by `text/sub/image/voice`; each array stores provider/base/key/model/name and optional voice; max 20 per group | No schema version; save de-duplicates by name | Included; preset keys redacted by default |
 | Error log | `snowfall-errorlog-v1` | `settings.js` | Array of `{t,kind,text}`, capped at 200 entries and 800 chars per message | No schema version; malformed log reads as empty; deliberately excluded from backup | Excluded intentionally |
+
+通讯联系人可选的 `replySettings` 包含布尔值 `auto` 与整数秒数 `seconds`（1–86400）。缺失时界面使用关闭和 5 秒。该字段随原有通讯快照、IndexedDB 全量记录与备份保存，由 `app.js` 独占正常写入。
 
 ## 3. Standalone HTML application storage
 
@@ -185,3 +193,7 @@ Calendar common runtime adopted by #63: existing event/preference/reminder key i
 Phase 3 calendar record contract adopted by #66: `apps/calendar/record.js` owns pure calendar date/event/preferences/reminder validation; runtime and backup preflight share the existing runtime acceptance rules. Restore accepts owner-valid years 0001–0099 and Unicode/legacy caption strings; UI normalization and edit lengths unchanged. Invalid IDs, createdAt and non-string decoration colors are rejected before any restore write. Raw stored JSON, unknown fields, keys, adapter and backup envelope remain unchanged. No migration, no expanded domain coverage; owner-invalid backups require repair before restore.
 
 Phase 3 photo store adopted by #67: keep database v1/store/record unchanged; one IndexedDB owner returns a presence/value snapshot (count and get in one transaction), validates normal Blob save, clears explicitly, and restores exact structured-clone raw value only for compensation. Invalid stored falsy values now block export/normal replacement rather than being silently treated as missing. Neither the envelope nor valid-photo acceptance changes. Transactions resolve after commit; blocked opens reject. Cross-tab write conflicts remain a separate concern.
+
+`snowfall-reply-mode-v1` 由 `modules/reply-stream/index.js` 读写。可选字段 stream、keepAlive 为布尔值，缺失时分别取 true、false；编辑保留未知字段，异常原值暂停写入。settings 的 v1 备份随已有前缀规则收录此键，导入由所有者 validRecord 预检。
+
+IndexedDB `snowfall-reply-jobs-v1` / `jobs` 归 modules/reply-jobs；每条仅含 jobId、contactId、createdAt，用于同源恢复。任务不进个人备份。无法保存待取回记录时在 POST 前直连。Cloud Function 的 snowfall-reply-jobs Blob 存回复、状态、所有者摘要及时间，不存密钥或输入消息。完成交付后删除，遗留记录按 24 小时窗口机会性清理。

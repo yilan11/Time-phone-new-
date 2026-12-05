@@ -228,6 +228,7 @@ label.q{display:block;font-size:12px;color:var(--sub);margin-bottom:6px;letter-s
     <div id="histList"><div class="empty">还没有记录</div></div>
   </section>
 </main>
+<script src="apps/tarot/record.js?v=1"></script>
 <script>
 (()=>{
 "use strict";
@@ -308,25 +309,13 @@ function getSpread(k){ if(SPREADS[k]) return SPREADS[k]; const c=customSpreads.f
 let pickMode=false, fanDeck=[], pickedIdx=[];
 
 /* ---------- 存储：所有塔罗数据先统一预检；异常时 fail-closed ---------- */
-const TAROT_KEYS=['tarot_history_v1','tarot_daily_v1','tarot_flip_v1','tarot_spreads_v1','tarot_interp_v1'];
+const { keys: TAROT_KEYS, validRecord: validTarotValue } = window.snowfallTarotRecord;
 const tarotDefaults={
  tarot_history_v1:[],tarot_daily_v1:{date:'',key:'',rev:false},tarot_flip_v1:'auto',
  tarot_spreads_v1:[],tarot_interp_v1:{mode:'standard',name:'',persona:'',charVer:'serious',charStyle:''}
 };
 let tarotStorageReadable=true,tarotStorageIssue='',tarotStoragePromise=null;
 const tarotCache=new Map();
-function validTarotValue(k,v){
- if(v===null)return true;
- if(k==='tarot_history_v1')return Array.isArray(v)&&v.length<=30&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Number.isFinite(x.ts)&&typeof x.spread==='string'&&typeof x.q==='string'&&Array.isArray(x.cards)&&x.cards.length<=12&&x.cards.every(c=>c&&typeof c==='object'&&typeof c.key==='string'&&typeof c.pos==='string'&&typeof c.rev==='boolean'));
- if(k==='tarot_daily_v1')return !!v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.date==='string'&&typeof v.key==='string'&&typeof v.rev==='boolean';
- if(k==='tarot_flip_v1')return v==='manual'||v==='auto';
- if(k==='tarot_spreads_v1')return Array.isArray(v)&&v.length<=50&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.positions)&&x.positions.length>=1&&x.positions.length<=12&&x.positions.every(p=>typeof p==='string'&&p.length>0));
- if(k==='tarot_interp_v1')return !!v&&typeof v==='object'&&!Array.isArray(v)&&
-  (v.mode===undefined||['standard','custom','char'].includes(v.mode))&&
-  (v.name===undefined||typeof v.name==='string')&&(v.persona===undefined||typeof v.persona==='string')&&
-  (v.charVer===undefined||['serious','fun'].includes(v.charVer))&&(v.charStyle===undefined||typeof v.charStyle==='string');
- return false;
-}
 function showTarotStorageWarning(){
  let panel=$('tarotStorageWarning');if(panel)return;
  panel=document.createElement('div');panel.id='tarotStorageWarning';panel.className='tarot-storage-warning';

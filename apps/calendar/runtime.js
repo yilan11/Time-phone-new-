@@ -159,7 +159,7 @@ $('decorationUseColor').onchange=()=>{$('decorationColor').disabled=!$('decorati
 $('saveDecorationBtn').onclick=()=>transaction($('saveDecorationBtn'),async()=>{
  const emoji=$('decorationEmoji').value.trim(),note=$('decorationNote').value.trim();
  if(length(emoji)>16||length(note)>1000){$('decorationError').textContent='小标记最多 16 字，备注最多 1000 字。';return}
- const d={emoji,note,dot:$('decorationDot').checked,bold:$('decorationBold').checked,color:$('decorationUseColor').checked?$('decorationColor').value:null},next=clonePrefs();
+ const d={...prefs.decorations[decorationTarget],emoji,note,dot:$('decorationDot').checked,bold:$('decorationBold').checked,color:$('decorationUseColor').checked?$('decorationColor').value:null},next=clonePrefs();
  if(!emoji&&!note&&!d.dot&&!d.bold&&!d.color)delete next.decorations[decorationTarget];else next.decorations[decorationTarget]=d;
  if(await savePrefs(next)){forceClose('decorationWrap');toast('日期装饰已保存')}
 });

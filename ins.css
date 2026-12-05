@@ -104,7 +104,6 @@
 #app-gomoku .gm-status{color:var(--ins-ink);font-weight:600;letter-spacing:0}
 
 /* ---------- 世界书 / 设置 小细节 ---------- */
-.wb-switch input:checked+i{background:var(--ins-ink)}
 .wb-badge.always{background:#f3e9ec;color:#8e5b67}.wb-badge.key{background:var(--ins-paper-2);color:var(--ins-ink-2)}
 .wb-chip{background:var(--ins-paper-2);color:var(--ins-ink-2)}
 .wb-mode button{border-color:var(--ins-rule);background:var(--ins-surface-solid);color:var(--ins-ink-2);border-radius:var(--ins-r-pill)}
@@ -249,9 +248,14 @@
 .no-statusbar .screen{padding-top:env(safe-area-inset-top,0px)}
 .set-switch-row{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px}
 .set-switch-row span{display:flex;flex-direction:column;gap:3px}.set-switch-row small{color:var(--ins-ink-3);font-size:12px;line-height:1.6;font-weight:400}
-.set-switch-row input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:0 0 46px;width:46px;height:28px;border-radius:999px;background:#d8e1ea;position:relative;transition:background .2s;margin:0}
-.set-switch-row input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(47,69,89,.25);transition:transform .2s var(--ins-ease)}
-.set-switch-row input[type=checkbox]:checked{background:var(--ins-ink)}.set-switch-row input[type=checkbox]:checked::after{transform:translateX(18px)}
+:is(.set-switch-row,.wb-switch) input[type=checkbox],input.cs-switch{
+  appearance:none;-webkit-appearance:none;display:inline-grid;place-items:center;
+  flex:0 0 22px;width:22px;height:22px;margin:0;border:1.5px solid currentColor;
+  border-radius:0;background:var(--ins-surface-solid);color:var(--ins-ink);cursor:pointer
+}
+:is(.set-switch-row,.wb-switch) input[type=checkbox]:checked::after,input.cs-switch:checked::after{
+  content:"";width:10px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)
+}
 /* 桌面分区 CSS */
 .desk-parts{margin:10px 0 14px;display:flex;flex-direction:column;gap:10px}
 .desk-parts-h{margin:6px 0 0;font-size:14px;font-weight:600;color:var(--ins-ink)}
@@ -361,9 +365,6 @@
 .screen .chat-sheet-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%!important;min-height:48px!important;padding:0 14px!important;border-radius:14px!important;background:var(--ins-surface-solid)!important;border:1px solid var(--ins-rule)!important;color:var(--ins-ink)!important;font:inherit;font-size:15px!important;box-shadow:none!important;margin:0!important;text-align:left}
 .chat-sheet-group{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .chat-sheet-select{border:1px solid var(--ins-rule);border-radius:999px;background:#fff;color:var(--ins-ink);font:inherit;font-size:15px;padding:6px 10px;max-width:60%}
-.chat-switch input{appearance:none;-webkit-appearance:none;flex:0 0 46px;width:46px;height:28px;border-radius:999px;background:#d8e1ea;position:relative;margin:0;transition:background .2s}
-.chat-switch input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(47,69,89,.25);transition:transform .2s}
-.chat-switch input:checked{background:var(--ins-ink)}.chat-switch input:checked::after{transform:translateX(18px)}
 .chat-sheet-tip{font-size:12px;color:var(--ins-ink-3);line-height:1.6;margin:2px 4px}
 .screen .chat-sheet-close{justify-content:center!important;color:var(--ins-ink-3)!important}
 /* 衣柜分类 */
@@ -383,6 +384,24 @@
 .msg-col{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:calc(100% - 92px)}
 .msg-row.mine .msg-col{align-items:flex-end}
 #chat .msg-row .bubble{margin:0!important;max-width:100%!important;align-self:auto!important}
+#chat .msg-row .chat-gift-bubble{background:#fff0dc;border-color:#f4d8b6;color:#793c16}
+.chat-action-area{position:relative;flex:none}
+#chat :is(#chatPlus,#chatSend){flex:0 0 44px;min-height:44px;padding:0;font-size:24px;line-height:1}
+.chat-actions{
+  position:absolute;z-index:3;inset:auto 12px calc(100% + 7px);
+  display:flex;gap:16px;padding:14px;
+  background:var(--ins-surface-solid);border:1px solid var(--ins-rule);border-radius:18px;box-shadow:var(--ins-soft-shadow)
+}
+.chat-actions button{display:grid;justify-items:center;gap:6px;min-width:68px;padding:0;border:0;background:none;color:var(--ins-ink);font-size:13px}
+.chat-actions button span{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--ins-paper-2);font-size:25px}
+.chat-actions button .chat-gift-icon{position:relative;background:#fff0dc}
+.chat-gift-icon::before{content:"";width:18px;height:23px;border-radius:4px;background:linear-gradient(to bottom,#dc6a4b 38%,#b84a2e 38%)}
+.chat-gift-icon::after{content:"";position:absolute;top:17px;width:6px;height:6px;border-radius:50%;background:#ffd68e}
+#chatGiftDialog{width:min(88vw,340px);padding:22px;border:1px solid var(--ins-rule);border-radius:18px;background:var(--ins-surface-solid);color:var(--ins-ink)}
+#chatGiftDialog::backdrop{background:#17273855}
+#chatGiftTitle,#chatGiftDialog .hint{margin:0}
+.chat-gift-buttons{display:flex;gap:8px}
+.chat-gift-buttons button{flex:1}
 .msg-meta{display:flex;gap:6px;font-size:11px;color:var(--ins-ink-3);margin:3px 4px 0}
 .msg-read{color:var(--ins-signal)}.msg-read.is-read{color:var(--ins-ink-3)}
 /* 聊天设置页 */
@@ -394,12 +413,11 @@
 .cs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-top:1px solid var(--ins-rule)}.cs-card>.cs-row:first-child{border-top:0}
 .cs-text{display:flex;flex-direction:column;gap:2px;min-width:0}.cs-text b{font-weight:600;font-size:15px;color:var(--ins-ink)}.cs-text small{font-size:12px;color:var(--ins-ink-3)}
 .cs-link{cursor:pointer}.cs-chev{font-style:normal;color:var(--ins-ink-3);font-size:20px}
-.cs-switch{appearance:none;-webkit-appearance:none;flex:0 0 46px;width:46px;height:28px;border-radius:999px;background:#d8e1ea;position:relative;margin:0;transition:background .2s}
-.cs-switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(47,69,89,.25);transition:transform .2s}
-.cs-switch:checked{background:var(--ins-ink)}.cs-switch:checked::after{transform:translateX(18px)}
+#chatSettings .cs-interval{--ins-ink:#222;--ins-ink-2:var(--ins-ink);justify-content:flex-start;gap:8px;font-size:15px}
+#chatSettings .cs-interval:has(input:disabled){--ins-ink:#777;--ins-surface-solid:var(--ins-paper-2)}
+#chatSettings .cs-interval input{width:5.5em;min-height:38px;padding:4px 6px;text-align:center}
 .cs-select{border:1px solid var(--ins-rule);border-radius:999px;background:#fff;color:var(--ins-ink);font:inherit;font-size:15px;padding:6px 10px;max-width:55%}
 .cs-tip{display:block;font-size:12px;color:var(--ins-ink-3);padding:0 0 12px}
-.cs-foot{text-align:center;font-size:12px;color:var(--ins-ink-3);margin:18px 0}
 /* 面具 */
 .mk-top{display:flex;gap:14px;align-items:flex-start}
 .mk-avatar{flex:0 0 42px;height:42px;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:var(--ins-paper-2);font-weight:600;color:var(--ins-ink-2)}.mk-avatar img{width:100%;height:100%;object-fit:cover}
