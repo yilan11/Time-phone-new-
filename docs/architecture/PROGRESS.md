@@ -38,6 +38,10 @@
 Make desktop layout storage single-owner by moving retired-widget cleanup into `desktop.js` and removing the direct write from `widgets-ins.js`. This is deferred until a browser-level migration regression test can verify existing v4 layouts and legacy `letter` widget cleanup.
 
 
+## Standalone app backup policy
+
+应用备份补强：tests/browser/app-backup.spec.js 覆盖标量拒绝、失败零写入、未知敏感记录和真实下载恢复。通讯存储及历史导入规则不变。
+
 ## Selective adoption checkpoint — 2026-11-30
 
 - Repository: `yilan11/Time-phone-new-`.
