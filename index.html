@@ -10,7 +10,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="雪落机">
   <title>雪落机</title>
-  <link rel="stylesheet" href="style.css?v=world-2">
+  <link rel="stylesheet" href="style.css?v=chat-reply-1">
+<link rel="stylesheet" href="modules/desktop-boot/styles.css?v=1">
+<script src="modules/desktop-boot/index.js?v=1"></script>
   <script src="kk-knowledge.js?v=4" defer></script>
   <script src="apps/schedule/record.js?v=2" defer></script>
   <script src="apps/calendar/record.js?v=1" defer></script>
@@ -22,14 +24,18 @@
     ]
   </script>
   <script src="apps/tarot/record.js?v=1" defer></script>
-  <script src="settings.js?v=app-backup-2" defer></script>
+  <script src="settings.js?v=combined-4" defer></script>
   <script src="mcp.js?v=mcp-2" defer></script>
-  <script src="comm-idb.js?v=1" defer></script>
-  <script src="app.js?v=idb-1" defer></script>
+  <script src="comm-idb.js?v=replace-recovery-2" defer></script>
+<link rel="stylesheet" href="modules/reply-stream/styles.css?v=2">
+<script defer src="modules/reply-stream/wire.js?v=1"></script>
+<script defer src="modules/reply-jobs/index.js?v=2"></script>
+<script defer src="modules/reply-stream/index.js?v=8"></script>
+  <script src="app.js?v=combined-5" defer></script>
   <script src="comm-read-contract.js?v=2" defer></script>
   <script src="docx-reader.js?v=1" defer></script>
-  <script src="worldbook.js?v=3" defer></script>
-  <script src="memory.js?v=6" defer></script>
+  <script src="worldbook.js?v=3-chat-reply-1" defer></script>
+  <script src="memory.js?v=6-chat-reply-1" defer></script>
   <script src="wardrobe.js?v=3" defer></script>
   <link rel="stylesheet" href="snowfall.css?v=1">
   <script src="snowfall.js?v=1" defer></script>
@@ -43,7 +49,7 @@
 <script defer src="profiles.js?v=ref-1"></script>
 <script defer src="masks.js?v=1"></script>
 <script defer src="nav.js?v=1"></script>
-<script defer src="chat-tools.js?v=2"></script>
+<script defer src="chat-tools.js?v=render-options-1"></script>
 <link rel="stylesheet" href="desktop.css?v=fit-2">
 <script defer src="music.js?v=vinyl-1"></script>
 <script defer src="desktop-widgets.js?v=tap-2"></script>
@@ -59,8 +65,9 @@
 <script defer src="gomoku.js?v=1"></script>
 <script defer src="image-picker.js?v=pick-2"></script>
 <link rel="stylesheet" href="html-apps.css?v=2">
-<link rel="stylesheet" href="ins.css?v=16">
+<link rel="stylesheet" href="ins.css?v=chat-reply-2-fit">
 <link rel="stylesheet" href="schedule-widget.css?v=1">
+<script defer src="modules/history-nav/index.js?v=1"></script>
 </head>
 <body>
   <main class="phone" aria-label="小手机原型">
@@ -111,10 +118,29 @@
     </section>
     <section class="screen" id="app-widgets"><header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>小组件</b></header><div class="scroll widget-manager"><p class="hint" id="widgetIntro">同一种小组件可以添加多个，每个的内容、尺寸和位置独立保存。长按桌面上的小组件，点齿轮编辑，点 × 移除；移除后可在列表中恢复。</p><div id="widgetCatalog"></div><section id="widgetEditor" class="widget-editor" aria-label="编辑小组件" hidden></section><p id="widgetStatus" role="status" aria-live="polite"></p></div></section>
     <section class="screen" id="chat">
-      <header><button class="back" data-go="home" aria-label="返回桌面">‹</button><div><b>阿遥</b><small><span id="chatStatus">演示模式 · 尚未配置接口</span></small></div><button id="chatEditRole" class="header-action" type="button" hidden>资料</button></header>
+      <header><button class="back" data-go="home" aria-label="返回桌面">‹</button><div><b>阿遥</b><small><span id="chatStatus" role="status">演示模式 · 尚未配置接口</span></small></div><button id="chatEditRole" class="header-action" type="button" hidden>资料</button></header>
       <div class="scroll chat-messages" id="messages" aria-live="polite"></div>
-      <form id="chatForm" class="composer"><input id="chatInput" placeholder="给阿遥发消息…" autocomplete="off" required maxlength="1000"><button type="submit">发送</button></form>
+      <div class="chat-action-area">
+        <form id="chatForm" class="composer">
+          <button id="chatPlus" type="button" aria-label="更多聊天功能" aria-expanded="false" aria-controls="chatActions">+</button>
+          <input id="chatInput" aria-label="聊天消息" placeholder="给阿遥发消息…" autocomplete="off" maxlength="1000">
+          <button id="chatSend" type="submit" aria-label="发送" title="发送">↑</button>
+        </form>
+        <div id="chatActions" class="chat-actions" aria-label="聊天功能" hidden>
+          <button id="chatRegenerate" type="button"><span aria-hidden="true">↻</span>重新生成</button>
+          <button id="chatGift" type="button"><span class="chat-gift-icon" aria-hidden="true"></span>发红包</button>
+        </div>
+      </div>
     </section>
+    <dialog id="chatGiftDialog" aria-labelledby="chatGiftTitle">
+      <form id="chatGiftForm" class="api-form">
+        <h3 id="chatGiftTitle">发红包</h3>
+        <label>金额（元）<input id="chatGiftAmount" type="number" inputmode="decimal" min="0.01" max="9999.99" step="0.01" required></label>
+        <label>祝福语<input id="chatGiftGreeting" maxlength="40" placeholder="祝你今天开心"></label>
+        <p class="hint">虚拟红包，仅在当前聊天里显示。</p>
+        <div class="chat-gift-buttons"><button id="chatGiftCancel" class="secondary" type="button">取消</button><button type="submit">发送红包</button></div>
+      </form>
+    </dialog>
     <span id="badge" hidden></span>
     <section class="screen" id="feed">
       <header><button class="back" data-go="home" aria-label="返回桌面">‹</button><b>动态</b></header>
@@ -134,7 +160,7 @@
 <label class="remember"><input id="rememberKey" type="checkbox">在本机记住密钥（明文存储，不建议共享设备使用）</label>
 <button type="submit">保存并启用</button><button type="button" id="disableApi">关闭接口并忘记密钥</button>
 </form><p id="apiStatus" class="hint" role="status" aria-live="polite"></p>
-<p class="hint">使用 OpenAI 兼容的 Chat Completions 接口。地址填到 /v1 即可，也支持完整 /chat/completions 地址。消息会发送给填写的服务商，可能产生费用。服务商必须允许浏览器跨域请求；本页没有代理服务器。</p><h2>雪落机</h2><p>聊天与相遇共用上面的接口配置，分别保存对话。未连接时为预设试玩。记录和主题保存在当前浏览器；关闭网页后不会后台运行。</p><p class="hint">版本：雪落机 1.0 · 2026.11.23</p><button id="reset" class="danger">清除本机演示数据</button><p class="hint">清除后会重新显示初始演示内容；此操作不可撤销。</p></div>
+<p class="hint">使用 OpenAI 兼容的 Chat Completions 接口。地址填到 /v1 即可，也支持完整 /chat/completions 地址。消息会发送给填写的服务商，可能产生费用。服务商必须允许浏览器跨域请求；本页没有代理服务器。</p><h2>雪落机</h2><p>聊天与相遇共用上面的接口配置，分别保存对话。未连接时为预设试玩。记录和主题保存在当前浏览器；在「设置 → 其他」开启「后台保活」后，离开网页时回复会继续生成。</p><p class="hint">版本：雪落机 1.0 · 2026.11.23</p><button id="reset" class="danger">清除本机演示数据</button><p class="hint">清除后会重新显示初始演示内容；此操作不可撤销。</p></div>
     </section>
     <section class="screen" id="beauty">
       <header><button class="back" data-go="home" aria-label="返回">‹</button><div><b>主题</b><small>让这片小天地更像你</small></div></header>

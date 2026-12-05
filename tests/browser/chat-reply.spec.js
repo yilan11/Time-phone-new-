@@ -1,0 +1,212 @@
+const { test, expect } = require('@playwright/test');
+
+const contacts = [
+  { id: 'kk', name: 'kk小助手', messages: [{ mine: false, text: '你好，先聊一句。', time: 1700000000000 }] },
+  { id: 'beta', name: '小冰', messages: [], replySettings: { editorMetadata: '保留这个字段' } }
+];
+
+async function start(page, { api = false } = {}) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(({ contacts, api }) => {
+    if (sessionStorage.getItem('chat-reply-seeded')) return;
+    localStorage.setItem('little-phone-communications-v1', JSON.stringify({
+      contacts, profile: { name: '我', account: 'local-user', status: '' }
+    }));
+    if (api) localStorage.setItem('little-phone-api-v1', JSON.stringify({
+      enabled: true, base: location.origin + '/mock-api/v1', key: 'test-key', model: 'test-model', remember: true
+    }));
+    sessionStorage.setItem('chat-reply-seeded', '1');
+  }, { contacts, api });
+  await page.goto('/index.html');
+  await page.evaluate(() => window.snowfallCommStore.ready);
+}
+
+async function openComm(page) {
+  await page.locator('#home [data-go="communications"]').click();
+}
+
+async function openContact(page, name = 'kk小助手') {
+  await page.locator('#commContent .comm-row').filter({ hasText: name }).click();
+}
+
+async function settings(page) {
+  await page.getByRole('button', { name: '聊天设置' }).click();
+  return {
+    auto: page.getByRole('checkbox', { name: '自动回复' }),
+    seconds: page.getByRole('spinbutton', { name: '回复时间间隔（秒）' }),
+    back: page.getByRole('button', { name: '返回聊天' })
+  };
+}
+
+const bubbles = page => page.locator('#messages .bubble');
+const send = page => page.getByRole('button', { name: '发送', exact: true });
+const input = page => page.getByRole('textbox', { name: '聊天消息' });
+
+test('the arrow batches manual messages and an empty press requests exactly one reply', async ({ page }) => {
+  const requests = [];
+  await page.route('**/mock-api/v1/chat/completions', async route => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { choices: [{ message: { content: '我一起收到了。' } }] } });
+  });
+  await start(page, { api: true });
+  await openComm(page);
+  await openContact(page);
+  expect(await send(page).textContent()).toBe('↑');
+  const prefs = await settings(page);
+  await expect(prefs.auto).not.toBeChecked();
+  await expect(prefs.seconds).toHaveValue('5');
+  await expect(prefs.seconds).toBeDisabled();
+  await prefs.back.click();
+
+  await send(page).click();
+  await input(page).fill('第一条');
+  await send(page).click();
+  await input(page).fill('第二条');
+  await send(page).click();
+  await expect(bubbles(page)).toHaveCount(3);
+  await expect(page.getByRole('status').filter({ hasText: '再点发送键' })).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await send(page).click();
+  await expect(bubbles(page).last()).toHaveText('我一起收到了。');
+  expect(requests).toHaveLength(1);
+  expect(requests[0].messages.slice(-2)).toEqual([
+    { role: 'user', content: '第一条' }, { role: 'user', content: '第二条' }
+  ]);
+  await send(page).click();
+  await expect(bubbles(page)).toHaveCount(4);
+  expect(requests).toHaveLength(1);
+});
+
+test('automatic reply waits for inactivity after typing and sending and keeps the draft', async ({ page }) => {
+  await start(page);
+  await openComm(page);
+  await openContact(page);
+  const prefs = await settings(page);
+  const interval = page.locator('.cs-interval');
+  await expect(interval).toHaveCSS('color', 'rgb(119, 119, 119)');
+  await expect(prefs.seconds).toHaveCSS('color', 'rgb(119, 119, 119)');
+  await prefs.auto.check();
+  await expect(prefs.seconds).toBeEnabled();
+  await expect(prefs.seconds).toHaveValue('5');
+  await expect(interval).toHaveCSS('color', 'rgb(34, 34, 34)');
+  await expect(prefs.seconds).toHaveCSS('color', 'rgb(34, 34, 34)');
+  expect(await prefs.auto.evaluate(box => {
+    const style = getComputedStyle(box);
+    return [style.width, style.height, style.borderRadius, getComputedStyle(box, '::after').borderBottomWidth];
+  })).toEqual(['22px', '22px', '0px', '2px']);
+  await prefs.back.click();
+  const time = new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({ time });
+  await page.clock.pauseAt(new Date(time.valueOf() + 1000));
+
+  await input(page).fill('第一条');
+  await send(page).click({ force: true });
+  await page.clock.runFor(4000);
+  await input(page).fill('第二条');
+  await page.clock.runFor(2000);
+  await expect(bubbles(page)).toHaveCount(2);
+  await send(page).click({ force: true });
+  await page.clock.runFor(4000);
+  await expect(bubbles(page)).toHaveCount(3);
+  await input(page).fill('还没发出的草稿');
+  await page.clock.runFor(4999);
+  await expect(page.locator('#chatStatus')).toHaveText('等待自动回复…');
+  await page.clock.runFor(1);
+  await expect(page.locator('#chatStatus')).toHaveText('正在回复…');
+  await page.clock.runFor(350);
+  await expect(bubbles(page)).toHaveCount(4);
+  await expect(bubbles(page).last()).toContainText('演示回复');
+  await expect(input(page)).toHaveValue('还没发出的草稿');
+});
+
+test('reply settings survive reload, are per conversation and cancel when leaving', async ({ page }) => {
+  await start(page);
+  await openComm(page);
+  await openContact(page, '小冰');
+  let prefs = await settings(page);
+  await prefs.auto.check();
+  await prefs.seconds.fill('10');
+  await prefs.seconds.press('Enter');
+  const raw = await page.evaluate(() => window.snowfallCommStore.exportRaw());
+  expect(JSON.parse(raw).contacts.find(c => c.id === 'beta').replySettings).toEqual({
+    auto: true, seconds: 10, editorMetadata: '保留这个字段'
+  });
+  await page.reload();
+  await page.evaluate(() => window.snowfallCommStore.ready);
+  await openComm(page);
+  await openContact(page, '小冰');
+  prefs = await settings(page);
+  await expect(prefs.auto).toBeChecked();
+  await expect(prefs.seconds).toHaveValue('10');
+  await prefs.back.click();
+
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await input(page).fill('十秒后回复');
+  await send(page).click({ force: true });
+  await page.clock.runFor(6000);
+  await expect(bubbles(page)).toHaveCount(1);
+  await input(page).fill('留给小冰的草稿');
+  await page.locator('#chat header .back').click({ force: true });
+  await page.locator('#commContent .comm-row').filter({ hasText: 'kk小助手' }).click({ force: true });
+  await page.clock.runFor(10000);
+  await expect(input(page)).toHaveValue('');
+  await expect(bubbles(page)).toHaveCount(1);
+  expect(await page.evaluate(() => comm.contacts.find(c => c.id === 'beta').messages.length)).toBe(1);
+  await page.locator('#chat header .back').click({ force: true });
+  await page.locator('#commContent .comm-row').filter({ hasText: '小冰' }).click({ force: true });
+  await expect(input(page)).toHaveValue('留给小冰的草稿');
+  await page.clock.runFor(9999);
+  await expect(page.locator('#chatStatus')).toHaveText('等待自动回复…');
+  await page.clock.runFor(1);
+  await expect(page.locator('#chatStatus')).toHaveText('正在回复…');
+});
+
+test('the upward panel sends a virtual gift and replaces the latest reply only after success', async ({ page }) => {
+  const requests = [];
+  await page.route('**/mock-api/v1/chat/completions', async route => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 2) return route.fulfill({ status: 503 });
+    const content = requests.length === 1 ? '谢谢你的红包。' : '好开心收到红包！';
+    await route.fulfill({ json: { choices: [{ message: { content } }] } });
+  });
+  await start(page, { api: true });
+  await openComm(page);
+  await openContact(page);
+  const walletBefore = await page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'));
+  const plus = page.getByRole('button', { name: '更多聊天功能' });
+  const panel = page.locator('#chatActions');
+  await expect(panel).toBeHidden();
+  await plus.click();
+  const [panelBox, plusBox] = await Promise.all([panel.boundingBox(), plus.boundingBox()]);
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(plusBox.y);
+  await panel.getByRole('button', { name: '发红包' }).click();
+  const gift = page.getByRole('dialog', { name: '发红包' });
+  await gift.getByLabel('金额（元）').fill('8.88');
+  await gift.getByLabel('祝福语').fill('节日快乐');
+  await gift.getByRole('button', { name: '发送红包' }).click();
+  await expect(gift).toBeHidden();
+  await expect(bubbles(page).last()).toContainText('¥8.88');
+  expect(await page.evaluate(() => localStorage.getItem('snowfall-wallet-v1'))).toBe(walletBefore);
+  expect(requests).toHaveLength(0);
+
+  await send(page).click();
+  await expect(bubbles(page).last()).toHaveText('谢谢你的红包。');
+  const regenerate = async () => {
+    await plus.click();
+    await panel.getByRole('button', { name: '重新生成' }).click();
+  };
+  const failure = page.waitForEvent('dialog').then(async dialog => {
+    const message = dialog.message();
+    await dialog.accept();
+    expect(message).toContain('原有聊天消息已保留');
+  });
+  await regenerate();
+  await failure;
+  await expect(bubbles(page).last()).toHaveText('谢谢你的红包。');
+  await regenerate();
+  await expect(bubbles(page).last()).toHaveText('好开心收到红包！');
+  await expect(bubbles(page)).toHaveCount(3);
+  expect(requests).toHaveLength(3);
+  expect(requests[2].messages.slice(1)).toEqual(requests[0].messages.slice(1));
+});

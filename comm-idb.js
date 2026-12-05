@@ -83,20 +83,60 @@
     }
   }
 
-  async function readFull() {
+  async function readFullRecord() {
     const record = await runTransaction('readonly', store => store.get(COMM_KEY));
     if (record === undefined) return null;
     if (!record || !record.comm || typeof record.comm !== 'object' ||
         Array.isArray(record.comm)) {
       throw new Error('通讯数据库中的全量记录无法读取。');
     }
-    return record.comm;
+    return record;
   }
 
-  async function writeFull(obj) {
+  async function readFull() {
+    return (await readFullRecord())?.comm ?? null;
+  }
+
+  async function writeFull(obj, replacement) {
     await runTransaction('readwrite', store =>
-      store.put({ savedAt: Date.now(), comm: obj }, COMM_KEY)
+      store.put({ savedAt: Date.now(), comm: obj, ...(replacement ? { replacement } : {}) }, COMM_KEY)
     );
+  }
+
+  // A full replacement and its recovery metadata are in the same IDB transaction.
+  // On a crash before the light snapshot was published, recover the original reply.
+  async function readFullForStartup(raw) {
+    const record = await readFullRecord();
+    if (!record) return null;
+    if (record.replacement === undefined) return record.comm;
+    const journal = record.replacement;
+    if (!journal || typeof journal.previousRaw !== 'string' || typeof journal.nextRaw !== 'string' ||
+        typeof journal.contactId !== 'string' || !Number.isSafeInteger(journal.index) ||
+        journal.index < 0 || !journal.original || journal.original.mine !== false ||
+        !journal.entry || journal.entry.mine !== false) throw new Error('Invalid replacement recovery record');
+    const contact = record.comm.contacts.find(c => c.id === journal.contactId);
+    if (!contact || !sameMessage(contact.messages[journal.index], journal.entry)) {
+      throw new Error('Replacement recovery target mismatch');
+    }
+    if (raw === journal.nextRaw) {
+      // Clear the journal before startup rewrites the light snapshot timestamp.
+      await writeFull(record.comm);
+      return record.comm;
+    }
+    if (raw === journal.previousRaw) {
+      contact.messages[journal.index] = journal.original;
+      await writeFull(record.comm);
+      return record.comm;
+    }
+    // A subsequent ordinary light snapshot may already include the committed reply.
+    // If it cannot prove that, stop rather than risking a truncated historical merge.
+    const light = JSON.parse(raw);
+    const current = light?.contacts?.find(c => c.id === journal.contactId);
+    if (!current?.messages?.some(m => sameMessage(m, journal.entry))) {
+      throw new Error('Ambiguous replacement recovery snapshot');
+    }
+    await writeFull(record.comm);
+    return record.comm;
   }
 
   function stripMessageImages(value) {
@@ -189,5 +229,5 @@
     return mergedCount;
   }
 
-  window.snowfallCommIDB = { available, open, readFull, writeFull, buildLight, mergeFull };
+  window.snowfallCommIDB = { available, open, readFull, readFullForStartup, writeFull, buildLight, mergeFull };
 })();

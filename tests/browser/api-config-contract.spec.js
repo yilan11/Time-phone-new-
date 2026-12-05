@@ -105,3 +105,74 @@ test('backup import restores text API configuration through its owner API', asyn
   await expect(page.locator('#apiKey')).toHaveValue(restored.key);
   await expect(page.locator('#rememberKey')).toBeChecked();
 });
+
+
+test('actual text API buttons require one-time consent; other API forms never relay credentials', async ({ page }) => {
+  const relay = [], direct = [];
+  await page.route('**/api/reply-job', route => {
+    const body = route.request().postDataJSON();
+    relay.push(body);
+    return route.fulfill({ headers: { 'X-Snow-Api-Diagnostic': '1' },
+      json: body.diagnostic === 'capability' ? { allowed: true } :
+        body.diagnostic === 'models' ? { data: [{ id: MODEL }] } : { connected: true } });
+  });
+  await page.route('https://api.example.invalid/**', route => {
+    const req = route.request();
+    if (req.method() !== 'OPTIONS') direct.push(req.url());
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' },
+      json: req.url().endsWith('/models') ? { data: [{ id: MODEL }] } : { choices: [{ message: { content: '好' } }] } });
+  });
+  await openTextApi(page);
+  await page.locator('#apiBase').fill(BASE);
+  await page.locator('#apiKey').fill(SECRET);
+  await page.locator('#apiModel').fill(MODEL);
+  const opt = page.locator('#apiDiagnosticRelay');
+  await expect(opt).not.toBeChecked();
+  await page.locator('#apiForm .set-pull').click();
+  await expect(page.locator('#apiStatus')).toContainText('拉取到 1');
+  expect(relay).toHaveLength(0);
+  await opt.check();
+  await page.locator('#apiForm .set-test').click();
+  await expect(page.locator('#apiStatus')).toContainText('连接成功');
+  await expect(opt).not.toBeChecked();
+  expect(relay).toEqual([{ diagnostic: 'capability', base: BASE }, { diagnostic: 'connection', base: BASE, key: SECRET, model: MODEL }]);
+  await opt.check();
+  await page.locator('#apiForm .set-pull').click();
+  await expect(page.locator('#apiStatus')).toContainText('拉取到 1');
+  expect(relay.slice(2)).toEqual([{ diagnostic: 'capability', base: BASE }, { diagnostic: 'models', base: BASE, key: SECRET }]);
+  await page.locator('#settings header .back').click();
+  for (const kind of ['sub','image','voice']) {
+    await page.locator('#settings [data-view="'+kind+'"]').click();
+    const form = page.locator('#f-'+kind);
+    await form.locator('[name=base]').fill(BASE);
+    await form.locator('[name=key]').fill(SECRET);
+    await form.locator('.set-pull').click();
+    await expect(form.locator('.set-status')).toContainText('拉取到 1');
+    await form.locator('.set-test').click();
+    await expect(form.locator('.set-status')).toContainText('连接成功');
+    await page.locator('#settings header .back').click();
+  }
+  expect(relay).toHaveLength(4);
+  expect(direct.length).toBe(7);
+});
+
+
+test('one-time consent is bound to exact form values even when inputs change programmatically', async ({ page }) => {
+  const relay=[];
+  await page.route('**/api/reply-job',route=>{relay.push(route.request().postDataJSON());return route.fulfill({status:400})});
+  await page.route('https://api.example.invalid/**',route=>route.fulfill({
+    headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'},
+    json:{data:[{id:MODEL}]}
+  }));
+  await openTextApi(page);
+  await page.locator('#apiBase').fill(BASE);
+  await page.locator('#apiKey').fill(SECRET);
+  await page.locator('#apiModel').fill(MODEL);
+  await page.locator('#apiDiagnosticRelay').check();
+  await page.locator('#apiKey').evaluate(node=>{node.value='different-fixture-key'});
+  await page.locator('#apiForm .set-pull').click();
+  await expect(page.locator('#apiStatus')).toContainText('拉取到 1');
+  await expect(page.locator('#apiDiagnosticRelay')).not.toBeChecked();
+  expect(relay).toHaveLength(0);
+});

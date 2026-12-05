@@ -108,3 +108,24 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [ ] Audit remaining duplicated validation, persistence, helpers and error handling by domain; migrate all real callers and delete replaced code before closure.
 - [ ] CSS: trace actual cascade and selectors before consolidation; maintain mobile appearance and existing intentional scopes.
 - [ ] Historical PR audit: compare actual content with current main; retain evidence, do not mass close or resurrect superseded implementations. Audit MCP proxy dependencies/lockfile and GitHub Actions Node.js 20 deprecation separately.
+
+- [ ] 聊天回复与输入栏交互已实现并补充浏览器用例，待主线 PR 审查及测试站验收。
+### #53 测试站复验
+
+按候选完整 SHA 打包，带上 modules/、cloud-functions/（含固定 Blob 依赖）和 edgeone.json。先核对测试项目和 API 门禁，再用模拟上游复测关页、超过 30 秒、110 秒截止、Blob 取回；确认一次发送只入库一次。之后用真实服务商、小米真机、国内无代理网络验证。真实密钥仅从测试机设置输入。
+
+## Combined test release
+Pending staging verification with secured gate, authenticated job endpoint, real device gestures, streaming and recovery. Regeneration uses direct completion to replace the previous reply without appending a background duplicate.
+
+### #88 集成验收后续
+
+- 重新生成回归：保活传输、完整替换、失败/部分保留、重开恢复、目标过期、旧任务兼容。修复候选待 CI 与独立复审；不得整体合并 #88。
+- 门禁安全构建可复现性、设置测试连接/拉取模型跨域兼容单独处理；旧公开部署风险由维护者审查。正式部署需独立授权。
+
+- 设置 API 检测跨域：独立候选使用已保护路由及默认关闭的精确 base 允许名单；正式启用前需审核 EdgeOne 门禁及环境变量配置，并用真实 API 验收。不得裸包部署。
+
+- EdgeOne 离线候选构建：显式文件清单、已验收私有 ZIP 哈希固定、缺门禁/配置冲突拒绝、可复现 ZIP 和独立私有清单；待合成 CI、独立复审、真实旧 ZIP 打包与线上验收。不得以该工具替代实际门禁认证。
+
+- #89 P1-01：IndexedDB 事务失败与全量/轻量两步中断恢复补丁待 CI 和独立复审；回滚前排空任务并验证两存储一致。
+
+- #90 P1-01：诊断转发按次明确授权及无密钥 capability 前置检查；待 CI、独立复审与真实门禁/出站策略验收。

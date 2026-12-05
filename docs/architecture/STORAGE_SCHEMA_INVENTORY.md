@@ -54,6 +54,8 @@ The communications runtime and its persisted data remain a high-risk compatibili
 | API presets | `snowfall-api-presets-v1` | `settings.js` | Object grouped by `text/sub/image/voice`; each array stores provider/base/key/model/name and optional voice; max 20 per group | No schema version; save de-duplicates by name | Included; preset keys redacted by default |
 | Error log | `snowfall-errorlog-v1` | `settings.js` | Array of `{t,kind,text}`, capped at 200 entries and 800 chars per message | No schema version; malformed log reads as empty; deliberately excluded from backup | Excluded intentionally |
 
+通讯联系人可选的 `replySettings` 包含布尔值 `auto` 与整数秒数 `seconds`（1–86400）。缺失时界面使用关闭和 5 秒。该字段随原有通讯快照、IndexedDB 全量记录与备份保存，由 `app.js` 独占正常写入。
+
 ## 3. Standalone HTML application storage
 
 | Domain | Key(s) | Owner | Representation / current contract | Version / migration | Settings backup |
@@ -191,3 +193,9 @@ Calendar common runtime adopted by #63: existing event/preference/reminder key i
 Phase 3 calendar record contract adopted by #66: `apps/calendar/record.js` owns pure calendar date/event/preferences/reminder validation; runtime and backup preflight share the existing runtime acceptance rules. Restore accepts owner-valid years 0001–0099 and Unicode/legacy caption strings; UI normalization and edit lengths unchanged. Invalid IDs, createdAt and non-string decoration colors are rejected before any restore write. Raw stored JSON, unknown fields, keys, adapter and backup envelope remain unchanged. No migration, no expanded domain coverage; owner-invalid backups require repair before restore.
 
 Phase 3 photo store adopted by #67: keep database v1/store/record unchanged; one IndexedDB owner returns a presence/value snapshot (count and get in one transaction), validates normal Blob save, clears explicitly, and restores exact structured-clone raw value only for compensation. Invalid stored falsy values now block export/normal replacement rather than being silently treated as missing. Neither the envelope nor valid-photo acceptance changes. Transactions resolve after commit; blocked opens reject. Cross-tab write conflicts remain a separate concern.
+
+`snowfall-reply-mode-v1` 由 `modules/reply-stream/index.js` 读写。可选字段 stream、keepAlive 为布尔值，缺失时分别取 true、false；编辑保留未知字段，异常原值暂停写入。settings 的 v1 备份随已有前缀规则收录此键，导入由所有者 validRecord 预检。
+
+IndexedDB `snowfall-reply-jobs-v1` / `jobs` 归 modules/reply-jobs；普通任务保留 jobId、contactId、createdAt；重新生成任务额外保存本机 replace（contactId、index、time、text 原回复快照），外层 contactId 为 null，避免回滚至只支持追加的客户端时误追加。旧普通任务仍可恢复；旧客户端会安全丢弃未完成的替换任务。replace 不发送到云函数，用于同源恢复。任务不进个人备份。无法保存待取回记录时在 POST 前直连。Cloud Function 的 snowfall-reply-jobs Blob 存回复、状态、所有者摘要及时间，不存密钥或输入消息。完成交付后删除，遗留记录按 24 小时窗口机会性清理。
+
+通讯 IDB 现有 kv/comm wrapper 可选 replacement 恢复元数据（previousRaw、nextRaw、contactId、index、original、entry），仅替换写入时与 full 同一事务存储；普通写清除。启动所有者恢复/阻断不确定状态；不进入个人备份、不新增存储键或改变聊天消息格式。
