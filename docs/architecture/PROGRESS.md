@@ -240,6 +240,10 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 - Verified duplicate IndexedDB access in calendar.html/settings.js; consolidate database name, schema, transaction completion, blocked-open handling, Blob validation and raw compensation into one owner. Remove both old DB implementations, migrate photo UI and backup coordinator; keep photo processing/appearance, explicit reset and backup v1 unchanged. Fix prior falsy damaged record being mistaken for absence during export/rollback. Add three browser regressions and one architecture fixture, retain original invalid-storage and backup-failure tests. Stacked on #66 for shared index/docs/checker. Fresh CI and independent review pending.
 - Follow-up author audit: IDB get alone conflates missing keys with stored undefined. Read count and value in the same transaction, migrate all consumers to a presence/value snapshot, add export/compensation cases for stored undefined. No DB schema change. Fresh CI required.
 
+## Memory message counts
+
+记忆页按需读取消息。列表和详情只取计数，整理时才为目标角色生成消息快照。静态检查和通讯只读回归 4/4 通过。
+
 ## Phase 3 final code acceptance — 2026-12-04
 
 - #65 merged `7d78961c922c2e3c0d5f5b0e74396f4825b5bf12`; #66 merged `7be8a3f2bf6b035380a974cb54769c3dfa1400e7`; #67 merged `af0939ccba5adbf7f65bd7cb6aabaaafd33f9bcc`. Independent separate-context GitHub reviews bound to original heads `fdebcab1815068ebc56477488506279c5cb21490`, `1ec1d107496ea710d2feedcfb2ea89a69ebcb08c`, `4aec0e1e980d34a00633a9a0d13842be8456ec8d` found no incremental blockers. Reviews are COMMENTED, not GitHub APPROVED; required checks were enforced. Retargeted #66/#67 retained exact reviewed trees, had zero file changes, and passed fresh full CI (197/197 and 201/201).

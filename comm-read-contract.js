@@ -31,11 +31,32 @@
     }
   };
 
+  function rowsFor(contactId) {
+    const source = typeof comm !== 'undefined' && Array.isArray(comm.contacts) ? comm.contacts : [];
+    const contact = source.find(item => String(item?.id || '') === String(contactId || ''));
+    return Array.isArray(contact?.messages) ? contact.messages : [];
+  }
+
+  // Count in place without exposing the source records or allocating message snapshots.
+  function messageCounts(contactId, since, excludePrefix) {
+    try {
+      let total = 0;
+      let todo = 0;
+      for (const message of rowsFor(contactId)) {
+        if (excludePrefix && String(message?.text || '').startsWith(excludePrefix)) continue;
+        total++;
+        const time = Number.isFinite(message?.time) ? message.time : 0;
+        if (time > since) todo++;
+      }
+      return Object.freeze({ total, todo });
+    } catch {
+      return Object.freeze({ total: 0, todo: 0 });
+    }
+  }
+
   const messages = contactId => {
     try {
-      const source = typeof comm !== 'undefined' && Array.isArray(comm.contacts) ? comm.contacts : [];
-      const contact = source.find(item => String(item?.id || '') === String(contactId || ''));
-      const rows = Array.isArray(contact?.messages) ? contact.messages : [];
+      const rows = rowsFor(contactId);
       return Object.freeze(rows.map(message => Object.freeze({
         text: String(message?.text || ''),
         mine: Boolean(message?.mine),
@@ -50,6 +71,6 @@
     configurable: false,
     enumerable: false,
     writable: false,
-    value: Object.freeze({ contacts, profile, messages })
+    value: Object.freeze({ contacts, profile, messages, messageCounts })
   });
 })();
