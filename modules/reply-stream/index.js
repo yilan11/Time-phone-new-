@@ -203,7 +203,35 @@
     return completeDirect(opts, stream);
   }
 
-  window.snowReply = Object.freeze({ complete, validRecord });
+  // Only use the same-origin diagnostic relay when the user allows server forwarding.
+  // Explicit unavailable responses mean no upstream request was made.
+  async function diagnose(base, key, diagnostic, model, signal) {
+    if (!replyMode.keepAlive) return null;
+    const response = await fetch('/api/reply-job', {
+      method: 'POST', credentials: 'same-origin', redirect: 'error', signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ diagnostic, base, key, ...(model ? { model } : {}) })
+    });
+    if (response.headers.get('X-Snow-Api-Diagnostic') === '1') {
+      const value = await response.json();
+      if (response.status === 400 && value?.error === 'diagnostic-unavailable') return null;
+      if (!response.ok) throw httpError(response.status);
+      return diagnostic === 'connection'
+        ? { choices: value?.connected ? [{ message: {} }] : [] }
+        : value;
+    }
+    if (response.headers.get('X-Snow-Reply-Job') === '1' && response.status === 400) {
+      const value = await response.json();
+      if (value?.error === 'bad-job') return null; // previous server version
+    } else if ([404, 405, 501].includes(response.status)) {
+      discard(response);
+      return null; // static hosting without a function
+    }
+    discard(response);
+    throw new Error('本站接口检测不可用；未自动重试，请检查设置后再试。');
+  }
+
+  window.snowReply = Object.freeze({ complete, validRecord, diagnose });
   if (document.readyState === 'complete') mountSettings();
   else window.addEventListener('load', mountSettings, { once: true });
   document.addEventListener('snowfall-settings-built', mountSettings);

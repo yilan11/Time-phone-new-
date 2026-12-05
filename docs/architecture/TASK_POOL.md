@@ -121,3 +121,5 @@ Pending staging verification with secured gate, authenticated job endpoint, real
 
 - 重新生成回归：保活传输、完整替换、失败/部分保留、重开恢复、目标过期、旧任务兼容。修复候选待 CI 与独立复审；不得整体合并 #88。
 - 门禁安全构建可复现性、设置测试连接/拉取模型跨域兼容单独处理；旧公开部署风险由维护者审查。正式部署需独立授权。
+
+- 设置 API 检测跨域：独立候选使用已保护路由及默认关闭的精确 base 允许名单；正式启用前需审核 EdgeOne 门禁及环境变量配置，并用真实 API 验收。不得裸包部署。
