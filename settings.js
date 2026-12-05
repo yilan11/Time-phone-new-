@@ -289,6 +289,11 @@ function build(){
   if(!backupRecord(v.widgets))return false;
   return Object.entries(v.widgets).every(([id,w])=>id.startsWith('widget:')&&backupRecord(w)&&typeof w.typeId==='string'&&w.typeId.length>0&&Number.isInteger(w.w)&&w.w>=1&&w.w<=4&&Number.isInteger(w.h)&&w.h>=1&&w.h<=6&&typeof w.removed==='boolean'&&position(w,false)&&(w.settings===undefined||backupRecord(w.settings)));
  }
+ // Only reviewed, credential-free app records may enter a keyless backup.
+ const publicAppRecords=new Map([
+  ['snowfall-app-timetable-v1',v=>Boolean(window.snowfallTimetableRecord?.validRecord(v))],
+  ['snowfall-app-notes-demo-v1',v=>backupRecord(v)&&(v.title===undefined||typeof v.title==='string')&&(v.body===undefined||typeof v.body==='string')&&(v.savedAt===undefined||Number.isFinite(v.savedAt))]
+ ]);
  function validBackupJSON(k,v){
   if(k.startsWith('tarot_')&&v===null)return true;
   if(k===LOG_KEY||Object.values(CFG_KEY).includes(k)||k===PRESET_KEY||k===PROVIDER_KEY||k===TIME_KEY||k===STATUS_KEY)return validStored(k,v);
@@ -316,8 +321,7 @@ function build(){
   if(k==='tarot_spreads_v1')return Array.isArray(v)&&v.length<=50&&v.every(x=>backupRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.positions)&&x.positions.length>=1&&x.positions.length<=12&&x.positions.every(p=>typeof p==='string'&&p.length>0));
   if(k==='tarot_interp_v1')return backupRecord(v)&&(v.mode===undefined||['standard','custom','char'].includes(v.mode))&&(v.name===undefined||typeof v.name==='string')&&(v.persona===undefined||typeof v.persona==='string')&&(v.charVer===undefined||['serious','fun'].includes(v.charVer))&&(v.charStyle===undefined||typeof v.charStyle==='string');
   if(k==='rain_theater_studio_v1')return backupRecord(v)&&['files','categories','history','running','kkChats'].every(x=>v[x]===undefined||Array.isArray(v[x]));
-  if(k==='snowfall-app-timetable-v1')return Boolean(window.snowfallTimetableRecord?.validRecord(v));
-  if(k==='snowfall-app-notes-demo-v1')return backupRecord(v)&&(v.title===undefined||typeof v.title==='string')&&(v.body===undefined||typeof v.body==='string')&&(v.savedAt===undefined||Number.isFinite(v.savedAt));
+  if(publicAppRecords.has(k))return publicAppRecords.get(k)(v);
   if(k==='snowfall-desktop-layout-v3'||k==='snowfall-desktop-layout-v4')return validBackupLayout(v);
   if(k==='little-phone-beauty-v1')return Boolean(window.snowfallTheme?.validRecord(v));
   if(k==='little-phone-communications-v1'||k==='little-phone-demo-v1'||k==='little-phone-encounter-v1')return backupRecord(v)||Array.isArray(v);
@@ -338,7 +342,17 @@ function build(){
  function strip(k,v){try{const o=JSON.parse(v);if(API_SECRET_KEYS.has(k)){o.key='';if(k==='little-phone-api-v1')o.remember=false}if(k===PRESET_KEY)Object.values(o).forEach(l=>Array.isArray(l)&&l.forEach(x=>{if(x)x.key=''}));if(/mcp-v1$/.test(k))(o.servers||[]).forEach(x=>{x.token='';x.url=String(x.url||'').replace(/([?&](?:key|token|api[_-]?key|access_token)=)[^&]*/ig,'$1')});if(/music-v1$/.test(k))o.cookie='';return JSON.stringify(o)}catch{if(SECRET.test(k)||/music-v1$/.test(k))throw new Error('检测到无法解析的密钥数据。为避免静默丢失，请勾选「包含密钥」后再导出；备份文件含密钥，请妥善保管。');return v}}
  function preserveSecrets(k,v){const raw=localStorage.getItem(k);if(!raw)return v;try{const o=JSON.parse(v),c=JSON.parse(raw);if(API_SECRET_KEYS.has(k)){if(c.key){o.key=c.key;if(k==='little-phone-api-v1')o.remember=c.remember}}else if(k===PRESET_KEY){Object.values(o).forEach(list=>Array.isArray(list)&&list.forEach(x=>{const old=Object.values(c).flat().find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old&&old.key)x.key=old.key}))}else if(/mcp-v1$/.test(k)){(o.servers||[]).forEach(x=>{const old=(c.servers||[]).find(y=>y&&(y.id&&y.id===x.id||y.name&&y.name===x.name));if(old){if(old.token)x.token=old.token;if(old.url&&/[?&](?:key|token|api[_-]?key|access_token)=/i.test(old.url))x.url=old.url}})}else if(/music-v1$/.test(k)&&c.cookie)o.cookie=c.cookie;return JSON.stringify(o)}catch{return v}}
 
- $('setExport').addEventListener('click',async()=>{try{const inc=$('setIncKeys').checked,data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!OURS.test(k)||k===LOG_KEY)continue;let v=localStorage.getItem(k);if(!inc&&(SECRET.test(k)||/music-v1$/.test(k)))v=strip(k,v);data[k]=v}
+ $('setExport').addEventListener('click',async()=>{try{const inc=$('setIncKeys').checked,data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!OURS.test(k)||k===LOG_KEY)continue;
+   const raw=localStorage.getItem(k);
+   const appKey=/^snowfall-app-/i.test(k);
+   if(appKey&&!validBackupEntry(k,raw))throw new Error('应用数据无法通过恢复校验，未生成备份：'+k);
+   const secret=SECRET.test(k);
+   const canStrip=API_SECRET_KEYS.has(k)||k===PRESET_KEY||k==='snowfall-mcp-v1'||k==='snowfall-music-v1';
+   if(!inc&&((appKey&&!publicAppRecords.has(k))||(secret&&!canStrip))){
+    throw new Error('未登记脱敏规则，已停止导出：'+k+'。如需完整备份，请勾选「包含密钥」并妥善保管。');
+   }
+   data[k]=!inc&&secret?strip(k,raw):raw;
+  }
   const commStore=window.snowfallCommStore;if(commStore&&typeof commStore.exportRaw==='function')data['little-phone-communications-v1']=await commStore.exportRaw();
   const {present:hasStoredPhoto,value:photo}=await calendarPhotoStore.readRaw();if(hasStoredPhoto&&!calendarPhotoStore.validBlob(photo))throw new Error('日历背景图片数据无法识别或超过 20 MB，未导出不完整备份。');const calendarPhoto=photo?{type:photo.type,dataUrl:await blobToDataUrl(photo)}:null;
   const out={app:'雪落机',version:1,exportedAt:new Date().toISOString(),includesKeys:inc,data,calendarPhoto};const blob=new Blob([JSON.stringify(out)],{type:'application/json'});const a=el('a');a.href=URL.createObjectURL(blob);const d=new Date();a.download='雪落机备份-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);

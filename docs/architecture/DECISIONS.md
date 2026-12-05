@@ -8,6 +8,10 @@
 - Decision: Keep runtime and paths stable during inventory. Add dependency-free checks for primary-shell references and JS syntax, then run in CI. Refactor only with bounded behavior baselines and complete caller migration.
 - Consequence: No runtime changes yet; script order remains a temporary contract. This does not endorse globals as the final design.
 
+## Standalone app backup policy
+
+备份兼容决策：保持 v1 导入和历史原值。snowfall-app-* 导出共用恢复校验，未分类数据须明确选择包含密钥。导出失败不删键、不生成残缺文件。
+
 ## ADR-0002 — Communications is a protected domain
 - Status: Accepted; 2026-11-29.
 - Context: `app.js` owns core/communications behavior and is a high-impact integration point.

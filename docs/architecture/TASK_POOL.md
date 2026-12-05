@@ -9,6 +9,10 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Main protection enabled; branch summary confirms both required GitHub Actions checks enforced for everyone. Detailed administration endpoint remains inaccessible.
 - [x] All-branch push and PR workflows verified on post-adoption PR #56; protected main checks passed on `cc030c4`.
 
+## Standalone app backup policy
+
+独立应用备份检查：新增普通键需接入 publicAppRecords，敏感键须独立设计脱敏和本机密钥保留。禁止把凭据存入普通记录。
+
 ## P1 — source and release reconciliation
 - [x] Replace three photo-widget line-art absolute URLs with relative assets; PR #56 merged at `cc030c4`, candidate #57 tested and reported deployed at `5f03b3c`.
 - [x] Fast-forward deployment source branch to exact reported production SHA `5f03b3c`; no production upload in this bookkeeping operation.
