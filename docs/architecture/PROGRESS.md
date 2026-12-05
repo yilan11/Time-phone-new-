@@ -186,6 +186,10 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 
 - Widget-fit candidate synchronized after #59 adoption at `68f53bb`. P1 fix `961f02ce` passed 157/157; retargeted #59 `dd629ad4` passed both checks and merged. Retain CSS owner consolidation, all timetable guardrails and tests. Fresh integrated CI required.
 
+## Calendar field compatibility
+
+两个入口共用的装饰保存逻辑已保留额外字段。calendar-variants.spec.js 在本地 Chromium 通过 3/3。
+
 ## Photo-widget equivalence rebaseline — 2026-12-03
 
 - Based on protected main `cc030c4` after local artwork URL repair. Reused saved equivalence tests `28330f4` (previous run 47036345273: 124 passed / 2 failed, exact Chinese reset strings decoded incorrectly). All three current widget fragments lacked a charset declaration; added leading UTF-8 meta only, retaining root/style/script adjacency and all business code. Added direct/iframe charset and three quota failure cases, preserving exact existing assertions. No storage format/key, artwork, CSS or reset semantics changed.
