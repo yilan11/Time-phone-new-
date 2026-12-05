@@ -315,6 +315,84 @@ async function readSSE(body, signal, append) {
   }
 }
 
+// Settings diagnostics share the deployed, gated route but never create a reply job.
+// An operator must explicitly allow each exact API base; no arbitrary relay.
+const DIAGNOSTIC_HEADER = 'X-Snow-Api-Diagnostic';
+
+function diagnosticJSON(status, value) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { ...BASE_HEADERS, [DIAGNOSTIC_HEADER]: '1', 'Content-Type': 'application/json; charset=utf-8' }
+  });
+}
+
+function diagnosticBase(value) {
+  if (typeof value !== 'string' || value.length > 1024) return null;
+  try {
+    const url = new URL(value.trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, ''));
+    if (url.search || url.hash || url.port ||
+        !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/i.test(url.hostname) ||
+        !/[a-z]/i.test(url.hostname.split('.').at(-1)) ||
+        !endpointURL(url.href.replace(/\/+$/, '') + '/chat/completions')) return null;
+    return url.href.replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+async function handleDiagnostic(context, input, fetchImpl) {
+  const { request } = context;
+  const unavailable = () => diagnosticJSON(400, { error: 'diagnostic-unavailable' });
+  const allowed = new Set(String(context.env?.SNOWFALL_API_DIAGNOSTIC_BASES || '')
+    .split(/[\s,;]+/).map(diagnosticBase).filter(Boolean));
+  const base = diagnosticBase(input.base);
+  if (!base || !allowed.has(base)) return unavailable();
+  // This route requires the deployment's existing signed-cookie middleware.
+  // Presence alone is NOT authentication; it is only an additional defense here.
+  if (request.headers.get('Origin') !== new URL(request.url).origin || !await requestOwner(request)) {
+    return diagnosticJSON(403, { error: 'diagnostic-forbidden' });
+  }
+  const { diagnostic, key, model } = input;
+  if (!['models', 'connection'].includes(diagnostic) ||
+      typeof key !== 'string' || !key.length || key.length > 4096 ||
+      (diagnostic === 'connection' && (typeof model !== 'string' || !model.length || model.length > 200))) {
+    return diagnosticJSON(400, { error: 'bad-diagnostic' });
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), diagnostic === 'models' ? 25000 : 55000);
+  try {
+    const response = await fetchImpl(base + (diagnostic === 'models' ? '/models' : '/chat/completions'), {
+      method: diagnostic === 'models' ? 'GET' : 'POST',
+      headers: { Authorization: 'Bearer ' + key, Accept: 'application/json',
+        ...(diagnostic === 'connection' ? { 'Content-Type': 'application/json' } : {}) },
+      ...(diagnostic === 'connection' ? { body: JSON.stringify({ model,
+        messages: [{ role: 'user', content: '只回复：好' }], max_tokens: 16, stream: false }) } : {}),
+      redirect: 'error', credentials: 'omit', signal: controller.signal
+    });
+    if (!response.ok) {
+      cancelQuietly(response.body);
+      return diagnosticJSON(response.status >= 400 && response.status <= 599 ? response.status : 502,
+        { error: 'upstream-error' });
+    }
+    const body = await readRequest(response);
+    if (body.tooLarge) return diagnosticJSON(502, { error: 'bad-upstream-format' });
+    const value = JSON.parse(body.text);
+    if (diagnostic === 'connection') {
+      return diagnosticJSON(200, { connected: Boolean(value?.choices?.[0]?.message) });
+    }
+    const models = value?.data || value?.models;
+    if (!Array.isArray(models)) return diagnosticJSON(502, { error: 'bad-upstream-format' });
+    const ids = models.map(item => item?.id || item?.name)
+      .filter(id => typeof id === 'string' && id.length > 0 && id.length <= 200 && !id.includes(key))
+      .slice(0, 10000);
+    return diagnosticJSON(200, { data: ids.map(id => ({ id })) });
+  } catch {
+    return diagnosticJSON(controller.signal.aborted ? 504 : 502, { error: 'diagnostic-failed' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function handleReplyJob(context, {
   getStore,
   fetchImpl = globalThis.fetch,
@@ -360,6 +438,10 @@ export async function handleReplyJob(context, {
     input = JSON.parse(body.text);
   } catch {
     return json(400, { error: 'bad-json' });
+  }
+
+  if (input?.diagnostic === 'models' || input?.diagnostic === 'connection') {
+    return handleDiagnostic(context, input, fetchImpl);
   }
 
   const { jobId, key, model, messages } = input ?? {};

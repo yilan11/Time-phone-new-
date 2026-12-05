@@ -68,13 +68,20 @@ const clean=u=>u.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');
 function checkUrl(u){const url=new URL(u);if(url.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(url.hostname))throw new Error('请用 https:// 开头的地址。');return u}
 async function req(base,key,path,opt={},ms=30000){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
- try{const r=await fetch(clean(base)+path,{...opt,headers:{'Authorization':'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})},signal:c.signal,credentials:'omit'});
-  if(!r.ok){let m='';try{const j=await r.json();m=j.error&&(j.error.message||j.error)||j.message||''}catch{}throw new Error('HTTP '+r.status+({401:' 密钥不对或已过期',403:' 没有权限',404:' 地址或模型不对',429:' 请求太多或额度不足'}[r.status]||'')+(m?'：'+String(m).slice(0,120):''))}
+ try{
+  const diagnostic=path==='/models'?'models':path==='/chat/completions'?'connection':null;
+  if(diagnostic&&window.snowReply?.diagnose){
+   const model=diagnostic==='connection'?JSON.parse(opt.body).model:undefined;
+   const result=await window.snowReply.diagnose(clean(base),key,diagnostic,model,c.signal);
+   if(result!==null)return result;
+  }
+  const r=await fetch(clean(base)+path,{...opt,headers:{'Authorization':'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})},signal:c.signal,credentials:'omit',redirect:'error'});
+  if(!r.ok)throw new Error('HTTP '+r.status+({401:' 密钥不对或已过期',403:' 没有权限',404:' 地址或模型不对',429:' 请求太多或额度不足'}[r.status]||''));
   return await r.json()}
  catch(e){throw new Error(e.name==='AbortError'?'超时，没有回应。':e instanceof TypeError?'连不上：地址不对、网络不通，或服务商不允许网页直连。':e.message)}
  finally{clearTimeout(t)}
 }
-async function listModels(base,key){const j=await req(base,key,'/models');const ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(Boolean).map(s=>s.replace(/^models\//,''));if(!ids.length)throw new Error('服务商没有返回模型列表，请手动填写。');return ids.sort()}
+async function listModels(base,key){const j=await req(base,key,'/models');const ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(s=>typeof s==='string'&&s&&!s.includes(key)).map(s=>s.replace(/^models\//,''));if(!ids.length)throw new Error('服务商没有返回模型列表，请手动填写。');return ids.sort()}
 
 /* ---------- 页面骨架 ---------- */
 const ICON={profile:'',text:'✎',image:'▣',voice:'♪',data:'⇅',log:'!',mcp:'⚙'};

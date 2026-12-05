@@ -435,3 +435,45 @@ test('owner rejects stale regeneration and acknowledges repeated delivery withou
   await expect(lastReply(page)).toHaveText('正确替换');
   await expect(page.locator('#messages .bubble')).toHaveCount(count);
 });
+
+
+test('settings diagnostic relay uses the selected server transport and avoids retrying ambiguous failures', async ({ page }) => {
+  const posts = [];
+  await page.route(JOB_ROUTE, async route => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ status: posts.length === 1 ? 200 : 502,
+      headers: { 'X-Snow-Api-Diagnostic': '1' },
+      json: posts.length === 1 ? { data: [{ id: 'fixture-model' }] } : { error: 'diagnostic-failed' } });
+  });
+  await page.goto('/index.html');
+  const direct = await mockAI(page, () => aiJson('unexpected direct'));
+  const result = await page.evaluate(async ({ base, key }) => {
+    const api = window.snowReply;
+    const models = await api.diagnose(base, key, 'models');
+    let failed = false;
+    try { await api.diagnose(base, key, 'connection', 'fixture-model'); } catch { failed = true; }
+    return { models, failed };
+  }, { base: API_BASE, key: FIXTURE_SECRET });
+  expect(result).toEqual({ models: { data: [{ id: 'fixture-model' }] }, failed: true });
+  expect(posts.map(p => p.diagnostic)).toEqual(['models', 'connection']);
+  expect(direct).toHaveLength(0);
+});
+
+test('settings diagnostics preserve direct mode and explicit server-unavailable fallback', async ({ page }) => {
+  let posts = 0;
+  await page.route(JOB_ROUTE, route => {
+    posts++;
+    return route.fulfill({ status: 400, headers: { 'X-Snow-Api-Diagnostic': '1' },
+      json: { error: 'diagnostic-unavailable' } });
+  });
+  await page.goto('/index.html');
+  const result = await page.evaluate(async ({ base, key }) => window.snowReply.diagnose(base, key, 'models'),
+    { base: API_BASE, key: FIXTURE_SECRET });
+  expect(result).toBeNull();
+  expect(posts).toBe(1);
+  await openOtherSettings(page);
+  await page.locator('#replyKeepAlive').uncheck();
+  expect(await page.evaluate(async ({ base, key }) => window.snowReply.diagnose(base, key, 'models'),
+    { base: API_BASE, key: FIXTURE_SECRET })).toBeNull();
+  expect(posts).toBe(1);
+});
