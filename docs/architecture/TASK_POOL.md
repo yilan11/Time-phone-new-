@@ -127,3 +127,5 @@ Pending staging verification with secured gate, authenticated job endpoint, real
 - EdgeOne 离线候选构建：显式文件清单、已验收私有 ZIP 哈希固定、缺门禁/配置冲突拒绝、可复现 ZIP 和独立私有清单；待合成 CI、独立复审、真实旧 ZIP 打包与线上验收。不得以该工具替代实际门禁认证。
 
 - #89 P1-01：IndexedDB 事务失败与全量/轻量两步中断恢复补丁待 CI 和独立复审；回滚前排空任务并验证两存储一致。
+
+- #90 P1-01：诊断转发按次明确授权及无密钥 capability 前置检查；待 CI、独立复审与真实门禁/出站策略验收。

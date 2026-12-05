@@ -437,43 +437,50 @@ test('owner rejects stale regeneration and acknowledges repeated delivery withou
 });
 
 
-test('settings diagnostic relay uses the selected server transport and avoids retrying ambiguous failures', async ({ page }) => {
+
+
+test('diagnostic transport requires explicit consent and preflights without key', async ({ page }) => {
   const posts = [];
   await page.route(JOB_ROUTE, async route => {
-    posts.push(route.request().postDataJSON());
-    return route.fulfill({ status: posts.length === 1 ? 200 : 502,
+    const body = route.request().postDataJSON();
+    posts.push(body);
+    const capability = body.diagnostic === 'capability';
+    return route.fulfill({ status: capability || body.diagnostic === 'models' ? 200 : 502,
       headers: { 'X-Snow-Api-Diagnostic': '1' },
-      json: posts.length === 1 ? { data: [{ id: 'fixture-model' }] } : { error: 'diagnostic-failed' } });
+      json: capability ? { allowed: true } : body.diagnostic === 'models' ? { data: [{ id: 'fixture-model' }] } : { error: 'diagnostic-failed' } });
   });
   await page.goto('/index.html');
-  const direct = await mockAI(page, () => aiJson('unexpected direct'));
   const result = await page.evaluate(async ({ base, key }) => {
     const api = window.snowReply;
-    const models = await api.diagnose(base, key, 'models');
+    const unauthorized = await api.diagnose(base, key, 'models');
+    const models = await api.diagnose(base, key, 'models', undefined, undefined, true);
     let failed = false;
-    try { await api.diagnose(base, key, 'connection', 'fixture-model'); } catch { failed = true; }
-    return { models, failed };
+    try { await api.diagnose(base, key, 'connection', 'fixture-model', undefined, true); } catch { failed = true; }
+    return { unauthorized, models, failed };
   }, { base: API_BASE, key: FIXTURE_SECRET });
-  expect(result).toEqual({ models: { data: [{ id: 'fixture-model' }] }, failed: true });
-  expect(posts.map(p => p.diagnostic)).toEqual(['models', 'connection']);
-  expect(direct).toHaveLength(0);
+  expect(result).toEqual({ unauthorized: null, models: { data: [{ id: 'fixture-model' }] }, failed: true });
+  expect(posts.map(p => p.diagnostic)).toEqual(['capability', 'models', 'capability', 'connection']);
+  expect(posts[0]).not.toHaveProperty('key');
+  expect(posts[2]).not.toHaveProperty('key');
 });
 
-test('settings diagnostics preserve direct mode and explicit server-unavailable fallback', async ({ page }) => {
-  let posts = 0;
+test('unavailable capability never sends a key and disabled or invalid mode never contacts relay', async ({ page }) => {
+  const posts = [];
   await page.route(JOB_ROUTE, route => {
-    posts++;
+    posts.push(route.request().postDataJSON());
     return route.fulfill({ status: 400, headers: { 'X-Snow-Api-Diagnostic': '1' },
       json: { error: 'diagnostic-unavailable' } });
   });
   await page.goto('/index.html');
-  const result = await page.evaluate(async ({ base, key }) => window.snowReply.diagnose(base, key, 'models'),
+  const call = () => page.evaluate(({ base, key }) => window.snowReply.diagnose(base,key,'models',undefined,undefined,true),
     { base: API_BASE, key: FIXTURE_SECRET });
-  expect(result).toBeNull();
-  expect(posts).toBe(1);
+  expect(await call()).toBeNull();
+  expect(posts).toEqual([{ diagnostic: 'capability', base: API_BASE }]);
   await openOtherSettings(page);
   await page.locator('#replyKeepAlive').uncheck();
-  expect(await page.evaluate(async ({ base, key }) => window.snowReply.diagnose(base, key, 'models'),
-    { base: API_BASE, key: FIXTURE_SECRET })).toBeNull();
-  expect(posts).toBe(1);
+  expect(await call()).toBeNull();
+  await page.evaluate(key => localStorage.setItem(key,'{broken'),MODE_KEY);
+  await page.reload();
+  expect(await call()).toBeNull();
+  expect(posts).toHaveLength(1);
 });
