@@ -328,3 +328,110 @@ test('closing the sending page and reopening the shell retrieves one persisted r
   await reopened.locator('#commContent .comm-row').first().click();
   await expect(reopened.locator('#messages .bubble').filter({ hasText: text })).toHaveCount(1);
 });
+
+
+async function regenerateViaPanel(page) {
+  await page.getByRole('button', { name: '更多聊天功能' }).click();
+  await page.locator('#chatActions').getByRole('button', { name: '重新生成' }).click();
+}
+
+for (const stream of [true, false]) {
+  test('regeneration uses the background route, preserves on failure and replaces once (stream=' + stream + ')', async ({ page }) => {
+    const posts = [];
+    const dialogs = [];
+    const direct = await mockAI(page, () => aiJson('unexpected direct'));
+    await page.route(JOB_ROUTE, async route => {
+      const request = route.request();
+      if (request.method() === 'DELETE') return route.fulfill({ status: 204, headers: JOB_HEADERS });
+      if (request.method() !== 'POST') return route.fulfill({ status: 405, headers: JOB_HEADERS });
+      posts.push(request.postDataJSON());
+      const events = posts.length === 2
+        ? [{ type: 'delta', text: '不完整' }, { type: 'error', message: 'fixture failure' }]
+        : [{ type: 'done', text: posts.length === 1 ? '原始回复' : '替换回复' }];
+      return route.fulfill({ status: 200, headers: JOB_HEADERS, contentType: 'text/event-stream', body: sse(events) });
+    });
+    await sendChatMessage(page, { stream, keepAlive: true }, dialogs);
+    await expect(lastReply(page)).toHaveText('原始回复');
+    await expect(page.locator('#chatSend')).toBeEnabled();
+    const count = await page.locator('#messages .bubble').count();
+    await regenerateViaPanel(page);
+    await expect.poll(() => dialogs.some(d => d.message.includes('原有聊天消息已保留'))).toBe(true);
+    await expect(lastReply(page)).toHaveText('原始回复');
+    await expect(page.locator('#messages .bubble')).toHaveCount(count);
+    await expect(page.locator('#chatSend')).toBeEnabled();
+    await regenerateViaPanel(page);
+    await expect(lastReply(page)).toHaveText('替换回复');
+    await expect(page.locator('#messages .bubble')).toHaveCount(count);
+    expect(posts).toHaveLength(3);
+    expect(posts[2].messages.slice(1)).toEqual(posts[0].messages.slice(1));
+    expect(posts[2]).not.toHaveProperty('replace');
+    expect(direct).toHaveLength(0);
+  });
+}
+
+for (const outcome of ['done', 'partial']) {
+  test('regeneration recovery after closing page (' + outcome + ')', async ({ page, context }) => {
+    let posts = 0, jobId, done = false, removed = false;
+    const original = '关页前原回复', replacement = '关页后新回复';
+    await context.route(JOB_ROUTE, route => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        if (++posts === 1) return route.fulfill({ headers: JOB_HEADERS, contentType: 'text/event-stream',
+          body: sse([{ type: 'done', text: original }]) });
+        jobId = request.postDataJSON().jobId;
+        return route.fulfill({ headers: JOB_HEADERS, contentType: 'text/event-stream',
+          body: sse([{ type: 'delta', text: '生成中' }]) });
+      }
+      const id = new URL(request.url()).searchParams.get('id');
+      if (request.method() === 'DELETE') {
+        if (id === jobId) removed = true;
+        return route.fulfill({ status: 204, headers: JOB_HEADERS });
+      }
+      if (id !== jobId) return route.fulfill({ status: 404, headers: JOB_HEADERS });
+      return route.fulfill({ headers: JOB_HEADERS, json: {
+        status: done ? outcome : 'running', updatedAt: Date.now(), text: done ? replacement : ''
+      } });
+    });
+    await sendChatMessage(page, { stream: true, keepAlive: true });
+    await expect(lastReply(page)).toHaveText(original);
+    await expect(page.locator('#chatSend')).toBeEnabled();
+    const count = await page.locator('#messages .bubble').count();
+    await regenerateViaPanel(page);
+    await expect.poll(() => jobId).toMatch(/^[0-9a-f]{32}$/);
+    await page.close();
+    done = true;
+    const reopened = await context.newPage();
+    await reopened.goto('/index.html');
+    await expect.poll(() => removed).toBe(true);
+    await reopened.reload();
+    await reopened.evaluate(() => window.snowfallCommStore.ready);
+    await reopened.locator('[data-go="communications"]').first().click();
+    await reopened.locator('#commContent .comm-row').first().click();
+    await expect(lastReply(reopened)).toHaveText(outcome === 'done' ? replacement : original);
+    await expect(reopened.locator('#messages .bubble')).toHaveCount(count);
+  });
+}
+
+test('owner rejects stale regeneration and acknowledges repeated delivery without appending', async ({ page }) => {
+  await mockAI(page, () => aiJson('原始回复'));
+  await sendChatMessage(page, { stream: false, keepAlive: false });
+  await expect(lastReply(page)).toHaveText('原始回复');
+  await expect(page.locator('#chatSend')).toBeEnabled();
+  const count = await page.locator('#messages .bubble').count();
+  const result = await page.evaluate(async () => {
+    const contact = window.comm.contacts.find(c => c.messages.at(-1)?.text === '原始回复');
+    const last = contact.messages.at(-1);
+    const target = { contactId: contact.id, index: contact.messages.length - 1, time: last.time, text: last.text };
+    const time = last.time + 1;
+    const owner = window.snowfallCommReply;
+    return [
+      await owner.deliver(contact.id, '错误覆盖', time, { ...target, text: '不匹配' }),
+      await owner.deliver(contact.id, '正确替换', time, target),
+      await owner.deliver(contact.id, '正确替换', time, target),
+      await owner.deliver(contact.id, '过期结果', time + 1, target),
+    ];
+  });
+  expect(result).toEqual(['missing', 'saved', 'saved', 'missing']);
+  await expect(lastReply(page)).toHaveText('正确替换');
+  await expect(page.locator('#messages .bubble')).toHaveCount(count);
+});

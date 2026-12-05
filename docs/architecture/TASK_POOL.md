@@ -116,3 +116,8 @@ A task is complete only after callers migrate, replaced code is removed where sa
 
 ## Combined test release
 Pending staging verification with secured gate, authenticated job endpoint, real device gestures, streaming and recovery. Regeneration uses direct completion to replace the previous reply without appending a background duplicate.
+
+### #88 集成验收后续
+
+- 重新生成回归：保活传输、完整替换、失败/部分保留、重开恢复、目标过期、旧任务兼容。修复候选待 CI 与独立复审；不得整体合并 #88。
+- 门禁安全构建可复现性、设置测试连接/拉取模型跨域兼容单独处理；旧公开部署风险由维护者审查。正式部署需独立授权。
