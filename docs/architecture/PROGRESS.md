@@ -334,3 +334,7 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 
 ## Combined chat and keepalive test candidate
 Local static check passed, architecture and job tests 53/53, focused browser tests 16/16, full browser suite 259/259 (Chromium 158). Deployment must supply the secured server gate and route policy separately. No credentials or legacy middleware included.
+
+### #88 重新生成保活修复候选
+
+基于 50036723c1e194409ca0f4e489adcc38c02710d4，恢复统一传输入口，待取回记录携带替换目标；通讯所有者校验、去重与失败保护，恢复中的部分回复不替换。旧任务兼容；回滚旧客户端丢弃待替换任务而非误追加。补充模拟真实同源任务接口的浏览器回归；本次未在本地执行完整 CI/真机，须等待最新分支 CI、独立复审及后续真实服务商验收。未合并或部署，门禁构建与旧版设置跨域另行处理。

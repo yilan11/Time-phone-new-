@@ -220,7 +220,7 @@ catch(err){if(err.status)throw new Error(err.message+({401:'请检查密钥。',
 let live=null;const dropLive=()=>{if(live){live.remove();live=null}};
 const onDelta=t=>{if(chatContact()!==contact||state.messages!==messages)return;clearTimeout(timer);timer=setTimeout(()=>controller.abort(),60000);const box=$('messages');if(!box)return;if(!live||!live.isConnected){live=el('div','bubble streaming');box.append(live)}live.textContent=t;box.scrollTop=box.scrollHeight};
 const onStatus=t=>{$('apiStatus').textContent=t;if($('chatStatus'))$('chatStatus').textContent=t};
-try{reply=await window.snowReply.complete({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,contactId:roleId,replace,onDelta,onStatus})}
+try{reply=await window.snowReply.complete({endpoint,key:apiConfig.key,model:apiConfig.model,messages:[{role:'system',content:systemPrompt},...history],signal:controller.signal,contactId:roleId,replace:replace?{index:messages.length-1,time:replace.time,text:replace.text}:null,onDelta,onStatus})}
 catch(err){dropLive();if(err?.background){onStatus(err.message);return}if(err&&err.status)throw new Error('接口返回 HTTP '+err.status+'。'+({401:'请检查密钥。',403:'请检查接口权限。',404:'请检查地址和模型名称。',429:'请求过多或额度不足。'}[err.status]||'请检查服务商状态。'));throw err}
 dropLive();if(reply===null){apiStatus('AI 回复成功。');return}
 }
@@ -660,21 +660,39 @@ $('contactAvatarClear').onclick=()=>{contactAvatarData='';contactAvatarShow()};
 // Background jobs acknowledge delivery only after the communications owner saves the reply.
 window.snowfallCommReply=Object.freeze({
  notice:apiStatus,
- async deliver(contactId,text,createdAt){
+ async deliver(contactId,text,createdAt,replace){
   if(typeof text!=='string'||!text.trim()||!Number.isFinite(createdAt))return 'retry';
   await window.snowfallCommStore.ready;
   if(commStorageUnreadable||commPersistenceBlocked||commRestoring)return 'retry';
   const contact=comm.contacts.find(item=>item.id===contactId);
   if(!contact)return 'missing';
   const body=text.trim();
-  // A retry after chat persistence but before pending-job cleanup reuses the original timestamp.
-  if(contact.messages.some(m=>!m.mine&&m.time===createdAt&&m.text===body))return 'saved';
+  const replacing=replace!==undefined;
   const entry={mine:false,text:body,time:createdAt};
+  let original;
+  if(replacing){
+   // The request may have finished after reload, contact changes, or another message.
+   // Never replace an unrelated reply or append on a stale/malformed target.
+   if(!replace||replace.contactId!==contactId||!Number.isSafeInteger(replace.index)||replace.index<0||
+      !Number.isFinite(replace.time)||typeof replace.text!=='string')return 'missing';
+   original=contact.messages[replace.index];
+   if(original?.mine===false&&original.time===createdAt&&original.text===body)return 'saved';
+   if(replace.index!==contact.messages.length-1||original?.mine!==false||
+      original.time!==replace.time||original.text!==replace.text){
+    apiStatus('原回复已变化，未应用重新生成的结果。');
+    return 'missing';
+   }
+   contact.messages[replace.index]=entry;
+  }else{
+   // A retry after chat persistence but before pending-job cleanup reuses the original timestamp.
+   if(contact.messages.some(m=>!m.mine&&m.time===createdAt&&m.text===body))return 'saved';
+   contact.messages.push(entry);
+  }
   const oldUnread=contact.unread;
-  contact.messages.push(entry);
-  if(contactId!==activeContact||!document.querySelector('#chat.active'))contact.unread=true;
+  if(!replacing&&(contactId!==activeContact||!document.querySelector('#chat.active')))contact.unread=true;
   if(!commPersist()){
-   contact.messages.pop();
+   if(replacing)contact.messages[replace.index]=original;
+   else contact.messages.pop();
    contact.unread=oldUnread;
    return 'retry';
   }
@@ -685,7 +703,7 @@ window.snowfallCommReply=Object.freeze({
   }
   if(contact.messages===state.messages){save();renderMessages()}
   renderComm();
-  try{window.snowMemory?.after(contactId,'通讯',contact.messages)}catch(e){console.warn(e)}
+  try{if(!replacing)window.snowMemory?.after(contactId,'通讯',contact.messages)}catch(e){console.warn(e)}
   return 'saved';
  }
 });

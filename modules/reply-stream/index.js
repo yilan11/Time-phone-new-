@@ -197,7 +197,7 @@
 
   function complete(opts) {
     const { stream, keepAlive } = replyMode;
-    if (!opts.replace && keepAlive && window.snowfallReplyJobs) {
+    if (keepAlive && window.snowfallReplyJobs) {
       return window.snowfallReplyJobs.complete(opts, stream, completeDirect);
     }
     return completeDirect(opts, stream);

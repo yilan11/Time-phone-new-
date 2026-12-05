@@ -170,7 +170,9 @@
   }
 
   async function sendJob(jobId, opts, stream, completeDirect) {
-    const createdAt = Date.now();
+    const replace = opts.replace ? { ...opts.replace, contactId: opts.contactId } : undefined;
+    const now = Date.now();
+    const createdAt = replace?.time === now ? now + 1 : now;
     active.add(jobId);
 
     async function fallBack(error) {
@@ -182,7 +184,8 @@
     }
 
     try {
-      if (!await savePending({ jobId, contactId: opts.contactId, createdAt })) {
+      // A rollback to an append-only client must not deliver a replacement as a new message.
+      if (!await savePending({ jobId, contactId: replace ? null : opts.contactId, createdAt, ...(replace ? { replace } : {}) })) {
         serverUsable = false;
         notify(opts.onStatus, '待取回列表无法保存，已改为直连。');
         return completeDirect(opts, stream);
@@ -247,7 +250,7 @@
 
       const result = await readJobStream(response, { ...opts, onDelta: stream ? opts.onDelta : undefined });
       if (!result.error) {
-        if (!await deliver(opts.contactId, result.text, createdAt)) throw backgroundError();
+        if (!await deliver(opts.contactId, result.text, createdAt, replace)) throw backgroundError();
       }
       await removePending(jobId);
       deleteRemote(jobId);
@@ -258,8 +261,8 @@
     }
   }
 
-  async function deliver(contactId, text, createdAt) {
-    const result = await window.snowfallCommReply?.deliver(contactId, text, createdAt);
+  async function deliver(contactId, text, createdAt, replace) {
+    const result = await window.snowfallCommReply?.deliver(contactId, text, createdAt, replace);
     return result === 'saved' || result === 'missing';
   }
 
@@ -270,7 +273,7 @@
 
   // Return true when this job still needs to be checked.
   async function recoverJob(record) {
-    const { jobId, contactId, createdAt } = record;
+    const { jobId, contactId, createdAt, replace } = record;
     if (Date.now() - createdAt > MAX_JOB_AGE) {
       await removePending(jobId);
       return false;
@@ -299,10 +302,11 @@
     const job = await response.json();
     if (job?.status === 'done') {
       if (typeof job.text !== 'string') return true;
-      if (!await deliver(contactId, job.text, createdAt)) return true;
+      if (!await deliver(replace === undefined ? contactId : replace?.contactId, job.text, createdAt, replace)) return true;
     } else if (job?.status === 'error' || job?.status === 'partial' ||
                (job?.status === 'running' && Date.now() - job.updatedAt > 150000)) {
-      if (typeof job.text === 'string' && job.text.length) {
+      // Incomplete regeneration must never replace the original reply.
+      if (replace === undefined && typeof job.text === 'string' && job.text.length) {
         const delivered = await deliver(contactId, job.text + '\n（后台回复中断）', createdAt);
         if (!delivered) return true;
       }
