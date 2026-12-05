@@ -28,7 +28,10 @@ try{
 }catch{storageReadable=false}
 function save(){if(!storageReadable){alert('原始记忆数据无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置这份数据。');return false}try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('记忆保存失败：浏览器存储空间不足。');return false}}
 function R(id){if(!db.roles[id])db.roles[id]={core:'',mems:[],bookmark:{text:'',at:0},events:[],sumAt:0};const r=db.roles[id];r.mems=r.mems||[];r.events=r.events||[];r.bookmark=r.bookmark||{text:'',at:0};return r}
-function roles(){try{const api=window.snowfallCommRead;if(!api)return[];return api.contacts().map(c=>({...c,messages:api.messages(c.id)}))}catch{return[]}}
+const demoPrefix = '【演示回复】';
+function roles() {
+  return window.snowfallCommRead?.contacts() || [];
+}
 const role=id=>roles().find(r=>r.id===id);
 
 /* ---------- 时间感 ---------- */
@@ -72,7 +75,7 @@ function after(roleId,where,messages){
   const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'用户';
   if(mine||ai)note(roleId,where,(mine?me+'说「'+mine.text.slice(0,60)+'」':'')+(ai?(mine?'，':'')+'你回「'+ai.text.slice(0,80)+'」':''));
   const r=R(roleId);if(!db.settings.auto)return;
-  const fresh=messages.filter(m=>(m.time||0)>(r.sumAt||0)&&!String(m.text||'').startsWith('【演示回复】')).length;
+  const fresh=messages.filter(m=>(m.time||0)>(r.sumAt||0)&&!String(m.text||'').startsWith(demoPrefix)).length;
   if(fresh>=db.settings.every&&!busy[roleId])summarize(roleId).catch(e=>console.warn('记忆自动整理失败',e));
 }
 
@@ -92,7 +95,7 @@ async function summarize(roleId){
   const ro=role(roleId);if(!ro)throw new Error('找不到这个角色');
   const r=R(roleId);busy[roleId]=true;
   try{
-    const msgs=ro.messages.filter(m=>(m.time||0)>(r.sumAt||0)&&!String(m.text||'').startsWith('【演示回复】')).slice(-60);
+    const msgs=window.snowfallCommRead.messages(ro.id).filter(m=>(m.time||0)>(r.sumAt||0)&&!String(m.text||'').startsWith(demoPrefix)).slice(-60);
     if(!msgs.length)return 0;
     const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'我';
     const chat=msgs.map(m=>(m.mine?me:ro.name)+'：'+String(m.text).slice(0,300)).join('\n');
@@ -127,8 +130,10 @@ function build(){
   sc.innerHTML='<header><button class="back" aria-label="返回">‹</button><b>记忆</b></header><div class="wb-body mem-body" id="memBody"></div>';
   sc.querySelector('.back').onclick=()=>{if(cur){cur=null;render()}else if(typeof go==='function')go('home')};
 }
-const real=m=>!String(m.text||'').startsWith('【演示回复】');
-function counts(ro){const r=db.roles[ro.id];const all=(ro.messages||[]).filter(real);const at=r&&r.sumAt||0;return {todo:all.filter(m=>(m.time||0)>at).length,total:all.length}}
+function counts(ro) {
+  const since = db.roles[ro.id]?.sumAt || 0;
+  return window.snowfallCommRead.messageCounts(ro.id, since, demoPrefix);
+}
 function avatarNode(ro){const a=el('span','mem-avatar');if(/^data:image\//.test(ro.avatar||'')){const i=el('img');i.src=ro.avatar;i.alt='';a.append(i)}else a.textContent=(ro.avatar&&ro.avatar.length<=2?ro.avatar:(ro.name||'?').slice(0,1));return a}
 function render(){
   build();const b=body();if(!b)return;b.replaceChildren();

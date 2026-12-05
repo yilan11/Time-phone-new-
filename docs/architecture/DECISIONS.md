@@ -1,10 +1,16 @@
 # Architecture decision records
 
+独立应用接入规则见 [开发清单](AGENT_GUIDE.md#standalone-app-checklist)。新增页面须核对存储、冒烟测试和最终 ZIP，私有打包清单由发布方验证。
+
 ## ADR-0001 — Preserve runtime while establishing a baseline
 - Status: Accepted; 2026-11-29.
 - Context: Static HTML/CSS app, ordered classic scripts, globals, no root build/test toolchain.
 - Decision: Keep runtime and paths stable during inventory. Add dependency-free checks for primary-shell references and JS syntax, then run in CI. Refactor only with bounded behavior baselines and complete caller migration.
 - Consequence: No runtime changes yet; script order remains a temporary contract. This does not endorse globals as the final design.
+
+## Standalone app backup policy
+
+备份兼容决策：保持 v1 导入和历史原值。snowfall-app-* 导出共用恢复校验，未分类数据须明确选择包含密钥。导出失败不删键、不生成残缺文件。
 
 ## ADR-0002 — Communications is a protected domain
 - Status: Accepted; 2026-11-29.
@@ -78,6 +84,12 @@
 - 不做按会话懒加载（第二阶段再议）。
 - 不碰其他域的存储。
 
+## Standalone app checks
+
+登记表采用主壳内的 JSON，避免独立网络请求及解析业务源码。照片检查验证方法和实参形态，局部变量名可变，运行时行为由浏览器回归覆盖。
+
+检查器读取 settings.js 实际登记表和存储清单。静态检查只覆盖直接字符串和独立页面路径，动态拼接、模板和实际缓存版本递增仍需审查。
+
 ## ADR — Incremental static architecture enforcement (adopted #54)
 - Status: Adopted on main via #54; later refinements below.
 - Reuse `scripts/check-architecture.mjs`; no parallel checker or root build dependency. Integrate current-main image checks with all-page literal references and established owner/bridge constraints from PR #9/#1.
@@ -94,6 +106,10 @@
 - Scope: established thirteen keys only; this is still a source-text rule, not AST or runtime security. Event attributes, aliases, computed keys, dynamic JS and privileged backup coordination require separate evidence and tests.
 - Status: adopted via #62; current owner map subsequently expanded via #63/#64. Rollback is revert of checker/fixture/doc commit; no persisted data migration.
 
+## Calendar field compatibility
+
+日历装饰编辑只覆盖表单字段。保留既有清空行为和明确删除操作，沿用两个页面共用的 runtime。
+
 ## Calendar common core extraction (adopted #63)
 - Decision: extract the two byte-identical inline calendar cores unchanged into one domain runtime. Preserve distinct entrypoints, markup, CSS, photo-storage and photo-contrast behavior; no product convergence.
 - Consequence: no storage/schema/global or adapter changes. Enforce canonical runtime reference and three core key literals/owners with fixtures. Test inter-entrypoint event creation/editing and existing photo/storage contracts. Revert candidate to restore previous exact inline scripts if necessary.
@@ -109,6 +125,10 @@
 
 ## Calendar photo store ownership (adopted #67)
 - One owner for existing database v1, images/background; no migration. Expose normal validated save/clear/readRaw and explicitly privileged restoreRawForRollback; distinguish absent records from stored malformed values including undefined with a presence/value snapshot. Await transaction completion and reject blocked opens. Existing UI protection, Blob encoding, backup preflight/confirmation/compensation remain with callers. Keep snow-only entrypoint independent. Revert isolated PR to roll back.
+
+## Memory message counts
+
+记忆页沿用通讯只读接口，按时间和前缀统计消息。每次读取即时计算，避免引入跨模块缓存失效逻辑。
 
 ## Theme section save JSON boundary (adopted #70)
 - Keep the existing `theme-parts.js` saveGroup owner, public names, keys and merge precedence. Snapshot plain JSON data through own property descriptors before validation; reject executable/non-JSON input without invoking ordinary getters or toJSON. A null-prototype staging record preserves unknown JSON keys (including __proto__) without prototype mutation. Existing unknown persisted fields still take precedence; commit the same serialized record only after setItem succeeds.

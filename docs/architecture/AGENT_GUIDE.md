@@ -206,3 +206,11 @@ Every completed batch must record:
 - remaining work and next bounded task.
 
 Keep this repository documentation current so a new AI agent can resume without relying on private chat history.
+
+## Standalone app checklist
+
+1. 独立页面放在 `apps/<slug>/index.html`，私有资源用相对路径。先找已有的 `.app-grid` 按钮和同名 `.screen`，缺失才新增。保留 `data-go` 与屏幕 id，它们决定已保存的图标位置。沿用课程表的 `header.html-app-header` 和 `iframe.html-app-frame`，例如 `src="apps/countdown/index.html?v=1"`。复用现有返回和桌面自动排布逻辑。
+2. 需要持久化时，默认一个 `snowfall-app-<slug>-v1` 键，存 JSON 对象，新字段可选，编辑保留未知字段。先在 STORAGE_SCHEMA_INVENTORY 登记所有者、读写方、校验、敏感性、导入与回滚，再接入 settings 的校验与导出策略。现有键和数据形状保持不变。
+3. `settings.js` 的 OURS 按前缀收录 localStorage，包括 snowfall-*，日志除外。未匹配的键不导出。未单独处理的导入值只接受 JSON 对象或数组，一个无效项会阻止整份导入。IndexedDB 需要专门接入（如日历背景）。普通记录禁止保存凭据。敏感记录需独立登记脱敏、恢复时保留本机密钥及损坏处理，不能靠后缀推断安全。用真实下载文件测两种导出模式、回读及失败零写入。
+4. 更新 iframe 和变更资源的 ?v=，在 tests/browser/shell-smoke.spec.js 的 standalonePages 登记路径、标题和根元素，补手机窄屏及业务测试。发布时核对最终 ZIP 内页面、脚本、样式及图片，用解压包验证入口、子目录路径和返回。仓库根目录的 CI 无法证明私有打包白名单已收录这些文件。
+5. 日历变更需同时核对 calendar.html 与 calendar-snow.html 的共享控件，照片控件仅在前者。保留桌面读取的 #monthLabel aria-label 格式和 manualDate。同步检查 apps/calendar/record.js、runtime.js 及两页交叉编辑测试。

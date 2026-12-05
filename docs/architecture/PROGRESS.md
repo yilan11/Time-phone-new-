@@ -1,5 +1,7 @@
 # Architecture governance progress
 
+独立应用接入规则见 [开发清单](AGENT_GUIDE.md#standalone-app-checklist)。新增页面须核对存储、冒烟测试和最终 ZIP，私有打包清单由发布方验证。
+
 ## Checkpoint — 2026-11-29
 - Repository: `yilan11/Time-phone-new-` (trailing hyphen is significant).
 - Base: `fix/first-round-bugfix-2026-11-29` at `b70838662e7d27bf67f68801b08d2e45e351a634`.
@@ -37,6 +39,10 @@
 ### Next bounded candidate
 Make desktop layout storage single-owner by moving retired-widget cleanup into `desktop.js` and removing the direct write from `widgets-ins.js`. This is deferred until a browser-level migration regression test can verify existing v4 layouts and legacy `letter` widget cleanup.
 
+
+## Standalone app backup policy
+
+应用备份补强：tests/browser/app-backup.spec.js 覆盖标量拒绝、失败零写入、未知敏感记录和真实下载恢复。通讯存储及历史导入规则不变。
 
 ## Selective adoption checkpoint — 2026-11-30
 
@@ -124,6 +130,12 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Literal hosting URL audit: fixed main `cc030c4` and deploy `5f03b3c`, 56/63 application text paths, 66 distinct blobs individually retrieved, no known hosting-domain URL matches. See dependency inventory for exclusions. External consumers, generated private deployment artifacts and dynamic/user-defined URLs are not covered. No old host shutdown authorized.
 - Next: integrate the deployed timetable application/widget in isolation after reviewing persistence and backup gaps; widget-fit separately. Continue shared-photo runtime only after baseline tests pass. Protected communications code untouched. This checkpoint PR changes documentation only, no local worktree/full local tests; CI for the new documentation head is pending. Rollback: revert the documentation PR if needed.
 
+## Standalone app checks
+
+应用登记表由页面与 CI 共读。塔罗校验共用，备份按收集、预检与恢复拆分。世界书和衣柜沿用只读接口的异常处理。
+
+增加独立应用键登记、iframe 版本及冒烟页面检查。静态检查通过，架构自测 28/28。
+
 ## Timetable adoption baseline candidate — 2026-12-03
 
 - Stacked on documentation checkpoint `5f2f2f4`; deployed source `5f03b3c`. Reused the deployed timetable files, default JPG and existing schedule/shell tests by exact Git blobs. Shell integration verified equals deployed index minus widget-fit CSS link. No deployment middleware, widget-fit overrides, communications runtime, backup coordinator or data format changes. Existing root paths are established deployment contracts, not new-feature placement exceptions.
@@ -186,6 +198,10 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 
 - Widget-fit candidate synchronized after #59 adoption at `68f53bb`. P1 fix `961f02ce` passed 157/157; retargeted #59 `dd629ad4` passed both checks and merged. Retain CSS owner consolidation, all timetable guardrails and tests. Fresh integrated CI required.
 
+## Calendar field compatibility
+
+两个入口共用的装饰保存逻辑已保留额外字段。calendar-variants.spec.js 在本地 Chromium 通过 3/3。
+
 ## Photo-widget equivalence rebaseline — 2026-12-03
 
 - Based on protected main `cc030c4` after local artwork URL repair. Reused saved equivalence tests `28330f4` (previous run 47036345273: 124 passed / 2 failed, exact Chinese reset strings decoded incorrectly). All three current widget fragments lacked a charset declaration; added leading UTF-8 meta only, retaining root/style/script adjacency and all business code. Added direct/iframe charset and three quota failure cases, preserving exact existing assertions. No storage format/key, artwork, CSS or reset semantics changed.
@@ -237,6 +253,10 @@ Consolidated `85ca2b7` passed static but browser 47075260198 had 150 passed / 5 
 
 - Verified duplicate IndexedDB access in calendar.html/settings.js; consolidate database name, schema, transaction completion, blocked-open handling, Blob validation and raw compensation into one owner. Remove both old DB implementations, migrate photo UI and backup coordinator; keep photo processing/appearance, explicit reset and backup v1 unchanged. Fix prior falsy damaged record being mistaken for absence during export/rollback. Add three browser regressions and one architecture fixture, retain original invalid-storage and backup-failure tests. Stacked on #66 for shared index/docs/checker. Fresh CI and independent review pending.
 - Follow-up author audit: IDB get alone conflates missing keys with stored undefined. Read count and value in the same transaction, migrate all consumers to a presence/value snapshot, add export/compensation cases for stored undefined. No DB schema change. Fresh CI required.
+
+## Memory message counts
+
+记忆页按需读取消息。列表和详情只取计数，整理时才为目标角色生成消息快照。静态检查和通讯只读回归 4/4 通过。
 
 ## Phase 3 final code acceptance — 2026-12-04
 

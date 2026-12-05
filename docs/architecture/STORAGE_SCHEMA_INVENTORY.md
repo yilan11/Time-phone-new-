@@ -4,6 +4,12 @@
 > Original branch: `integration/safe-adoptions-2026-11-30`; communications/API and photo-widget ownership reconciled against main `b26957f2` on 2026-12-03. Other rows remain first-pass evidence; re-audit after PR #48 before changing contracts.  
 > Purpose: establish the current persisted-data contract before schema normalization or migration work. This document is an evidence-based inventory, not permission to rewrite data.
 
+## Standalone app backup policy
+
+塔罗页面和备份共用 apps/tarot/record.js。五个历史键的格式沿用原约定。
+
+index.html 的 publicAppRecords JSON 清单 登记无凭据的 snowfall-app-timetable-v1 和 snowfall-app-notes-demo-v1，两者沿用原校验。未登记的 snowfall-app-* 对象或数组仅允许明确包含密钥时原样导出，非法值两种模式均拒绝。未识别的 SECRET 后缀默认停止导出。既有 v1 导入维持原规则。
+
 ## 1. Scope and evidence rules
 
 This inventory covers repository-owned browser persistence found in the main shell scripts, standalone HTML applications, widget documents, and embedded storage adapters. It distinguishes:
