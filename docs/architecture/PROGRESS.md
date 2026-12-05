@@ -128,6 +128,10 @@ Make desktop layout storage single-owner by moving retired-widget cleanup into `
 - Literal hosting URL audit: fixed main `cc030c4` and deploy `5f03b3c`, 56/63 application text paths, 66 distinct blobs individually retrieved, no known hosting-domain URL matches. See dependency inventory for exclusions. External consumers, generated private deployment artifacts and dynamic/user-defined URLs are not covered. No old host shutdown authorized.
 - Next: integrate the deployed timetable application/widget in isolation after reviewing persistence and backup gaps; widget-fit separately. Continue shared-photo runtime only after baseline tests pass. Protected communications code untouched. This checkpoint PR changes documentation only, no local worktree/full local tests; CI for the new documentation head is pending. Rollback: revert the documentation PR if needed.
 
+## Standalone app checks
+
+增加独立应用键登记、iframe 版本及冒烟页面检查。静态检查通过，架构自测 28/28。
+
 ## Timetable adoption baseline candidate — 2026-12-03
 
 - Stacked on documentation checkpoint `5f2f2f4`; deployed source `5f03b3c`. Reused the deployed timetable files, default JPG and existing schedule/shell tests by exact Git blobs. Shell integration verified equals deployed index minus widget-fit CSS link. No deployment middleware, widget-fit overrides, communications runtime, backup coordinator or data format changes. Existing root paths are established deployment contracts, not new-feature placement exceptions.

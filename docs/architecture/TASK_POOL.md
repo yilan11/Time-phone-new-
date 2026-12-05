@@ -29,6 +29,10 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] All-page literal HTML/CSS/inline script checks and regression fixtures adopted via #54; dynamic references and full graph remain open.
 - [ ] Complete dependency graph: adopted literal checks from #9; dynamic selectors, generated routes and ownership remain open.
 
+## Standalone app checks
+
+独立应用门禁已覆盖直接字符串与内联脚本。新增敏感应用记录时必须先设计独立脱敏策略并扩展检查器，不能登记为普通记录。
+
 ## P1 — ownership and dependency direction
 - [x] Make desktop layout persistence single-owner and protect unrelated V4 widget records with browser regression coverage.
 - [x] Add narrow read-only communications snapshot contract and migrate worldbook/memory/wardrobe consumers; preserve communications storage schema.
