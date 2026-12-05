@@ -74,3 +74,47 @@ test('wardrobe uses the read-only profile snapshot when building AI context', as
   expect(context).toContain(profileName + '的衣柜');
   expect(context).toContain('测试外套');
 });
+
+test('memory counts without message snapshots and summarizes only the selected history', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('snowfall-memory-v1', JSON.stringify({
+      roles: { a: { sumAt: 10, mems: [], events: [], bookmark: {} } }
+    }));
+  });
+  await page.goto('/index.html');
+  const result = await page.evaluate(async () => {
+    await window.snowfallCommStore.ready;
+    const reads = { a: 0, b: 0 };
+    const row = (id, text, time) => ({
+      text, time,
+      get mine() { reads[id]++; return false; }
+    });
+    window.comm.contacts = [
+      { id: 'a', name: 'A', messages: [
+        row('a', 'already-counted', 10), row('a', '【演示回复】skip', 12),
+        row('a', 'current-row', 11), row('a', 'missing-time', null)
+      ] },
+      { id: 'b', name: 'B', messages: [row('b', 'other-contact', 20)] }
+    ];
+    window.snowMemory.open();
+    const labels = Array.from(document.querySelectorAll('.mem-count'), node => node.textContent);
+    window.snowMemory.open('a');
+    const before = { ...reads };
+    let prompt;
+    window.snowSubApi = () => ({ enabled: true, base: location.origin, key: 'fixture', model: 'fixture' });
+    window.fetch = async (_, options) => {
+      prompt = JSON.parse(options.body).messages[1].content;
+      return Response.json({ choices: [{ message: { content: '{"memories":[]}' } }] });
+    };
+    await window.snowMemory.summarize('a');
+    const progress = document.querySelector('.mem-progress').textContent;
+    return { labels, before, reads, prompt, progress };
+  });
+  expect(result.labels).toEqual(['1/3', '1/1']);
+  expect(result.before).toEqual({ a: 0, b: 0 });
+  expect(result.reads.a).toBeGreaterThan(0);
+  expect(result.reads.b).toBe(0);
+  expect(result.prompt).toContain('current-row');
+  expect(result.prompt).not.toMatch(/already-counted|other-contact|missing-time|【演示回复】/);
+  expect(result.progress).toContain('还没整理 0 层 / 总共 3 层');
+});

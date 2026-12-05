@@ -21,7 +21,7 @@ try{
   }
 }catch{storageReadable=false}
 function save(){if(!storageReadable){alert('原始世界书数据无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置这份数据。');return false}try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('世界书保存失败：浏览器存储空间不足。');return false}}
-function roles(){try{return window.snowfallCommRead?window.snowfallCommRead.contacts():[]}catch{return[]}}
+function roles(){return window.snowfallCommRead?.contacts() || []}
 const roleName=id=>(roles().find(r=>r.id===id)||{}).name||'已删除的角色';
 const splitKeys=s=>String(s||'').split(/[,，、;；\n]/).map(x=>x.trim()).filter(Boolean).slice(0,30);
 
@@ -62,7 +62,7 @@ function render(){const body=$('wbBody');body.replaceChildren();body.scrollTop=0
   if(!storageReadable)body.append(el('p','wb-tip','原始世界书数据无法读取，已暂停保存以保护旧数据。请先到「设置 → 备份导入与导出」导出备份，再修复或明确重置这份数据。'));
   if(view==='list')renderList(body);else if(view==='book')renderBook(body);else if(view==='entry')renderEntry(body);else if(view==='import')renderImport(body)}
 
-function switchRow(on,onChange,label){const l=el('label','wb-switch');const i=el('input');i.type='checkbox';i.checked=on;i.onchange=()=>onChange(i.checked);i.onclick=e=>e.stopPropagation();l.onclick=e=>e.stopPropagation();l.append(i,el('i'));if(label)l.setAttribute('aria-label',label);return l}
+function switchRow(on,onChange,label){const l=el('label','wb-switch');const i=el('input');i.type='checkbox';i.checked=on;i.onchange=()=>onChange(i.checked);i.onclick=e=>e.stopPropagation();l.onclick=e=>e.stopPropagation();l.append(i);if(label)i.setAttribute('aria-label',label);return l}
 
 function renderList(body){title('世界书');
   const tabs=el('div','wb-tabs');[['global','全局'],['local','局部']].forEach(([k,t])=>{const b=el('button',tab===k?'on':'',t);b.onclick=()=>{tab=k;render()};tabs.append(b)});body.append(tabs);
