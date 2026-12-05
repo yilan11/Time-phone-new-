@@ -34,13 +34,6 @@ async function openOtherSettings(page) {
   await expect(page.locator('#setOtherGroup')).toBeVisible();
 }
 
-async function openTextSettings(page) {
-  await page.locator('[data-go="settings"]').first().click();
-  await expect(page.locator('#settings.active')).toBeVisible();
-  await page.locator('#settings [data-view="text"]').click();
-  await expect(page.locator('#apiForm')).toBeVisible();
-}
-
 async function sendChatMessage(page, mode, dialogs = []) {
   page.on('dialog', async dialog => {
     dialogs.push({ type: dialog.type(), message: dialog.message() });
@@ -274,7 +267,7 @@ test('keep-alive recovers a background reply after the POST connection fails', a
 test('editing a historical mode preserves unknown fields', async ({ page }) => {
   await seedStorage(page, { [MODE_KEY]: JSON.stringify({ keepAlive: true, future: { format: 2 } }) });
   await page.goto('/index.html');
-  await openTextSettings(page);
+  await openOtherSettings(page);
   await page.locator('#replyStream').uncheck();
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), MODE_KEY))
     .toEqual({ stream: false, keepAlive: true, future: { format: 2 } });
