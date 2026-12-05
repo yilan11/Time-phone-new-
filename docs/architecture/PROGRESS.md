@@ -342,3 +342,7 @@ Local static check passed, architecture and job tests 53/53, focused browser tes
 ### 设置 API 检测跨域独立候选
 
 基于 #89 head，复用已有受保护路由，服务端允许名单默认空，固定两项操作，无 Blob/备份/配置格式变化；失败不自动重试，脱敏错误。新增单元测试与浏览器回归待 CI。Hark 所述 c090d1c 的仓库内容是 Cloudflare functions/_middleware.js，非实际 EdgeOne middleware.js，待取得无密钥的真实构建输入后整合。未部署或启用服务端允许名单。
+
+### EdgeOne 可复现构建候选
+
+基于设置检测候选，新增离线构建器、显式运行时清单及六项合成 ZIP/Git 仓库测试，接入现有架构 CI。安全门禁仅从已验收且哈希匹配的私有 ZIP 复用，配置冲突拒绝打包，最终 ZIP 和逐文件清单分离；不提交实际门禁、不修改云端配置。真实私有 ZIP 尚不可用，线上安全和正式发布未验证。待 CI 与独立复审。
