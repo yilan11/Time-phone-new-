@@ -780,3 +780,25 @@ test('theme parts backup fails closed if canonical provider is missing',async({p
   expect(dialogs).toBe(0);
   expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(before);
 });
+
+test('tarot backup uses the shared limits and preserves legacy flip and unknown fields', async ({ page }) => {
+  await openBackupView(page);
+  const key = 'tarot_spreads_v1';
+  const record = { id: 'a', name: 'fixture', positions: Array(12).fill('x'), future: 7 };
+  const raw = JSON.stringify([record]);
+  const data = { tarot_flip_v1: 'manual', [key]: raw };
+  const upload = () => page.locator('#setImport').setInputFiles({
+    name: 'tarot.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ app:'雪落机', version:1, includesKeys:false, data }))
+  });
+  await page.evaluate(() => localStorage.setItem('tarot_flip_v1', 'auto'));
+  data[key] = JSON.stringify([{ ...record, positions: Array(13).fill('x') }]);
+  await upload();
+  await expect(page.locator('#setDataStatus')).toContainText(key);
+  expect(await page.evaluate(() => localStorage.getItem('tarot_flip_v1'))).toBe('auto');
+  data[key] = raw;
+  page.on('dialog', dialog => dialog.accept());
+  await Promise.all([page.waitForEvent('load'), upload()]);
+  expect(await page.evaluate(k => localStorage.getItem(k), key)).toBe(raw);
+  expect(await page.evaluate(() => localStorage.getItem('tarot_flip_v1'))).toBe('manual');
+});

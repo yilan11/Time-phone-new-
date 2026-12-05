@@ -9,6 +9,10 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Main protection enabled; branch summary confirms both required GitHub Actions checks enforced for everyone. Detailed administration endpoint remains inaccessible.
 - [x] All-branch push and PR workflows verified on post-adoption PR #56; protected main checks passed on `cc030c4`.
 
+## Standalone app backup policy
+
+独立应用备份检查：新增普通键需接入 publicAppRecords，敏感键须独立设计脱敏和本机密钥保留。禁止把凭据存入普通记录。
+
 ## P1 — source and release reconciliation
 - [x] Replace three photo-widget line-art absolute URLs with relative assets; PR #56 merged at `cc030c4`, candidate #57 tested and reported deployed at `5f03b3c`.
 - [x] Fast-forward deployment source branch to exact reported production SHA `5f03b3c`; no production upload in this bookkeeping operation.
@@ -26,6 +30,12 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Add browser smoke/contract tests for shell, storage contracts and selected standalone pages (coverage is focused, not exhaustive).
 - [x] All-page literal HTML/CSS/inline script checks and regression fixtures adopted via #54; dynamic references and full graph remain open.
 - [ ] Complete dependency graph: adopted literal checks from #9; dynamic selectors, generated routes and ownership remain open.
+
+## Standalone app checks
+
+新增普通键同时登记 index.html 的 JSON 键名、settings.js 对应校验和存储清单。审查修复沿用 AGENTS.md 的增量流程。
+
+独立应用门禁已覆盖直接字符串与内联脚本。新增敏感应用记录时必须先设计独立脱敏策略并扩展检查器，不能登记为普通记录。
 
 ## P1 — ownership and dependency direction
 - [x] Make desktop layout persistence single-owner and protect unrelated V4 widget records with browser regression coverage.
@@ -82,6 +92,10 @@ A task is complete only after callers migrate, replaced code is removed where sa
 - [x] Final main `af0939ccba5adbf7f65bd7cb6aabaaafd33f9bcc` post-merge static 47265624760 (15/15), browser 47265624662 (201/201), original logs checked. No production or physical device acceptance.
 
 - [x] #68 documentation closure merged at `1c30b1e861c5758e1e448501896b6d301f5b4a3c`; post-merge architecture 47283900585 (15/15), browser 47283900484 (201/201) verified from exact main logs.
+
+## Memory message counts
+
+记忆页计数已覆盖演示消息、整理时间边界和角色隔离。后续性能评估可结合真机长历史数据。
 
 ## Phase 4 maintenance
 

@@ -26,7 +26,9 @@ try{
 }catch{storageReadable=false}
 if(storageReadable)db.cats.forEach(c=>{if(!c.owner)c.owner='char';if(!Array.isArray(c.roles))c.roles=[]});
 function save(){if(!storageReadable){alert('原始衣柜数据无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置这份数据。');return false}try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('衣柜保存失败：存储空间不足（封面图可以换小一点）。');return false}}
-const roles=()=>{try{return (window.snowfallCommRead?window.snowfallCommRead.contacts():[]).filter(c=>!c.group).map(c=>({id:c.id,name:c.name}))}catch{return[]}};
+const roles = () => (window.snowfallCommRead?.contacts() || [])
+  .filter(contact => !contact.group)
+  .map(({ id, name }) => ({ id, name }));
 // 面具（user 的不同身份）。面具 App 还没做好时，只有「当前的我」。
 const masks=()=>{try{const l=window.snowMasks&&window.snowMasks.list&&window.snowMasks.list();if(Array.isArray(l)&&l.length)return l}catch{}const me=(window.snowfallCommRead&&window.snowfallCommRead.profile().name)||'我';return [{id:'me',name:me+'（当前的我）'}]};
 const currentMask=()=>{try{return (window.snowMasks&&window.snowMasks.current&&window.snowMasks.current())||'me'}catch{return 'me'}};

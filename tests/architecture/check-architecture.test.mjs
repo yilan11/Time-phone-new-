@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('../../scripts/check-architecture.mjs', import.meta.url));
 const order = ['comm-idb.js', 'app.js', 'comm-read-contract.js', 'worldbook.js', 'memory.js', 'wardrobe.js', 'apps/schedule/record.js', 'apps/calendar/record.js', 'apps/calendar/photo-store.js', 'settings.js', 'schedule-widget.js', 'desktop-widgets.js', 'widgets-ins.js', 'desktop.js', 'theme.js', 'theme-parts.js', 'theme-preview.js'];
-const shell = scripts => scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
+const registry = '<script type="application/json" id="publicAppRecords">[["snowfall-app-timetable-v1","timetable"]]</script>';
+const shell = scripts => registry + scripts.map(name => '<script defer src="' + name + '?v=2"></script>').join('\n');
 // These fixtures isolate false positives from false negatives. The source-token
 // checks intentionally do not claim full scope or execution analysis.
 const validCalendarSettings = "const calendarPhotoStore=window.snowfallCalendarPhotoStore; calendarPhotoStore.readRaw(); calendarPhotoStore.validBlob(photo); calendarPhotoStore.save(photoBlob); calendarPhotoStore.clear(); calendarPhotoStore.restoreRawForRollback(photoBefore); function validBackup(k,v,raw){if(k===\"snowfall-theme-sets-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-desktop-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-comm-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"snowfall-encounter-parts-v1\")return Boolean(window.snowThemeParts?.validRecord(k,v));if(k===\"little-phone-beauty-v1\")return Boolean(window.snowfallTheme?.validRecord(v));if(k===\"schedule.calendar.v1\")return Boolean(window.snowfallCalendarRecord?.validEvents(v));if(k===\"schedule.calendar.preferences.v1\")return Boolean(window.snowfallCalendarRecord?.validPrefs(v));if(k===\"schedule.reminded.date\")return Boolean(window.snowfallCalendarRecord?.validReminder(raw));} window.snowfallApiConfig.restoreRawForRollback(null); window.snowfallTimetableRecord.validRecord({}); const STATUS_KEY=\"snowfall-statusbar-v1\"; window.snowStatusBar=Object.freeze({isShown:()=>true});";
@@ -24,6 +25,7 @@ function runFixture(changes = {}) {
     'nested.css': '', 'asset.svg': '<svg/>',
     'app.js': 'const API_CONFIG_KEY="little-phone-api-v1"; window.snowfallApiConfig={restoreRaw(){},restoreRawForRollback(){}};',
     'settings.js': validCalendarSettings,
+    'docs/architecture/STORAGE_SCHEMA_INVENTORY.md':'`snowfall-app-timetable-v1`',
     'apps/schedule/record.js': 'window.snowfallTimetableRecord={key:"snowfall-app-timetable-v1"};',
     'schedule.html': shell(['apps/schedule/record.js','schedule.js']),
     'schedule.js': 'const KEY=window.snowfallTimetableRecord.key;',
@@ -64,6 +66,35 @@ function runFixture(changes = {}) {
     rmSync(root, { recursive: true, force: true });
   }
 }
+test('registry rejects duplicates and photo checks allow local renames', () => {
+  const good = runFixture({'settings.js':validCalendarSettings.replace('validBlob(photo)', 'validBlob(image)')});
+  assert.equal(good.status, 0, good.output);
+  const bad = runFixture({'index.html':shell(order).replace(']]', '],["snowfall-app-timetable-v1","notes"]]')});
+  assert.equal(bad.status, 1);
+  assert.match(bad.output, /duplicate app key/);
+});
+
+test('app keys require actual registry and inventory entries, including inline scripts',()=>{
+  const key='snowfall-app-weather-v1';
+  const r=runFixture({'apps/weather/index.html':"<script>const k='"+key+"'</script>",'weather.js':"localStorage.setItem('snowfall-app-unit','c')",'settings.js':validCalendarSettings+"// '"+key+"'"});
+  assert.equal(r.status,1);
+  assert.match(r.output,/unregistered app backup key: snowfall-app-weather-v1/);
+  assert.match(r.output,/unregistered app backup key: snowfall-app-unit/);
+  assert.match(r.output,/missing app storage inventory: snowfall-app-weather-v1/);
+});
+
+test('standalone shell iframe needs cache version and smoke registration',()=>{
+  const page='apps/weather/index.html';
+  const fixture={ [page]:'<main></main>', 'index.html':shell(order)+'<iframe src="'+page+'"></iframe>' };
+  const bad=runFixture(fixture);
+  assert.equal(bad.status,1);
+  assert.match(bad.output,/missing iframe version/);
+  assert.match(bad.output,/missing standalone smoke page/);
+  const good=runFixture({...fixture,'index.html':shell(order)+'<iframe src="'+page+'?v=1"></iframe>',
+    'tests/browser/shell-smoke.spec.js':"const standalonePages=[{path:'/apps/weather/index.html'}]"});
+  assert.equal(good.status,0,good.output);
+});
+
 test('valid nested references and established owner contracts pass', () => {
   const r = runFixture();
   assert.equal(r.status, 0, r.output);

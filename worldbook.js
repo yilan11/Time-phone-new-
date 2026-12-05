@@ -21,7 +21,7 @@ try{
   }
 }catch{storageReadable=false}
 function save(){if(!storageReadable){alert('原始世界书数据无法读取，已暂停保存以保护旧数据。请先导出备份，再修复或明确重置这份数据。');return false}try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{alert('世界书保存失败：浏览器存储空间不足。');return false}}
-function roles(){try{return window.snowfallCommRead?window.snowfallCommRead.contacts():[]}catch{return[]}}
+function roles(){return window.snowfallCommRead?.contacts() || []}
 const roleName=id=>(roles().find(r=>r.id===id)||{}).name||'已删除的角色';
 const splitKeys=s=>String(s||'').split(/[,，、;；\n]/).map(x=>x.trim()).filter(Boolean).slice(0,30);
 
