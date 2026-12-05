@@ -354,3 +354,6 @@ Local static check passed, architecture and job tests 53/53, focused browser tes
 ### #90 P1-01 独立审查修复
 
 仅主文字检测按次主动勾选；默认/保护状态/非主文字不发送 key 到本站。无密钥 capability 在实际转发前确认精确允许名单，未知提交结果不重试。恢复原直连 redirect 策略；补充真实设置 UI、无密钥预检及其他 API 类型回归。待新 CI 和独立复审；不启用配置、不部署。
+
+- #92 开发者自查补充：避免成功替换二次隐式保存；启动确认后清除 journal，新增已提交 journal 重载两次及 light 失败+补偿 abort 恢复测试，待最新 CI。
+- #93 开发者自查补充：程序化设置赋值/预设可能绕过 input 事件，授权按勾选时准确表单值绑定，增加程序改 key 不转发用例；同步 #92 最新恢复补丁。

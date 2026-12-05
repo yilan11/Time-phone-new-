@@ -114,10 +114,14 @@
         typeof journal.contactId !== 'string' || !Number.isSafeInteger(journal.index) ||
         journal.index < 0 || !journal.original || journal.original.mine !== false ||
         !journal.entry || journal.entry.mine !== false) throw new Error('Invalid replacement recovery record');
-    if (raw === journal.nextRaw) return record.comm;
     const contact = record.comm.contacts.find(c => c.id === journal.contactId);
     if (!contact || !sameMessage(contact.messages[journal.index], journal.entry)) {
       throw new Error('Replacement recovery target mismatch');
+    }
+    if (raw === journal.nextRaw) {
+      // Clear the journal before startup rewrites the light snapshot timestamp.
+      await writeFull(record.comm);
+      return record.comm;
     }
     if (raw === journal.previousRaw) {
       contact.messages[journal.index] = journal.original;
@@ -131,6 +135,7 @@
     if (!current?.messages?.some(m => sameMessage(m, journal.entry))) {
       throw new Error('Ambiguous replacement recovery snapshot');
     }
+    await writeFull(record.comm);
     return record.comm;
   }
 

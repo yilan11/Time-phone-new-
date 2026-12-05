@@ -176,7 +176,11 @@ function build(){
  const submit=form.querySelector('button[type=submit]');submit.textContent='保存';submit.classList.add('set-save');
  const remember=form.querySelector('.remember');submit.before(remember);
  const relayLabel=el('label','remember');const relayConsent=el('input');relayConsent.type='checkbox';relayConsent.id='apiDiagnosticRelay';relayConsent.autocomplete='off';relayConsent.checked=false;relayLabel.append(relayConsent,document.createTextNode('本次文字 API 检测允许本站服务器转发 key（仅此一次）'));submit.before(relayLabel);
- const takeRelayConsent=()=>{const allowed=relayConsent.checked;relayConsent.checked=false;return allowed};
+ let relayTarget=null;
+ const cancelRelayConsent=()=>{relayConsent.checked=false;relayTarget=null};
+ const relayIdentity=()=>JSON.stringify([$('apiBase').value,$('apiKey').value,$('apiModel').value,sel.value]);
+ relayConsent.addEventListener('change',()=>{relayTarget=relayConsent.checked?relayIdentity():null});
+ const takeRelayConsent=()=>{const allowed=relayConsent.checked&&relayTarget===relayIdentity();cancelRelayConsent();return allowed};
  const off=$('disableApi');off.classList.add('secondary');off.textContent='关闭接口并忘记密钥';
  const two=el('div','set-two');const bp=el('button','secondary set-preset','设为预设'),bt=el('button','secondary set-test','测试连接');bp.type=bt.type='button';two.append(bp,bt);submit.after(two);
  const presets=el('div','set-presets');two.after(presets);two.after(st);presets.after(off);
@@ -189,7 +193,7 @@ function build(){
  /* 导航 */
  let view='main';
  const backBtn=header.querySelector('.back');
- function show(v){relayConsent.checked=false;view=v;wrap.querySelectorAll('.set-view').forEach(s=>s.hidden=s.dataset.v!==v);title.textContent=v==='main'?'设置':v==='profile'?'个人资料':v==='data'?'备份导入与导出':v==='log'?'报错日志':v==='mcp'?'MCP 工具':v==='time'?'时间':v==='statusbar'?'顶部状态栏':KIND_NAME[v];
+ function show(v){cancelRelayConsent();view=v;wrap.querySelectorAll('.set-view').forEach(s=>s.hidden=s.dataset.v!==v);title.textContent=v==='main'?'设置':v==='profile'?'个人资料':v==='data'?'备份导入与导出':v==='log'?'报错日志':v==='mcp'?'MCP 工具':v==='time'?'时间':v==='statusbar'?'顶部状态栏':KIND_NAME[v];
   if(v==='main')renderMain();if(v==='log')renderLog();if(v==='profile')fillProfile();if(v==='text')renderPresets('text');if(v==='time')fillTime();if(v==='statusbar'){$('setStatusShow').checked=statusShown();$('setStatusShow').disabled=!storageReadable(STATUS_KEY)}
   const sec=wrap.querySelector(`[data-v="${v}"]`);if(sec)sec.scrollTop=0}
  wrap.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)show(b.dataset.view)});
@@ -222,7 +226,7 @@ function build(){
   const draw=()=>{list.replaceChildren();ids.filter(i=>i.toLowerCase().includes(f.value.toLowerCase())).slice(0,200).forEach(id=>{const b=el('button','',id);b.type='button';b.onclick=()=>{input.value=id;box.hidden=true};list.append(b)})};f.oninput=draw;draw()}
  // 文字
  const tBase=$('apiBase'),tKey=$('apiKey'),tModel=$('apiModel');
- for(const control of [tBase,tKey,sel]){control.addEventListener('input',()=>{relayConsent.checked=false});control.addEventListener('change',()=>{relayConsent.checked=false})}
+ for(const control of [tBase,tKey,tModel,sel]){control.addEventListener('input',cancelRelayConsent);control.addEventListener('change',cancelRelayConsent)}
  fillProviders(sel,'text',jget(PROVIDER_KEY,'')||guess('text',tBase.value));hookProvider(sel,tBase,'text');
  form.addEventListener('submit',()=>jset(PROVIDER_KEY,sel.value),true);
  pull.addEventListener('click',async()=>{const base=tBase.value,key=tKey.value.trim();if(!base||!key){st.textContent='先填 URL 和 key。';return}st.textContent='正在拉取模型…';pull.disabled=true;try{const ids=await listModels(base,key,takeRelayConsent());modelPicker(models,tModel,ids);st.textContent='拉取到 '+ids.length+' 个模型。'}catch(e){st.textContent='拉取失败：'+e.message;addLog('文字 API',e.message)}finally{pull.disabled=false}});
@@ -261,7 +265,7 @@ function build(){
  /* 预设 */
  function savePreset(kind,p,s){if(!p.base||!p.model){s.textContent='URL 和模型填好后才能设为预设。';return}const name=prompt('给这个预设起个名字',(p.provider||'')+' '+p.model);if(!name||!name.trim())return;const all=jget(PRESET_KEY,{});const list=(all[kind]||[]).filter(x=>x.name!==name.trim());list.push({...p,name:name.trim().slice(0,30)});all[kind]=list.slice(-20);if(jset(PRESET_KEY,all)){s.textContent='已存为预设「'+name.trim()+'」。';renderPresets(kind)}}
  function renderPresets(kind){const f=kind==='text'?form:$('f-'+kind);const box=f.querySelector('.set-presets');box.replaceChildren();const list=(jget(PRESET_KEY,{})[kind])||[];if(!list.length)return;box.append(el('small','','我的预设（点名字套用，再点「保存」）'));
-  list.forEach(p=>{const r=el('div','set-chip');const b=el('button','',p.name);b.type='button';b.onclick=()=>{if(kind==='text'){tBase.value=p.base;tKey.value=p.key||'';tModel.value=p.model;sel.value=p.provider||guess('text',p.base);st.textContent='已套用「'+p.name+'」，点「保存」生效。'}else{f.base.value=p.base;f.key.value=p.key||'';f.model.value=p.model;if(f.voice)f.voice.value=p.voice||'';f.provider.value=p.provider||guess(kind,p.base);f.querySelector('.set-status').textContent='已套用「'+p.name+'」，点「保存」生效。'}};
+  list.forEach(p=>{const r=el('div','set-chip');const b=el('button','',p.name);b.type='button';b.onclick=()=>{if(kind==='text'){cancelRelayConsent();tBase.value=p.base;tKey.value=p.key||'';tModel.value=p.model;sel.value=p.provider||guess('text',p.base);st.textContent='已套用「'+p.name+'」，点「保存」生效。'}else{f.base.value=p.base;f.key.value=p.key||'';f.model.value=p.model;if(f.voice)f.voice.value=p.voice||'';f.provider.value=p.provider||guess(kind,p.base);f.querySelector('.set-status').textContent='已套用「'+p.name+'」，点「保存」生效。'}};
    const x=el('button','set-chip-x','×');x.type='button';x.setAttribute('aria-label','删除预设');x.onclick=()=>{if(!confirm('删除预设「'+p.name+'」？'))return;const all=jget(PRESET_KEY,{});all[kind]=(all[kind]||[]).filter(y=>y.name!==p.name);jset(PRESET_KEY,all);renderPresets(kind)};r.append(b,x);box.append(r)})}
 
  /* ---------- 备份 ---------- */

@@ -752,7 +752,7 @@ window.snowfallCommReply=Object.freeze({
     if(commPersistenceBlocked)return 'retry';
    }
   }
-  if(contact.messages===state.messages){save();renderMessages()}
+  if(contact.messages===state.messages){save();if(replacing)originalRenderMessages();else renderMessages()}
   renderComm();
   try{if(!replacing)window.snowMemory?.after(contactId,'通讯',contact.messages)}catch(e){console.warn(e)}
   return 'saved';
