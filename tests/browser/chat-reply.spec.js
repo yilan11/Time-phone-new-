@@ -354,3 +354,53 @@ test('composer panels reflow without overlay, are mutually exclusive, and emoji 
   await page.getByRole('button',{name:'返回聊天'}).click();
   await expect(palette).toBeHidden();
 });
+
+test('location is only sent after confirmation and remains in the current chat',async({page,context})=>{
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({latitude:31.2304,longitude:121.4737});
+  await start(page);await openComm(page);await openContact(page,'小冰');
+  const plus=page.getByRole('button',{name:'更多聊天功能'});
+  await plus.click();await page.locator('#chatActions').getByRole('button',{name:'发送位置'}).click();
+  const dialog=page.getByRole('dialog',{name:'发送位置'});
+  await expect(bubbles(page)).toHaveCount(0);
+  await dialog.getByRole('button',{name:'使用设备当前位置'}).click();
+  await expect(dialog.getByLabel('位置名称或地址')).toHaveValue('31.23040, 121.47370');
+  await expect(bubbles(page)).toHaveCount(0);
+  await dialog.getByRole('button',{name:'取消'}).click();
+  await expect(bubbles(page)).toHaveCount(0);
+  await plus.click();await page.locator('#chatActions').getByRole('button',{name:'发送位置'}).click();
+  await dialog.getByLabel('位置名称或地址').fill('旧书店');
+  await dialog.getByRole('button',{name:'发送位置'}).click();
+  await expect(bubbles(page)).toHaveCount(1);
+  await expect(bubbles(page).last()).toHaveText('【位置】旧书店');
+  await page.locator('#chat header .back').click();await openContact(page);
+  await expect(bubbles(page)).toHaveCount(1);
+  await expect(bubbles(page).last()).not.toContainText('旧书店');
+});
+test('chat transfer reuses wallet, locks recipient, requires confirmation and returns to the original contact',async({page})=>{
+  await page.addInitScript(()=>{
+    if(!sessionStorage.getItem('wallet-test-seeded')){
+      localStorage.setItem('snowfall-wallet-v1',JSON.stringify({version:1,balance:10000,hidden:false,transactions:[],cards:[]}));
+      sessionStorage.setItem('wallet-test-seeded','1');
+    }
+  });
+  await start(page);await openComm(page);await openContact(page,'小冰');
+  await page.getByRole('button',{name:'更多聊天功能'}).click();
+  await page.locator('#chatActions').getByRole('button',{name:'转账',exact:true}).click();
+  await expect(page.locator('#wallet')).toBeVisible();
+  const recipient=page.locator('#walletRecipient');
+  await expect(recipient).toHaveValue('beta');await expect(recipient).toBeDisabled();
+  await page.locator('#walletAmount').fill('8.88');
+  await page.getByRole('button',{name:'确认转账',exact:true}).click();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('snowfall-wallet-v1')).balance)).toBe(10000);
+  await page.locator('#walletAcknowledge').check();
+  await page.getByRole('button',{name:'确认模拟交易'}).click();
+  const wallet=await page.evaluate(()=>JSON.parse(localStorage.getItem('snowfall-wallet-v1')));
+  expect(wallet.balance).toBe(9112);
+  expect(wallet.transactions).toHaveLength(1);
+  expect(wallet.transactions[0].recipientId).toBe('beta');
+  await page.getByRole('button',{name:'返回聊天',exact:true}).click();
+  await expect(page.locator('#chat')).toBeVisible();
+  await expect(page.locator('#chat header b')).toHaveText('小冰');
+  await expect(bubbles(page)).toHaveCount(0);
+});

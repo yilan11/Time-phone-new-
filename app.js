@@ -111,7 +111,7 @@ function chatClearTimer(){
 function chatScheduleReply(){
  chatClearTimer();
  chatRenderStatus();
- if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open)return;
+ if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open||$('chatLocationDialog').open)return;
  const contact=chatContact(),tail=state.messages.at(-1);
  const settings=chatReplySettings(contact);
  if(!contact||!settings.auto||!tail?.mine||chatAutoAttempted.has(tail))return;
@@ -172,6 +172,7 @@ $('chatInput').addEventListener('compositionend',()=>{chatComposing=false;chatSc
 document.addEventListener('visibilitychange',chatScheduleReply);
 window.addEventListener('pagehide',chatClearTimer);
 $('chatGiftDialog').addEventListener('close',chatScheduleReply);
+$('chatLocationDialog').addEventListener('close',chatScheduleReply);
 
 async function regenerateChatReply(){
  const selected=chatContact(),oldTail=state.messages.at(-1);
@@ -678,6 +679,7 @@ const originalGo=go;go=function(id){
  if(id!=='chat'&&chatIsOpen()){
   chatClearTimer();chatSetActions(false);chatComposing=false;
   if($('chatGiftDialog').open)$('chatGiftDialog').close();
+  if($('chatLocationDialog').open)$('chatLocationDialog').close();
  }
  commCloseMenu();originalGo(id);
  if(id==='chat')chatScheduleReply();

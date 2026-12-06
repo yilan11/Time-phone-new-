@@ -202,6 +202,38 @@ function open(){
   b.append(el('h4','cs-h','翻译'),g3);
   go('chatSettings');
 }
+function initLocation(){
+  const dialog=$('chatLocationDialog'),form=$('chatLocationForm'),field=$('chatLocationValue');
+  const locate=$('chatLocationCurrent'),status=$('chatLocationStatus');
+  let selected=null,turn=0;
+  const valid=token=>token===turn&&dialog.open&&chatIsOpen()&&selected===chatContact();
+  $('chatLocation').onclick=()=>{
+    selected=chatContact();if(!selected||chatBusy)return;
+    turn++;form.reset();locate.disabled=false;
+    status.textContent='也可以手动填写虚构地点。定位仅在你主动点击时申请。';
+    chatSetActions(false);chatClearTimer();dialog.showModal();
+  };
+  dialog.addEventListener('close',()=>{turn++;selected=null;locate.disabled=false});
+  $('chatLocationCancel').onclick=()=>dialog.close();
+  locate.onclick=()=>{
+    if(!navigator.geolocation){status.textContent='浏览器不支持定位，请手动填写。';return}
+    const token=++turn;locate.disabled=true;status.textContent='正在获取位置，请确认设备权限…';
+    navigator.geolocation.getCurrentPosition(pos=>{
+      if(!valid(token))return;
+      field.value=pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5);
+      locate.disabled=false;status.textContent='已填入经纬度，可编辑；尚未发送。';
+    },()=>{
+      if(!valid(token))return;
+      locate.disabled=false;status.textContent='无法取得当前位置，请手动填写。';
+    },{enableHighAccuracy:false,timeout:10000,maximumAge:0});
+  };
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const value=field.value.trim();
+    if(!value||!valid(turn)||commStarting||commStorageUnreadable||commPersistenceBlocked)return;
+    if(sendChatMessage('【位置】'+value)){dialog.close();$('chatPlus').focus()}
+  };
+}
 function initActions(){
   const plus=$('chatPlus'),actions=$('chatActions'),dialog=$('chatGiftDialog'),form=$('chatGiftForm');
   const emoji=$('chatEmoji'),emojiPanel=$('chatEmojiPanel'),input=$('chatInput');
@@ -231,6 +263,13 @@ function initActions(){
     const opener=!actions.hidden?plus:!emojiPanel.hidden?emoji:null;
     if(opener){chatSetActions(false);opener.focus()}
   });
+  initLocation();
+  $('chatTransfer').onclick=()=>{
+    const contact=chatContact();
+    if(!contact||chatBusy)return;
+    if(contact.group){commInfo('无法转账','虚拟钱包仅支持单聊角色。');return}
+    chatSetActions(false);walletOpen('transfer',contact.id);
+  };
   $('chatRegenerate').addEventListener('click',()=>{chatSetActions(false);regenerateChatReply()});
   $('chatGift').addEventListener('click',()=>{
     chatSetActions(false);
