@@ -45,7 +45,7 @@
 .screen:not(#home):not(#app-calendar):not(#app-tarot) label{color:var(--ins-ink-2)}
 
 /* ---------- 按钮 ---------- */
-.screen:not(#home):not(#app-calendar):not(#app-tarot) :is(.api-form button:not(.secondary):not([type=button]),.api-form button[type=submit],.composer button,.comment-form button,.comm-primary,.wb-btn:not(.ghost),.wallet-primary,.music-qr-btn,.set-save){
+.screen:not(#home):not(#app-calendar):not(#app-tarot) :is(.api-form button:not(.secondary):not([type=button]),.api-form button[type=submit],.composer:not(:where(#chatForm)) button,.comment-form button,.comm-primary,.wb-btn:not(.ghost),.wallet-primary,.music-qr-btn,.set-save){
   background:var(--ins-ink);color:#f6f8fb;border:1px solid var(--ins-ink);border-radius:var(--ins-r-pill);font-weight:600;box-shadow:0 4px 12px rgba(47,69,89,.16);transition:transform .12s var(--ins-ease),opacity .12s}
 .screen:not(#home):not(#app-calendar):not(#app-tarot) :is(.api-form .secondary,.api-form button[type=button],.danger,.wb-btn.ghost,.story-choices button,.action,.app-placeholder button,.snow-pick button,.set-chip,.wb-pill,.gm-actions button){
   background:var(--ins-surface-solid);color:var(--ins-ink);border:1px solid var(--ins-rule);border-radius:var(--ins-r-pill);box-shadow:none;font-weight:400}
@@ -387,7 +387,7 @@
 #chat .msg-row .chat-gift-bubble{background:#fff0dc;border-color:#f4d8b6;color:#793c16}
 .chat-action-area{position:relative;flex:none}
 #chat #chatForm{gap:6px;padding:9px 10px;align-items:center}
-#chat :is(#chatPlus,#chatSend,#chatEmoji){flex:0 0 40px;height:44px;min-height:44px;padding:0;font-size:24px;line-height:1;background:var(--ins-paper-2);color:var(--ins-ink-2);border:1px solid var(--ins-rule);box-shadow:none}
+#chat :is(#chatPlus,#chatSend,#chatEmoji){flex:0 0 40px;height:44px;min-height:44px;padding:0;font-size:24px;line-height:1;background:var(--ins-paper-2);color:var(--ins-ink-2);border:1px solid var(--ins-rule);border-radius:var(--ins-r-pill);font-weight:600;box-shadow:none;transition:transform .12s var(--ins-ease),opacity .12s}
 #chat #chatEmoji{display:grid;place-items:center}
 #chat #chatEmoji svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round}
 #chat #chatInput{min-width:0;padding:10px 12px}
