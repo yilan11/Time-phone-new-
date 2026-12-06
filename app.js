@@ -83,10 +83,16 @@ function chatSaveConversationPreference(contact,key,value){
 function commHasUnread(contact){return !!contact.unread&&!chatConversationPreferences(contact).muted}
 function chatContact(){return comm.contacts.find(c=>c.id===activeContact)}
 function chatIsOpen(){return $('chat').classList.contains('active')}
-function chatSetActions(open){
- $('chatActions').hidden=!open;
- $('chatPlus').setAttribute('aria-expanded',String(open));
+function chatSetComposerPanel(panel){
+ const box=$('messages');
+ const followBottom=box.scrollHeight-box.clientHeight-box.scrollTop<=24;
+ $('chatActions').hidden=panel!=='actions';
+ $('chatEmojiPanel').hidden=panel!=='emoji';
+ $('chatPlus').setAttribute('aria-expanded',String(panel==='actions'));
+ $('chatEmoji').setAttribute('aria-expanded',String(panel==='emoji'));
+ if(followBottom)box.scrollTop=box.scrollHeight;
 }
+function chatSetActions(open){chatSetComposerPanel(open?'actions':null)}
 function chatRenderStatus(){
  let status=apiConfig.enabled?'AI 接口已启用':'演示模式 · 尚未启用接口';
  const tail=state.messages.at(-1);

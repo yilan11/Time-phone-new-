@@ -141,3 +141,5 @@ Pending staging verification with secured gate, authenticated job endpoint, real
 - [ ] 其他已确认的聊天设置、输入栏及消息操作另行接入；不在搜索补丁中改动消息写入、保活或安全门禁。
 
 - [ ] 会话偏好：按会话保存三项设置；待 CI、独立审查及最终发布验收。拍照、位置、表情、引用与收藏仍是独立功能。
+
+- [ ] 输入栏及基础表情入口：待 CI/真机验证；自定义表情库、独立 iframe 的触屏高亮和其他加号功能后续接入。

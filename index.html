@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="雪落机">
   <title>雪落机</title>
-  <link rel="stylesheet" href="style.css?v=chat-reply-1">
+  <link rel="stylesheet" href="style.css?v=chat-composer-1">
 <link rel="stylesheet" href="modules/desktop-boot/styles.css?v=1">
 <script src="modules/desktop-boot/index.js?v=1"></script>
   <script src="kk-knowledge.js?v=4" defer></script>
@@ -31,7 +31,7 @@
 <script defer src="modules/reply-stream/wire.js?v=1"></script>
 <script defer src="modules/reply-jobs/index.js?v=2"></script>
 <script defer src="modules/reply-stream/index.js?v=8"></script>
-  <script src="app.js?v=conversation-preferences-1" defer></script>
+  <script src="app.js?v=chat-composer-1" defer></script>
   <script src="comm-read-contract.js?v=2" defer></script>
   <script src="docx-reader.js?v=1" defer></script>
   <script src="worldbook.js?v=3-chat-reply-1" defer></script>
@@ -49,7 +49,7 @@
 <script defer src="profiles.js?v=ref-1"></script>
 <script defer src="masks.js?v=1"></script>
 <script defer src="nav.js?v=chat-search-1"></script>
-<script defer src="chat-tools.js?v=conversation-preferences-1"></script>
+<script defer src="chat-tools.js?v=chat-composer-1"></script>
 <link rel="stylesheet" href="desktop.css?v=fit-2">
 <script defer src="music.js?v=vinyl-1"></script>
 <script defer src="desktop-widgets.js?v=tap-2"></script>
@@ -65,7 +65,7 @@
 <script defer src="gomoku.js?v=1"></script>
 <script defer src="image-picker.js?v=pick-2"></script>
 <link rel="stylesheet" href="html-apps.css?v=2">
-<link rel="stylesheet" href="ins.css?v=conversation-preferences-1">
+<link rel="stylesheet" href="ins.css?v=chat-composer-1">
 <link rel="stylesheet" href="schedule-widget.css?v=1">
 <script defer src="modules/history-nav/index.js?v=1"></script>
 </head>
@@ -124,12 +124,14 @@
         <form id="chatForm" class="composer">
           <button id="chatPlus" type="button" aria-label="更多聊天功能" aria-expanded="false" aria-controls="chatActions">+</button>
           <input id="chatInput" aria-label="聊天消息" placeholder="给阿遥发消息…" autocomplete="off" maxlength="1000">
+          <button id="chatEmoji" type="button" aria-label="表情" aria-expanded="false" aria-controls="chatEmojiPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c2 3 6 3 8 0M9 9h.01M15 9h.01"/></svg></button>
           <button id="chatSend" type="submit" aria-label="发送" title="发送">↑</button>
         </form>
         <div id="chatActions" class="chat-actions" aria-label="聊天功能" hidden>
           <button id="chatRegenerate" type="button"><span aria-hidden="true">↻</span>重新生成</button>
           <button id="chatGift" type="button"><span class="chat-gift-icon" aria-hidden="true"></span>发红包</button>
         </div>
+        <div id="chatEmojiPanel" class="chat-emoji-panel" aria-label="表情选择" hidden></div>
       </div>
     </section>
     <dialog id="chatGiftDialog" aria-labelledby="chatGiftTitle">

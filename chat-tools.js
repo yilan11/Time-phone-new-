@@ -204,12 +204,32 @@ function open(){
 }
 function initActions(){
   const plus=$('chatPlus'),actions=$('chatActions'),dialog=$('chatGiftDialog'),form=$('chatGiftForm');
+  const emoji=$('chatEmoji'),emojiPanel=$('chatEmojiPanel'),input=$('chatInput');
+  const palette=['😀','😊','😂','🥰','😘','😳','😢','🥺','😴','😡','🤔','🙈','❤️','💗','✨','🌸','☁️','❄️','👍','🫶','🎉','🍰','🐱','🐰'];
+  for(const symbol of palette){
+    const item=el('button','chat-emoji-item',symbol);
+    item.type='button';item.setAttribute('aria-label','插入 '+symbol);
+    item.onclick=()=>{
+      if(input.disabled||!chatIsOpen())return;
+      const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
+      if(input.value.length-(end-start)+symbol.length>input.maxLength)return;
+      input.setRangeText(symbol,start,end,'end');
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    emojiPanel.append(item);
+  }
   plus.addEventListener('click',()=>chatSetActions(actions.hidden));
+  emoji.addEventListener('click',()=>{
+    if(!input.disabled)chatSetComposerPanel(emojiPanel.hidden?'emoji':null);
+  });
   $('chat').addEventListener('click',e=>{
-    if(!actions.hidden&&!plus.contains(e.target)&&!actions.contains(e.target))chatSetActions(false);
+    if(!actions.hidden&&!plus.contains(e.target)&&!actions.contains(e.target)&&!emoji.contains(e.target))chatSetActions(false);
+    if(!emojiPanel.hidden&&!emoji.contains(e.target)&&!emojiPanel.contains(e.target)&&!plus.contains(e.target))chatSetActions(false);
   });
   $('chat').addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!actions.hidden){chatSetActions(false);plus.focus()}
+    if(e.key!=='Escape')return;
+    const opener=!actions.hidden?plus:!emojiPanel.hidden?emoji:null;
+    if(opener){chatSetActions(false);opener.focus()}
   });
   $('chatRegenerate').addEventListener('click',()=>{chatSetActions(false);regenerateChatReply()});
   $('chatGift').addEventListener('click',()=>{
