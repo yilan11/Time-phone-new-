@@ -199,3 +199,5 @@ Phase 3 photo store adopted by #67: keep database v1/store/record unchanged; one
 IndexedDB `snowfall-reply-jobs-v1` / `jobs` 归 modules/reply-jobs；普通任务保留 jobId、contactId、createdAt；重新生成任务额外保存本机 replace（contactId、index、time、text 原回复快照），外层 contactId 为 null，避免回滚至只支持追加的客户端时误追加。旧普通任务仍可恢复；旧客户端会安全丢弃未完成的替换任务。replace 不发送到云函数，用于同源恢复。任务不进个人备份。无法保存待取回记录时在 POST 前直连。Cloud Function 的 snowfall-reply-jobs Blob 存回复、状态、所有者摘要及时间，不存密钥或输入消息。完成交付后删除，遗留记录按 24 小时窗口机会性清理。
 
 通讯 IDB 现有 kv/comm wrapper 可选 replacement 恢复元数据（previousRaw、nextRaw、contactId、index、original、entry），仅替换写入时与 full 同一事务存储；普通写清除。启动所有者恢复/阻断不确定状态；不进入个人备份、不新增存储键或改变聊天消息格式。
+
+通讯联系人可选字段 `conversationPreferences`：已知字段 `muted`、`pinned`、`specialCare` 均为布尔值，缺失或非 true 时按关闭显示。由 app.js 通讯 owner 写入；保留未知同级字段，非对象旧值拒绝覆盖，持久化同步失败回滚。沿用现有通讯全量/轻量、备份键和 envelope；无迁移或新增键。

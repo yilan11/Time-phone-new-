@@ -444,3 +444,8 @@
 #chatHistorySearch .chat-history-text{white-space:pre-wrap;overflow-wrap:anywhere}
 #chatHistorySearch .chat-history-more{display:block;margin:10px auto}
 #chat .chat-history-match .bubble{outline:2px solid var(--ins-tint);outline-offset:3px}
+
+/* 通讯列表的会话设置状态 */
+#communications .comm-row.comm-pinned{background:var(--ins-paper-2)}
+#communications .comm-conversation-flags{font-size:11px;line-height:1.3;color:var(--ins-ink-3)}
+#communications .comm-special-care .comm-conversation-flags{color:var(--ins-ink-2);font-weight:600}
