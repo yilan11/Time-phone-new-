@@ -20,8 +20,16 @@ function clock(){const now=window.snowTime?window.snowTime.now():new Date();cons
 function renderMessages(){const box=$('messages');box.replaceChildren();state.messages.forEach(m=>{const b=el('div','bubble'+(m.mine?' mine':''),m.text);b.append(el('small','',new Date(m.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));box.append(b)});box.scrollTop=box.scrollHeight}
 function message(text,mine){
  const entry={text,mine,time:Date.now()};
- state.messages.push(entry);save();if(window.commPersist)window.commPersist();
- renderMessages();
+ const messages=state.messages;
+ messages.push(entry);
+ // The communications snapshot is authoritative. Do not publish or write the
+ // legacy demo snapshot before its synchronous save has succeeded.
+ if(!commPersist()){
+  messages.pop();
+  return false;
+ }
+ save();
+ renderMessages({persist:false});
  return true;
 }
 const API_CONFIG_KEY='little-phone-api-v1';
@@ -233,7 +241,8 @@ function chatScheduleReply(){
 }
 function sendChatMessage(text){
  if(!chatIsOpen()||chatBusy||commRestoring)return false;
- message(text,true);
+ chatClearTimer();
+ if(!message(text,true))return false;
  chatSetActions(false);
  chatScheduleReply();
  return true;
