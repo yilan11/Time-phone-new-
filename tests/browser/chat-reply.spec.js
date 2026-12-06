@@ -249,7 +249,11 @@ test('history search is settings-only, reads full history, isolates contacts and
   await result.click();
   await expect(page.locator('#chat')).toBeVisible();
   await expect(bubbles(page).first()).toHaveText(first.text);
-  await expect(page.locator('#messages')).toHaveJSProperty('scrollTop', 0);
+  await expect.poll(() => page.locator('#messages').evaluate(box => {
+    const row = box.querySelector('.msg-row');
+    return !!row && row.getBoundingClientRect().top >= box.getBoundingClientRect().top - 1
+      && row.getBoundingClientRect().bottom <= box.getBoundingClientRect().bottom;
+  })).toBe(true);
   await expect(bubbles(page)).toHaveCount(history.length);
   await page.locator('#chat header .back').click();
   await openContact(page, '小冰');
