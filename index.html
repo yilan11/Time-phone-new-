@@ -31,7 +31,7 @@
 <script defer src="modules/reply-stream/wire.js?v=1"></script>
 <script defer src="modules/reply-jobs/index.js?v=2"></script>
 <script defer src="modules/reply-stream/index.js?v=8"></script>
-  <script src="app.js?v=chat-composer-1" defer></script>
+  <script src="app.js?v=chat-location-transfer-1-p1-save" defer></script>
   <script src="comm-read-contract.js?v=2" defer></script>
   <script src="docx-reader.js?v=1" defer></script>
   <script src="worldbook.js?v=3-chat-reply-1" defer></script>
@@ -43,13 +43,13 @@
   <script>if(/[?&]preview=(desk|comm|enc)\b/.test(location.search))document.documentElement.classList.add("snow-preview")</script>
   <noscript><style>#snowfall-splash{display:none!important}</style></noscript>
 <link rel="stylesheet" href="wallet.css?v=1">
-<script defer src="wallet.js?v=2"></script>
+<script defer src="wallet.js?v=chat-transfer-1"></script>
 <link rel="stylesheet" href="profiles.css?v=1">
 <script defer src="vendor/qrcode.js?v=1"></script>
 <script defer src="profiles.js?v=ref-1"></script>
 <script defer src="masks.js?v=1"></script>
 <script defer src="nav.js?v=chat-search-1"></script>
-<script defer src="chat-tools.js?v=chat-composer-1"></script>
+<script defer src="chat-tools.js?v=chat-location-transfer-1"></script>
 <link rel="stylesheet" href="desktop.css?v=fit-2">
 <script defer src="music.js?v=vinyl-1"></script>
 <script defer src="desktop-widgets.js?v=tap-2"></script>
@@ -65,7 +65,7 @@
 <script defer src="gomoku.js?v=1"></script>
 <script defer src="image-picker.js?v=pick-2"></script>
 <link rel="stylesheet" href="html-apps.css?v=2">
-<link rel="stylesheet" href="ins.css?v=chat-composer-1-colorfix">
+<link rel="stylesheet" href="ins.css?v=chat-location-transfer-1-colorfix">
 <link rel="stylesheet" href="schedule-widget.css?v=1">
 <script defer src="modules/history-nav/index.js?v=1"></script>
 </head>
@@ -128,12 +128,24 @@
           <button id="chatSend" type="submit" aria-label="发送" title="发送">↑</button>
         </form>
         <div id="chatActions" class="chat-actions" aria-label="聊天功能" hidden>
+          <button id="chatLocation" type="button"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>发送位置</button>
+          <button id="chatTransfer" type="button"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg></span>转账</button>
           <button id="chatRegenerate" type="button"><span aria-hidden="true">↻</span>重新生成</button>
           <button id="chatGift" type="button"><span class="chat-gift-icon" aria-hidden="true"></span>发红包</button>
         </div>
         <div id="chatEmojiPanel" class="chat-emoji-panel" aria-label="表情选择" hidden></div>
       </div>
     </section>
+    <dialog id="chatLocationDialog" aria-labelledby="chatLocationTitle">
+      <form id="chatLocationForm" class="api-form">
+        <h3 id="chatLocationTitle">发送位置</h3>
+        <label>位置名称或地址<input id="chatLocationValue" maxlength="160" required placeholder="输入想分享的位置"></label>
+        <button id="chatLocationCurrent" type="button" class="secondary">使用设备当前位置</button>
+        <p id="chatLocationStatus" class="hint" role="status">也可以手动填写虚构地点。定位仅在你主动点击时申请。</p>
+        <p class="hint">确认发送后，位置将保存在聊天记录中，并可能随角色回复请求发送给你配置的文字 API。</p>
+        <div class="chat-gift-buttons"><button id="chatLocationCancel" type="button" class="secondary">取消</button><button type="submit">发送位置</button></div>
+      </form>
+    </dialog>
     <dialog id="chatGiftDialog" aria-labelledby="chatGiftTitle">
       <form id="chatGiftForm" class="api-form">
         <h3 id="chatGiftTitle">发红包</h3>

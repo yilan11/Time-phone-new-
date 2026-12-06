@@ -20,8 +20,16 @@ function clock(){const now=window.snowTime?window.snowTime.now():new Date();cons
 function renderMessages(){const box=$('messages');box.replaceChildren();state.messages.forEach(m=>{const b=el('div','bubble'+(m.mine?' mine':''),m.text);b.append(el('small','',new Date(m.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})));box.append(b)});box.scrollTop=box.scrollHeight}
 function message(text,mine){
  const entry={text,mine,time:Date.now()};
- state.messages.push(entry);save();if(window.commPersist)window.commPersist();
- renderMessages();
+ const messages=state.messages;
+ messages.push(entry);
+ // The communications snapshot is authoritative. Do not publish or write the
+ // legacy demo snapshot before its synchronous save has succeeded.
+ if(!commPersist()){
+  messages.pop();
+  return false;
+ }
+ save();
+ renderMessages({persist:false});
  return true;
 }
 const API_CONFIG_KEY='little-phone-api-v1';
@@ -111,7 +119,7 @@ function chatClearTimer(){
 function chatScheduleReply(){
  chatClearTimer();
  chatRenderStatus();
- if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open)return;
+ if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open||$('chatLocationDialog').open)return;
  const contact=chatContact(),tail=state.messages.at(-1);
  const settings=chatReplySettings(contact);
  if(!contact||!settings.auto||!tail?.mine||chatAutoAttempted.has(tail))return;
@@ -124,7 +132,8 @@ function chatScheduleReply(){
 }
 function sendChatMessage(text){
  if(!chatIsOpen()||chatBusy||commRestoring)return false;
- message(text,true);
+ chatClearTimer();
+ if(!message(text,true))return false;
  chatSetActions(false);
  chatScheduleReply();
  return true;
@@ -172,6 +181,7 @@ $('chatInput').addEventListener('compositionend',()=>{chatComposing=false;chatSc
 document.addEventListener('visibilitychange',chatScheduleReply);
 window.addEventListener('pagehide',chatClearTimer);
 $('chatGiftDialog').addEventListener('close',chatScheduleReply);
+$('chatLocationDialog').addEventListener('close',chatScheduleReply);
 
 async function regenerateChatReply(){
  const selected=chatContact(),oldTail=state.messages.at(-1);
@@ -678,6 +688,7 @@ const originalGo=go;go=function(id){
  if(id!=='chat'&&chatIsOpen()){
   chatClearTimer();chatSetActions(false);chatComposing=false;
   if($('chatGiftDialog').open)$('chatGiftDialog').close();
+  if($('chatLocationDialog').open)$('chatLocationDialog').close();
  }
  commCloseMenu();originalGo(id);
  if(id==='chat')chatScheduleReply();

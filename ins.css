@@ -456,3 +456,8 @@
 #communications .comm-row.comm-pinned{background:var(--ins-paper-2)}
 #communications .comm-conversation-flags{font-size:11px;line-height:1.3;color:var(--ins-ink-3)}
 #communications .comm-special-care .comm-conversation-flags{color:var(--ins-ink-2);font-weight:600}
+
+#chat .chat-actions svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+#chatLocationDialog{width:min(88vw,340px);padding:22px;border:1px solid var(--ins-rule);border-radius:18px;background:var(--ins-surface-solid);color:var(--ins-ink)}
+#chatLocationDialog::backdrop{background:#17273855}
+#chatLocationDialog :is(h3,p){margin:0}
