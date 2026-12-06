@@ -203,3 +203,5 @@ IndexedDB `snowfall-reply-jobs-v1` / `jobs` 归 modules/reply-jobs；普通任�
 通讯联系人可选字段 `conversationPreferences`：已知字段 `muted`、`pinned`、`specialCare` 均为布尔值，缺失或非 true 时按关闭显示。由 app.js 通讯 owner 写入；保留未知同级字段，非对象旧值拒绝覆盖，持久化同步失败回滚。沿用现有通讯全量/轻量、备份键和 envelope；无迁移或新增键。
 
 联系人可选 `chatFavorites` 数组，由 app.js 通讯 owner 写入，元素为 `{text,time,savedAt}` 文本快照。保留来源时间与原始文字，去重按当前联系人内的时间及文本，非数组/含不合法记录拒绝覆盖，轻量保存失败时恢复旧数组。沿用通讯快照和个人备份，无新增存储键。引用草稿仅内存 WeakMap，发送为普通文本消息，不更改消息格式。
+
+通讯顶层可选 `chatAlbum`（照片记录 `{id,src,time}`；压缩 JPEG data URL 单张 ≤240000 字符、普通新增累计 ≤1200000 字符）。用户消息可选 `photoId` 引用本机相册记录；`text` 保持 `【图片】`，文字 API 不携带图片。app.js 唯一写入；通讯 full 与 light 都保留顶层相册，消息尾部截断不删除照片字节；同一次通讯同步保存新增照片与引用，失败恢复原状态。沿用现有备份 envelope 和键，未知字段保留；异常相册拒绝覆盖，不自动删除。不新增 DB 或跨存储事务。

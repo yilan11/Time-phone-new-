@@ -462,3 +462,58 @@ test('favorite write failure preserves the original record and does not claim su
   expect(data.contacts.find(c=>c.id==='kk').chatFavorites).toBeUndefined();
   await expect(bubbles(page)).toHaveCount(1);
 });
+
+test('camera and phone album share one saved photo, survive reload and restore, and can resend from the local album',async({page})=>{
+ await start(page);await openComm(page);await openContact(page,'小冰');
+ const plus=page.getByRole('button',{name:'更多聊天功能'}),panel=page.locator('#chatActions'),dialog=page.locator('#chatPhotoDialog');
+ const image=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.fillStyle='red';x.fillRect(0,0,24,24);return c.toDataURL('image/png').split(',')[1]});
+ await plus.click();
+ const chooser=page.waitForEvent('filechooser');
+ await panel.getByRole('button',{name:'拍照',exact:true}).click();
+ const capture=await chooser;
+ await expect(page.locator('#chatPhotoFile')).toHaveAttribute('capture','environment');
+ await capture.setFiles({name:'camera.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+ await expect(dialog.locator('#chatPhotoPreview')).toBeVisible();
+ await expect(bubbles(page)).toHaveCount(0);
+ await dialog.getByRole('button',{name:'发送照片',exact:true}).click();
+ await expect(bubbles(page).last().locator('img.chat-message-photo')).toBeVisible();
+ const raw=await page.evaluate(()=>window.snowfallCommStore.exportRaw());
+ const data=JSON.parse(raw),photo=data.chatAlbum[0];
+ expect(data.chatAlbum).toHaveLength(1);
+ expect(data.contacts.find(c=>c.id==='beta').messages[0].photoId).toBe(photo.id);
+ await page.reload();await page.evaluate(()=>window.snowfallCommStore.ready);
+ await openComm(page);await openContact(page,'小冰');
+ await expect(bubbles(page).last().locator('img.chat-message-photo')).toHaveAttribute('src',photo.src);
+ await plus.click();await panel.getByRole('button',{name:'相册',exact:true}).click();
+ await dialog.getByRole('button',{name:'选择照片'}).click();
+ await dialog.getByRole('button',{name:'发送照片',exact:true}).click();
+ await expect(bubbles(page).locator('img.chat-message-photo')).toHaveCount(2);
+ const after=await page.evaluate(async()=>JSON.parse(await window.snowfallCommStore.exportRaw()));
+ expect(after.chatAlbum).toHaveLength(1);
+ expect(after.contacts.find(c=>c.id==='beta').messages.map(m=>m.photoId)).toEqual([photo.id,photo.id]);
+ expect(await page.evaluate(raw=>window.snowfallCommStore.restoreRaw(raw),raw)).toBe(true);
+ await page.reload();await page.evaluate(()=>window.snowfallCommStore.ready);
+ await page.locator('#home [data-go="app-album"]').click();
+ await expect(page.locator('#albumPhotos img')).toHaveCount(1);
+ await expect(page.locator('#albumPhotos img')).toHaveAttribute('src',photo.src);
+});
+test('photo cancel and storage quota failure leave existing chat and album unchanged',async({page})=>{
+ await start(page);await openComm(page);await openContact(page);
+ const dialog=page.locator('#chatPhotoDialog'),plus=page.getByRole('button',{name:'更多聊天功能'});
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=16;return c.toDataURL('image/png').split(',')[1]});
+ async function choose(){
+  await plus.click();await page.locator('#chatActions').getByRole('button',{name:'相册',exact:true}).click();
+  const chooser=page.waitForEvent('filechooser');await dialog.getByRole('button',{name:'手机相册'}).click();
+  await expect(page.locator('#chatPhotoFile')).not.toHaveAttribute('capture','environment');
+  await (await chooser).setFiles({name:'phone.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await expect(dialog.locator('#chatPhotoPreview')).toBeVisible();
+ }
+ await choose();await dialog.getByRole('button',{name:'取消',exact:true}).click();
+ await expect(bubbles(page)).toHaveCount(1);
+ await choose();
+ await page.evaluate(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='little-phone-communications-v1')throw new DOMException('test quota','QuotaExceededError');return set.call(this,key,value)}});
+ await dialog.getByRole('button',{name:'发送照片',exact:true}).click();
+ await expect(page.locator('#commDialog')).toBeVisible();
+ const after=await page.evaluate(async()=>JSON.parse(await window.snowfallCommStore.exportRaw()));
+ expect(after.chatAlbum).toBeUndefined();expect(after.contacts.find(c=>c.id==='kk').messages).toHaveLength(1);
+});

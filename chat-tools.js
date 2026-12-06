@@ -86,6 +86,10 @@ renderMessages=function(options){
   let prevTime=0;
   state.messages.forEach((m,i)=>{const b=bubbles[i];if(!b)return;
     if(m.mine&&String(m.text).startsWith('【虚拟红包】¥'))b.classList.add('chat-gift-bubble');
+    if(m.mine&&typeof m.photoId==='string'){
+      const src=chatPhotoSrc(m.photoId);
+      if(src){const img=el('img','chat-message-photo');img.src=src;img.alt='已发送照片';b.prepend(img);b.classList.add('chat-photo-bubble')}
+    }
     if(m.tr&&!m.mine&&!(c&&c.tr&&c.tr.hide)){const t=el('div','bubble-tr',m.tr);b.insertBefore(t,b.querySelector('small')||null)}
     if(!m.mine&&c)bindRoleMessageActions(b,c,m);
     const small=b.querySelector(':scope>small');if(small)small.remove();
@@ -242,6 +246,89 @@ function open(){
   b.append(el('h4','cs-h','翻译'),g3);
   go('chatSettings');
 }
+/* One picker for the real device and the in-app album. */
+function initPhotos(){
+ const dialog=$('chatPhotoDialog'),file=$('chatPhotoFile'),preview=$('chatPhotoPreview'),confirm=$('chatPhotoConfirm'),hint=$('chatPhotoHint'),choices=$('chatPhotoChoices');
+ let session=null,turn=0,picked=null;
+ function valid(token){return token===turn&&dialog.open&&session&&(session.contact?chatIsOpen()&&session.contact===chatContact():$('app-album').classList.contains('active'))}
+ function resetPreview(){picked=null;preview.hidden=true;preview.removeAttribute('src');confirm.disabled=true}
+ function select(photo){picked=photo;preview.src=photo.src;preview.hidden=false;confirm.disabled=false;hint.textContent='已选照片，确认后保存。'}
+ function tile(photo,action){
+  const b=el('button','chat-photo-tile');b.type='button';b.setAttribute('aria-label','选择照片');
+  const img=el('img');img.src=photo.src;img.alt='本机照片';img.loading='lazy';b.append(img);b.onclick=action;return b;
+ }
+ function showChoices(){
+  choices.replaceChildren();
+  const album=chatAlbumItems();
+  if(album===null){hint.textContent='相册数据异常，未修改。';return}
+  if(session?.contact)for(const photo of album.slice().reverse())choices.append(tile(photo,()=>{if(valid(turn)){turn++;select(photo)}}));
+ }
+ function renderAlbum(){
+  const list=$('albumPhotos'),status=$('albumStatus');list.replaceChildren();
+  const album=chatAlbumItems();
+  if(album===null){status.textContent='相册数据异常，原始数据未修改。';return}
+  status.textContent=album.length?'本机照片 · '+album.length+' 张':'还没有照片，点右上角添加。';
+  for(const photo of album.slice().reverse())list.append(tile(photo,()=>open(null,false,photo)));
+ }
+ window.snowChatAlbum=Object.freeze({render:renderAlbum});
+ function choose(camera){
+  if(!valid(turn))return;
+  turn++;resetPreview();
+  if(camera)file.setAttribute('capture','environment');else file.removeAttribute('capture');
+  file.value='';file.click();
+ }
+ function open(contact,camera,existing){
+  if(dialog.open||commStarting||commRestoring||commPersistenceBlocked||commStorageUnreadable){return}
+  if(contact&&(!chatIsOpen()||contact!==chatContact()||chatBusy))return;
+  session={contact};turn++;resetPreview();file.value='';
+  $('chatPhotoTitle').textContent=contact?'发送照片':'本机相册';
+  confirm.textContent=contact?'发送照片':'保存照片';
+  hint.textContent='选择手机照片或本机相册中的照片，确认后才保存。';
+  chatSetActions(false);chatClearTimer();showChoices();dialog.showModal();
+  if(existing)select(existing);
+  if(camera)choose(true);
+ }
+ async function compress(f){
+  if(!f||f.size>15*1024*1024||!/^image\//.test(f.type))throw Error('请选择不超过 15 MB 的图片。');
+  const url=URL.createObjectURL(f);
+  try{
+   const image=new Image();image.src=url;await image.decode();
+   if(!image.width||!image.height)throw Error('无法读取照片。');
+   let edge=1024;
+   while(edge>=256){
+    const k=Math.min(1,edge/Math.max(image.width,image.height)),canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(image.width*k));canvas.height=Math.max(1,Math.round(image.height*k));
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    for(const quality of [.84,.66,.48]){
+     const src=canvas.toDataURL('image/jpeg',quality);
+     if(validChatPhotoSrc(src))return src;
+    }
+    edge=Math.floor(edge*.7);
+   }
+   throw Error('照片过大，请选择较小的图片。');
+  }finally{URL.revokeObjectURL(url)}
+ }
+ file.onchange=async()=>{
+  const token=++turn,f=file.files[0];file.value='';resetPreview();
+  if(!f||!valid(token))return;
+  hint.textContent='正在读取照片…';
+  try{const src=await compress(f);if(valid(token))select({src})}
+  catch(e){if(valid(token))hint.textContent=e.message||'无法读取照片。'}
+ };
+ $('chatPhotoDevice').onclick=()=>choose(false);
+ $('chatPhotoCapture').onclick=()=>choose(true);
+ $('chatCamera').onclick=()=>open(chatContact(),true);
+ $('chatAlbum').onclick=()=>open(chatContact(),false);
+ $('albumAdd').onclick=()=>open(null,false);
+ $('chatPhotoCancel').onclick=()=>dialog.close();
+ confirm.onclick=()=>{
+  if(!picked||!valid(turn))return;
+  if(chatCommitPhoto({contact:session.contact,src:picked.src,id:picked.id||''})){
+   dialog.close();renderAlbum();
+  }
+ };
+ dialog.addEventListener('close',()=>{if(dialog.open)return;turn++;session=null;resetPreview();choices.replaceChildren();file.value=''});
+}
 function initLocation(){
   const dialog=$('chatLocationDialog'),form=$('chatLocationForm'),field=$('chatLocationValue');
   const locate=$('chatLocationCurrent'),status=$('chatLocationStatus');
@@ -328,7 +415,7 @@ function initActions(){
     }
   });
 }
-function init(){const b=$('chatEditRole');if(!b)return;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';b.setAttribute('aria-label','聊天设置');b.classList.add('chat-more');b.onclick=open;initActions();initMessageActions();renderMessages()}
+function init(){const b=$('chatEditRole');if(!b)return;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';b.setAttribute('aria-label','聊天设置');b.classList.add('chat-more');b.onclick=open;initActions();initMessageActions();initPhotos();renderMessages()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.snowTranslate=translate;window.snowChatSettings=open;
 })();

@@ -476,3 +476,17 @@
 #commFavorites .chat-favorite-card{background:var(--ins-surface-solid);border:1px solid var(--ins-rule);border-radius:14px;padding:12px}
 #commFavorites .chat-favorite-meta{font-size:12px;color:var(--ins-ink-3)}
 #commFavorites .chat-favorite-text{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ins-ink)}
+
+/* Chat and local album share photo thumbnails; no remote image fetch. */
+#chat .chat-photo-bubble{display:flex;flex-direction:column;gap:5px}
+#chat .chat-message-photo{display:block;width:auto;max-width:100%;max-height:240px;object-fit:contain;border-radius:10px}
+#chatPhotoDialog{width:min(92vw,360px);max-height:80dvh;overflow:auto;padding:16px;border:1px solid var(--ins-rule);border-radius:18px;background:var(--ins-surface-solid);color:var(--ins-ink)}
+#chatPhotoDialog::backdrop{background:#17273855}
+.chat-photo-dialog-body{display:flex;flex-direction:column;gap:10px}
+.chat-photo-dialog-body :is(h3,p){margin:0}
+.chat-photo-sources{display:flex;gap:8px}
+.chat-photo-sources button,.chat-photo-dialog-body .chat-gift-buttons button{flex:1;border:1px solid var(--ins-rule);border-radius:12px;background:var(--ins-paper-2);color:var(--ins-ink);min-height:42px}
+.chat-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chat-photo-tile{padding:0;border:0;border-radius:10px;overflow:hidden;aspect-ratio:1;background:var(--ins-paper-2)}
+.chat-photo-tile img{display:block;width:100%;height:100%;object-fit:cover}
+#chatPhotoPreview{display:block;max-width:100%;max-height:200px;object-fit:contain;border-radius:10px;align-self:center}
