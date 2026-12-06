@@ -355,6 +355,51 @@ test('composer panels reflow without overlay, are mutually exclusive, and emoji 
   await expect(palette).toBeHidden();
 });
 
+// P1-01: the authoritative write must succeed before a message is published.
+async function failChatSave(page){
+ await page.evaluate(()=>{
+  const set=Storage.prototype.setItem;
+  window.__restoreChatSave=()=>{Storage.prototype.setItem=set};
+  Storage.prototype.setItem=function(key,value){
+   if(key==='little-phone-communications-v1')throw new DOMException('test quota','QuotaExceededError');
+   return set.call(this,key,value);
+  };
+ });
+}
+async function savedChatMessages(page){
+ return page.evaluate(async()=>JSON.parse(await window.snowfallCommStore.exportRaw()).contacts.find(c=>c.id==='kk').messages);
+}
+test('P1-01 location save failure retains the dialog and retries exactly once without a false automatic reply',async({page})=>{
+ await start(page,{seedContacts:contacts.map(c=>c.id==='kk'?{...c,replySettings:{auto:true,seconds:1}}:c)});
+ await openComm(page);await openContact(page);
+ const original=await savedChatMessages(page);
+ await page.getByRole('button',{name:'更多聊天功能'}).click();
+ await page.locator('#chatActions').getByRole('button',{name:'发送位置'}).click();
+ const dialog=page.getByRole('dialog',{name:'发送位置'}),field=dialog.getByLabel('位置名称或地址');
+ await field.fill('失败后仍保留的旧书店');
+ await failChatSave(page);
+ await dialog.getByRole('button',{name:'发送位置'}).click();
+ await expect(page.locator('#commDialog')).toBeVisible();
+ await expect(page.locator('#commDialogTitle')).toHaveText('保存失败');
+ await page.locator('#commDialog').getByRole('button',{name:'知道了'}).click();
+ await expect(dialog).toBeVisible();
+ await expect(field).toHaveValue('失败后仍保留的旧书店');
+ await page.waitForTimeout(1600);
+ await expect(bubbles(page)).toHaveCount(1);
+ expect(await savedChatMessages(page)).toEqual(original);
+ await page.evaluate(()=>window.__restoreChatSave());
+ await dialog.getByRole('button',{name:'发送位置'}).click();
+ await expect(dialog).toBeHidden();
+ await expect(bubbles(page)).toHaveCount(3);
+ const saved=await savedChatMessages(page);
+ expect(saved.filter(m=>m.mine).map(m=>m.text)).toEqual(['【位置】失败后仍保留的旧书店']);
+ expect(saved.at(-1).mine).toBe(false);
+ await page.reload();await page.evaluate(()=>window.snowfallCommStore.ready);
+ await openComm(page);await openContact(page);
+ await expect(bubbles(page)).toHaveCount(3);
+ expect((await savedChatMessages(page)).filter(m=>m.mine)).toHaveLength(1);
+});
+
 test('location is only sent after confirmation and remains in the current chat',async({page,context})=>{
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:31.2304,longitude:121.4737});
