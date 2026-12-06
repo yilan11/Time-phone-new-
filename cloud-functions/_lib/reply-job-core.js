@@ -340,6 +340,22 @@ function diagnosticBase(value) {
   }
 }
 
+// The public browser origin is operator-owned configuration. Cloud gateways may
+// rewrite request.url; Host and forwarded headers are not trusted origin authorities.
+function diagnosticOriginAllowed(context) {
+  const configured = context.env?.SNOWFALL_API_DIAGNOSTIC_ORIGIN;
+  if (typeof configured !== 'string' || !configured || configured.length > 512) return false;
+  try {
+    const url = new URL(configured);
+    if (url.protocol !== 'https:' || url.port || configured !== url.origin) return false;
+  } catch {
+    return false;
+  }
+  const headers = context.request.headers;
+  const site = headers.get('Sec-Fetch-Site');
+  return headers.get('Origin') === configured && (site === null || site === 'same-origin');
+}
+
 async function handleDiagnostic(context, input, fetchImpl) {
   const { request } = context;
   const unavailable = () => diagnosticJSON(400, { error: 'diagnostic-unavailable' });
@@ -349,7 +365,7 @@ async function handleDiagnostic(context, input, fetchImpl) {
   if (!base || !allowed.has(base)) return unavailable();
   // This route requires the deployment's existing signed-cookie middleware.
   // Presence alone is NOT authentication; it is only an additional defense here.
-  if (request.headers.get('Origin') !== new URL(request.url).origin || !await requestOwner(request)) {
+  if (!diagnosticOriginAllowed(context) || !await requestOwner(request)) {
     return diagnosticJSON(403, { error: 'diagnostic-forbidden' });
   }
   const { diagnostic, key, model } = input;

@@ -50,7 +50,7 @@ class BuildTests(unittest.TestCase):
 
     def build(self, name="out.zip", **kw):
         return b.build(self.repo, kw.get("commit", self.commit), self.approved, kw.get("hash", self.hash),
-                       self.root / name, kw.get("removed", ()))
+                       self.root / name, kw.get("removed", ()), kw.get("retain_sdk", False))
 
     def test_reproducible_and_exact_overlay(self):
         first, second = self.build(), self.build("other.zip")
@@ -107,6 +107,67 @@ class BuildTests(unittest.TestCase):
         result = self.build(removed=("previous-extra.js",))
         self.assertEqual(result["reviewed_runtime_removals"], ["previous-extra.js"])
         self.assertEqual(result["previous_package_only_paths"], ["previous-extra.js", "tests/old-fixture.js"])
+
+    def add_sdk(self, version="0.0.20", extra=False, symlink=False):
+        (self.repo / "cloud-functions/package.json").write_text(json.dumps({
+            "dependencies": {"@edgeone/pages-blob": "0.0.20"}}))
+        self.commit = self.save()
+        with zipfile.ZipFile(self.approved, "a") as z:
+            z.writestr(b.BLOB_SDK + "package.json", json.dumps({
+                "name": "@edgeone/pages-blob", "version": version}))
+            info = zipfile.ZipInfo(b.BLOB_SDK + "index.js")
+            info.create_system = 3
+            info.external_attr = (0o120777 if symlink else 0o100644) << 16
+            z.writestr(info, "fixture sdk bytes")
+            if extra:
+                z.writestr("other-runtime.js", "not part of sdk")
+        self.hash = b.digest(self.approved.read_bytes())
+
+    def test_retains_complete_pinned_sdk_reproducibly_and_records_provenance(self):
+        self.add_sdk()
+        with self.assertRaises(ValueError):
+            self.build()
+        first = self.build(retain_sdk=True)
+        second = self.build("second.zip", retain_sdk=True)
+        self.assertEqual(first, second)
+        self.assertEqual((self.root / "out.zip").read_bytes(), (self.root / "second.zip").read_bytes())
+        paths = sorted([b.BLOB_SDK + "package.json", b.BLOB_SDK + "index.js"])
+        self.assertEqual(first["retained_approved_blob_sdk_paths"], paths)
+        self.assertEqual(first["reviewed_runtime_removals"], [])
+        with zipfile.ZipFile(self.approved) as prior, zipfile.ZipFile(self.root / "out.zip") as out:
+            for path in paths:
+                self.assertEqual(prior.read(path), out.read(path))
+        self.assertEqual([f["path"] for f in first["files"] if f["origin"] == "approved-blob-sdk"], paths)
+
+    def test_sdk_opt_in_cannot_copy_other_old_runtime_or_remove_retained_files(self):
+        self.add_sdk(extra=True)
+        for removed in ((), (b.BLOB_SDK + "index.js", "other-runtime.js")):
+            with self.assertRaises(ValueError):
+                self.build(retain_sdk=True, removed=removed)
+        result = self.build(retain_sdk=True, removed=("other-runtime.js",))
+        self.assertEqual(result["reviewed_runtime_removals"], ["other-runtime.js"])
+        with zipfile.ZipFile(self.root / "out.zip") as out:
+            self.assertNotIn("other-runtime.js", out.namelist())
+
+    def test_sdk_missing_wrong_version_and_symlink_refused(self):
+        with self.assertRaises(ValueError):
+            self.build(retain_sdk=True)
+        self.add_sdk(version="0.0.19")
+        with self.assertRaises(ValueError):
+            self.build(retain_sdk=True)
+        self.write_overlay()
+        # The source dependency is already pinned; restore only the prior ZIP.
+        with zipfile.ZipFile(self.approved, "a") as z:
+            z.writestr(b.BLOB_SDK + "package.json", json.dumps({
+                "name": "@edgeone/pages-blob", "version": "0.0.20"}))
+            info = zipfile.ZipInfo(b.BLOB_SDK + "index.js")
+            info.create_system = 3
+            info.external_attr = 0o120777 << 16
+            z.writestr(info, "not a regular file")
+        self.hash = b.digest(self.approved.read_bytes())
+        with self.assertRaises(ValueError):
+            self.build(retain_sdk=True)
+        self.assertFalse((self.root / "out.zip").exists())
 
     def test_duplicate_overlay_entries_refused(self):
         import warnings
