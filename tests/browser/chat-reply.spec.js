@@ -472,7 +472,7 @@ test('camera and phone album share one saved photo, survive reload and restore, 
  await panel.getByRole('button',{name:'拍照',exact:true}).click();
  const capture=await chooser;
  await expect(page.locator('#chatPhotoFile')).toHaveAttribute('capture','environment');
- await capture.setFiles({name:'camera.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+ await capture.setFiles({name:'camera-fixture',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
  await expect(dialog.locator('#chatPhotoPreview')).toBeVisible();
  await expect(bubbles(page)).toHaveCount(0);
  await dialog.getByRole('button',{name:'发送照片',exact:true}).click();
@@ -505,7 +505,7 @@ test('photo cancel and storage quota failure leave existing chat and album uncha
   await plus.click();await page.locator('#chatActions').getByRole('button',{name:'相册',exact:true}).click();
   const chooser=page.waitForEvent('filechooser');await dialog.getByRole('button',{name:'手机相册'}).click();
   await expect(page.locator('#chatPhotoFile')).not.toHaveAttribute('capture','environment');
-  await (await chooser).setFiles({name:'phone.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await (await chooser).setFiles({name:'phone-fixture',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await expect(dialog.locator('#chatPhotoPreview')).toBeVisible();
  }
  await choose();await dialog.getByRole('button',{name:'取消',exact:true}).click();
