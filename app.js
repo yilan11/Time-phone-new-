@@ -51,6 +51,60 @@ let chatReplyTimer=null,chatComposing=false;
 const chatAutoAttempted=new WeakSet();
 const chatDrafts=new WeakMap();
 const chatQuoteDrafts=new WeakMap();
+// Album bytes are owned by communications, outside the pruned message tails.
+const CHAT_PHOTO_LIMIT=240000,CHAT_ALBUM_LIMIT=1200000;
+function validChatPhotoSrc(value){
+ return typeof value==='string'&&value.length<=CHAT_PHOTO_LIMIT&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+}
+function chatAlbumItems(){
+ const album=comm.chatAlbum;
+ if(album===undefined)return [];
+ if(!Array.isArray(album)||!album.every(p=>p&&typeof p.id==='string'&&p.id&&Number.isFinite(p.time)&&validChatPhotoSrc(p.src))||new Set(album.map(p=>p.id)).size!==album.length)return null;
+ return album.map(p=>({id:p.id,time:p.time,src:p.src}));
+}
+function chatPhotoSrc(id){
+ if(typeof id!=='string')return '';
+ return chatAlbumItems()?.find(p=>p.id===id)?.src||'';
+}
+function chatCommitPhoto({contact=null,src='',id=''}={}){
+ if(commStarting||commRestoring||commStorageUnreadable||commPersistenceBlocked){
+  commInfo('暂时无法保存照片','请等待通讯数据读取完成，或先备份原有数据。');return false;
+ }
+ if(contact&&(!chatIsOpen()||chatBusy||contact!==chatContact()||contact.messages!==state.messages))return false;
+ if(!contact&&!$('app-album').classList.contains('active'))return false;
+ const album=chatAlbumItems();
+ if(!album){commInfo('相册数据无法读取','原相册未修改，请先备份数据。');return false}
+ const old=comm.chatAlbum;
+ let photo=id?album.find(p=>p.id===id):null;
+ let added=false;
+ if(id&&!photo)return false;
+ if(!id){
+  if(!validChatPhotoSrc(src)){commInfo('照片无法保存','图片格式无效或压缩后仍过大。');return false}
+  photo=album.find(p=>p.src===src);
+  if(!photo){
+   if(album.reduce((n,p)=>n+p.src.length,0)+src.length>CHAT_ALBUM_LIMIT){
+    commInfo('相册空间已满','当前版本的本机相册容量有限，原照片和聊天均未修改。');return false;
+   }
+   photo={id:globalThis.crypto?.randomUUID?.()||'photo-'+Date.now()+'-'+Math.random().toString(36).slice(2),src,time:Date.now()};
+   comm.chatAlbum=[...(old||[]),photo];added=true;
+  }
+ }
+ let entry;
+ if(contact){
+  let time=Date.now();
+  while(contact.messages.some(m=>m.mine&&m.text==='【图片】'&&m.time===time))time++;
+  entry={mine:true,text:'【图片】',photoId:photo.id,time};
+  contact.messages.push(entry);
+ }
+ if(!added&&!entry)return true;
+ if(!commPersist()){
+  if(entry)contact.messages.pop();
+  if(added){if(old===undefined)delete comm.chatAlbum;else comm.chatAlbum=old}
+  return false;
+ }
+ if(contact){renderMessages({persist:false});chatSetActions(false);chatScheduleReply()}
+ return true;
+}
 function chatQuoteText(text){
  const chars=Array.from(text);
  return chars.length>300?chars.slice(0,300).join('')+'…':text;
@@ -174,7 +228,7 @@ function chatClearTimer(){
 function chatScheduleReply(){
  chatClearTimer();
  chatRenderStatus();
- if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open||$('chatLocationDialog').open||$('chatMessageActionsDialog').open)return;
+ if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open||$('chatLocationDialog').open||$('chatMessageActionsDialog').open||$('chatPhotoDialog').open)return;
  const contact=chatContact(),tail=state.messages.at(-1);
  const settings=chatReplySettings(contact);
  if(!contact||!settings.auto||!tail?.mine||chatAutoAttempted.has(tail))return;
@@ -240,6 +294,7 @@ window.addEventListener('pagehide',chatClearTimer);
 $('chatGiftDialog').addEventListener('close',chatScheduleReply);
 $('chatLocationDialog').addEventListener('close',chatScheduleReply);
 $('chatMessageActionsDialog').addEventListener('close',chatScheduleReply);
+$('chatPhotoDialog').addEventListener('close',chatScheduleReply);
 $('chatQuoteCancel').addEventListener('click',chatClearQuote);
 
 async function regenerateChatReply(){
@@ -745,6 +800,7 @@ $('friendActions').append(commRow('扫一扫','扫描二维码名片 · 暂未�
 const originalGo=go;go=function(id){
  if(id==='communications'){if(document.querySelector('#home.active')){commTab='messages';$('commSearch').value=''}renderComm()}
  if(id==='commFavorites')renderCommFavorites();
+ if(id!=='chat'&&id!=='app-album'&&$('chatPhotoDialog').open)$('chatPhotoDialog').close();
  if(id!=='chat'&&chatIsOpen()){
   chatClearTimer();chatSetActions(false);chatComposing=false;
   if($('chatGiftDialog').open)$('chatGiftDialog').close();
@@ -753,6 +809,7 @@ const originalGo=go;go=function(id){
  }
  commCloseMenu();originalGo(id);
  if(id==='chat'){chatRenderQuote();chatScheduleReply()}
+ if(id==='app-album')window.snowChatAlbum?.render();
 };
 $('chat').querySelector('.back').dataset.go='communications';
 const originalRenderMessages=renderMessages;renderMessages=function(options){originalRenderMessages();if(options?.persist!==false&&document.querySelector('#chat.active'))commPersist()};
