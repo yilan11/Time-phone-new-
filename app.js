@@ -673,7 +673,7 @@ window.snowfallCommStore={
 if(commStorageUnreadable)commPersist();
 function commCloseMenu(){$('commMenu').hidden=true;$('commPlus').setAttribute('aria-expanded','false')}
 function commFace(c){const a=el('span','comm-face'+(c.group?' group-face':''));if(c.group){Array.from({length:9},(_,i)=>(c.members||[])[i]||'').forEach(n=>a.append(el('span','',n.slice(0,1))))}else a.textContent=c.avatar||c.name.slice(0,1);return a}
-function commRow(title,subtitle,icon,action){const b=el('button','comm-row');b.type='button';const main=el('span','comm-row-main');main.append(el('strong','',title));if(subtitle)main.append(el('span','comm-preview',subtitle));if(icon)b.append(el('span','comm-face',icon));else b.classList.add('no-face');b.append(main,el('span','comm-chevron','›'));b.onclick=action;return b}
+function commRow(title,subtitle,icon,action){const b=el('button','comm-row');b.type='button';const main=el('span','comm-row-main');main.append(el('strong','',title));if(subtitle)main.append(el('span','comm-preview',subtitle));if(icon)b.append(el('span','comm-face',icon));else b.classList.add('no-face');const chevron=el('span','comm-chevron','›');chevron.setAttribute('aria-hidden','true');b.append(main,chevron);b.onclick=action;return b}
 function commOpenChat(c){if(chatBusy){commInfo('正在回复','请等当前回复结束后再切换角色。');return}
  const input=$('chatInput'),current=chatContact();
  if(current!==c){
