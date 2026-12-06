@@ -65,6 +65,23 @@ function screen(){let s=$('chatSettings');if(s)return s;s=el('section','screen')
   document.querySelector('.phone').append(s);s.querySelector('.back').onclick=()=>{go('chat');renderMessages()};return s}
 function row(label,sub){const r=el('div','cs-row');const t=el('span','cs-text');t.append(el('b','',label));if(sub)t.append(el('small','',sub));r.append(t);return r}
 function toggle(r,on,fn){const i=el('input');i.type='checkbox';i.className='cs-switch';i.checked=!!on;i.setAttribute('aria-label',r.querySelector('b').textContent);i.onchange=()=>fn(i.checked);r.append(i);return i}
+function conversationSection(c,body){
+  const card=el('div','cs-card');
+  const controls=[];
+  for(const [key,label] of [['muted','消息免打扰'],['pinned','置顶'],['specialCare','特别关心']]){
+    const r=row(label);
+    const input=toggle(r,chatConversationPreferences(c)[key],value=>{
+      chatSaveConversationPreference(c,key,value);
+      refresh();
+    });
+    controls.push([key,input]);card.append(r);
+  }
+  function refresh(){
+    const prefs=chatConversationPreferences(c);
+    controls.forEach(([key,input])=>{input.checked=prefs[key]});
+  }
+  body.append(card);
+}
 function replySection(c,body){
   const card=el('div','cs-card');
   const auto=row('自动回复');
@@ -157,6 +174,7 @@ function openHistorySearch(){
 function open(){
   const c=chatContact();if(!c)return;const s=screen();const b=$('csBody');b.replaceChildren();
   const head=el('div','cs-card cs-head');head.append(avatar(c.avatar,c.name,'cs-avatar'));const ht=el('div','cs-text');ht.append(el('b','',c.name),el('small','',c.group?'群聊':(c.commId?'通讯号 '+c.commId:'本机角色')));head.append(ht);b.append(head);
+  conversationSection(c,b);
   const historyCard=el('div','cs-card');
   const historyButton=el('button','cs-row cs-link chat-history-entry','搜索聊天记录');
   historyButton.type='button';historyButton.append(el('i','cs-chev','›'));historyButton.onclick=openHistorySearch;historyCard.append(historyButton);b.append(historyCard);

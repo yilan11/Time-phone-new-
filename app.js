@@ -62,6 +62,25 @@ function chatSaveReplySettings(contact,next){
  else contact.replySettings=previous;
  return false;
 }
+const CHAT_CONVERSATION_PREFERENCES=Object.freeze(['muted','pinned','specialCare']);
+function chatConversationPreferences(contact){
+ const value=contact?.conversationPreferences;
+ return Object.fromEntries(CHAT_CONVERSATION_PREFERENCES.map(key=>[key,value?.[key]===true]));
+}
+function chatSaveConversationPreference(contact,key,value){
+ if(!CHAT_CONVERSATION_PREFERENCES.includes(key)||typeof value!=='boolean'||!comm.contacts.includes(contact)||contact!==chatContact())return false;
+ if(commStarting){commInfo('正在读取通讯数据','请等待聊天记录加载完成后重试。');return false}
+ const old=contact.conversationPreferences;
+ if(old!==undefined&&(!old||typeof old!=='object'||Array.isArray(old))){
+  commInfo('会话设置无法读取','已保留原设置，请备份数据后再处理。');return false;
+ }
+ contact.conversationPreferences={...old,[key]:value};
+ if(commPersist()){renderComm();return true}
+ if(old===undefined)delete contact.conversationPreferences;
+ else contact.conversationPreferences=old;
+ return false;
+}
+function commHasUnread(contact){return !!contact.unread&&!chatConversationPreferences(contact).muted}
 function chatContact(){return comm.contacts.find(c=>c.id===activeContact)}
 function chatIsOpen(){return $('chat').classList.contains('active')}
 function chatSetActions(open){
@@ -602,13 +621,24 @@ function commOpenChat(c){if(chatBusy){commInfo('正在回复','请等当前回�
 }
 function commTime(t){if(!t)return '';const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})}
 function renderComm(){
- const box=$('commContent');box.replaceChildren();commCloseMenu();$('commHeading').textContent=commTab==='messages'?'通讯'+(comm.contacts.some(c=>c.unread)?'('+comm.contacts.filter(c=>c.unread).length+')':''):commTab==='contacts'?'通讯录':'我';
- $('commUnread').hidden=!comm.contacts.some(c=>c.unread);document.querySelectorAll('[data-comm-tab]').forEach(b=>{b.classList.toggle('selected',b.dataset.commTab===commTab);b.setAttribute('aria-current',b.dataset.commTab===commTab?'page':'false')});
+ const box=$('commContent');box.replaceChildren();commCloseMenu();$('commHeading').textContent=commTab==='messages'?'通讯'+(comm.contacts.some(commHasUnread)?'('+comm.contacts.filter(commHasUnread).length+')':''):commTab==='contacts'?'通讯录':'我';
+ $('commUnread').hidden=!comm.contacts.some(commHasUnread);document.querySelectorAll('[data-comm-tab]').forEach(b=>{b.classList.toggle('selected',b.dataset.commTab===commTab);b.setAttribute('aria-current',b.dataset.commTab===commTab?'page':'false')});
  $('commSearchBox').hidden=commTab==='me'||!$('commSearchToggle').classList.contains('on');
  const q=$('commSearch').value.trim().toLowerCase();
  if(commTab==='messages'){
- const contacts=comm.contacts.filter(c=>(c.name+' '+(c.messages.at(-1)?.text||'')).toLowerCase().includes(q)).slice().sort((a,b)=>(b.messages.at(-1)?.time||0)-(a.messages.at(-1)?.time||0));
- contacts.forEach(c=>{const last=c.messages.at(-1);const b=el('button','comm-row');const main=el('span','comm-row-main');main.append(el('strong','',c.name),el('span','comm-preview',last?.text||'暂无消息 · 点击开始聊天'));b.append(commFace(c),main,el('time','comm-time',commTime(last?.time)));if(c.unread)b.append(el('i','comm-unread-dot'));b.onclick=()=>commOpenChat(c);box.append(b)});if(!contacts.length)box.append(el('p','comm-empty','没有匹配的会话'));
+ const contacts=comm.contacts.filter(c=>(c.name+' '+(c.messages.at(-1)?.text||'')).toLowerCase().includes(q)).slice().sort((a,b)=>Number(chatConversationPreferences(b).pinned)-Number(chatConversationPreferences(a).pinned)||(b.messages.at(-1)?.time||0)-(a.messages.at(-1)?.time||0));
+ contacts.forEach(c=>{
+   const prefs=chatConversationPreferences(c),last=c.messages.at(-1);
+   const b=el('button','comm-row');b.classList.toggle('comm-pinned',prefs.pinned);
+   const main=el('span','comm-row-main');
+   main.append(el('strong','',c.name),el('span','comm-preview',last?.text||'暂无消息 · 点击开始聊天'));
+   const flags=[prefs.pinned?'置顶':'',prefs.muted?'免打扰':'',prefs.specialCare?'特别关心':''].filter(Boolean);
+   if(flags.length)main.append(el('small','comm-conversation-flags',flags.join(' · ')));
+   b.classList.toggle('comm-special-care',prefs.specialCare);
+   b.append(commFace(c),main,el('time','comm-time',commTime(last?.time)));
+   if(commHasUnread(c))b.append(el('i','comm-unread-dot'));
+   b.onclick=()=>commOpenChat(c);box.append(b);
+  });if(!contacts.length)box.append(el('p','comm-empty','没有匹配的会话'));
  }else if(commTab==='contacts'){
  box.append(commRow('新的朋友','添加本机角色','＋',()=>go('addFriend')),commRow('群聊','创建虚构角色群聊','♧',commGroup));
  box.append(el('div','comm-section','我的角色 · '+comm.contacts.length));comm.contacts.filter(c=>c.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN')).forEach(c=>{const b=commRow(c.name,c.group?'本机角色群聊':'本机虚构角色',c.avatar||c.name.slice(0,1),()=>commOpenChat(c));box.append(b)});

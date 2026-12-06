@@ -266,3 +266,56 @@ test('history search is settings-only, reads full history, isolates contacts and
   await screen.getByRole('button', { name: '返回聊天设置' }).click();
   await expect(page.locator('#chatSettings')).toBeVisible();
 });
+
+test('conversation preferences are per-contact, persist across reload, sort pinned and suppress only muted badges', async ({ page }) => {
+  await start(page, { seedContacts: [
+    { id: 'kk', name: 'kk小助手', messages: [{ mine: false, text: '旧消息', time: 1700000000000 }], unread: true,
+      conversationPreferences: { extension: '保留' } },
+    { id: 'beta', name: '小冰', messages: [{ mine: false, text: '新消息', time: 1700000001000 }], unread: true }
+  ] });
+  await openComm(page);
+  const rows=page.locator('#commContent .comm-row');
+  await expect(rows.first()).toContainText('小冰');
+  await openContact(page);
+  const prefs=await settings(page);
+  const mute=page.getByRole('checkbox',{name:'消息免打扰'});
+  const pin=page.getByRole('checkbox',{name:'置顶'});
+  const care=page.getByRole('checkbox',{name:'特别关心'});
+  await expect(mute).not.toBeChecked();
+  await expect(pin).not.toBeChecked();
+  await expect(care).not.toBeChecked();
+  await mute.check();await pin.check();await care.check();
+  await prefs.back.click();
+  await page.locator('#chat header .back').click();
+  await expect(rows.first()).toContainText('kk小助手');
+  await expect(rows.first().locator('.comm-conversation-flags')).toHaveText('置顶 · 免打扰 · 特别关心');
+  await expect(page.locator('#commHeading')).toHaveText('通讯(1)');
+  // Background delivery must retain the muted contact's real unread flag and message.
+  await page.evaluate(async()=>{await window.snowfallCommReply.deliver('kk','后台消息',1700000002000)});
+  await expect(rows.first()).toContainText('后台消息');
+  await expect(rows.first().locator('.comm-unread-dot')).toHaveCount(0);
+  await expect(page.locator('#commHeading')).toHaveText('通讯(1)');
+  const raw=await page.evaluate(async()=>JSON.parse(await window.snowfallCommStore.exportRaw()));
+  const kk=raw.contacts.find(c=>c.id==='kk');
+  expect(kk.unread).toBe(true);
+  expect(kk.conversationPreferences).toEqual({extension:'保留',muted:true,pinned:true,specialCare:true});
+  expect(kk.messages.map(m=>m.text)).toEqual(['旧消息','后台消息']);
+  await page.reload();await page.evaluate(()=>window.snowfallCommStore.ready);
+  await openComm(page);await expect(rows.first()).toContainText('kk小助手');
+  await openContact(page,'小冰');await settings(page);
+  await expect(mute).not.toBeChecked();await expect(pin).not.toBeChecked();await expect(care).not.toBeChecked();
+  await page.getByRole('button',{name:'返回聊天'}).click();await page.locator('#chat header .back').click();
+  await openContact(page);await settings(page);
+  await expect(mute).toBeChecked();await expect(pin).toBeChecked();await expect(care).toBeChecked();
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='little-phone-communications-v1')throw new DOMException('test quota','QuotaExceededError');
+      return original.call(this,key,value);
+    };
+  });
+  await pin.click();
+  await expect(pin).toBeChecked();
+  await expect(page.locator('#commDialog')).toBeVisible();
+  await expect(page.locator('#commDialogTitle')).toHaveText('保存失败');
+});
