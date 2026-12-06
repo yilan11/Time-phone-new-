@@ -145,3 +145,5 @@ Pending staging verification with secured gate, authenticated job endpoint, real
 - [ ] 输入栏及基础表情入口：待 CI/真机验证；自定义表情库、独立 iframe 的触屏高亮和其他加号功能后续接入。
 
 - [ ] 位置与聊天转账入口：待 CI、独立审查；真实设备定位和权限行为待验证。钱包成功交易目前只进入账单，不自动附加聊天卡片。图片消息及相册仍待安全接入。
+
+- [ ] 角色消息收藏与引用：待 CI、独立审查及真机触摸长按验证；不自动增加其他消息操作。

@@ -201,3 +201,5 @@ IndexedDB `snowfall-reply-jobs-v1` / `jobs` 归 modules/reply-jobs；普通任�
 通讯 IDB 现有 kv/comm wrapper 可选 replacement 恢复元数据（previousRaw、nextRaw、contactId、index、original、entry），仅替换写入时与 full 同一事务存储；普通写清除。启动所有者恢复/阻断不确定状态；不进入个人备份、不新增存储键或改变聊天消息格式。
 
 通讯联系人可选字段 `conversationPreferences`：已知字段 `muted`、`pinned`、`specialCare` 均为布尔值，缺失或非 true 时按关闭显示。由 app.js 通讯 owner 写入；保留未知同级字段，非对象旧值拒绝覆盖，持久化同步失败回滚。沿用现有通讯全量/轻量、备份键和 envelope；无迁移或新增键。
+
+联系人可选 `chatFavorites` 数组，由 app.js 通讯 owner 写入，元素为 `{text,time,savedAt}` 文本快照。保留来源时间与原始文字，去重按当前联系人内的时间及文本，非数组/含不合法记录拒绝覆盖，轻量保存失败时恢复旧数组。沿用通讯快照和个人备份，无新增存储键。引用草稿仅内存 WeakMap，发送为普通文本消息，不更改消息格式。

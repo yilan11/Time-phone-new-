@@ -31,7 +31,7 @@
 <script defer src="modules/reply-stream/wire.js?v=1"></script>
 <script defer src="modules/reply-jobs/index.js?v=2"></script>
 <script defer src="modules/reply-stream/index.js?v=8"></script>
-  <script src="app.js?v=chat-location-transfer-1-p1-save" defer></script>
+  <script src="app.js?v=chat-message-actions-1-p1-save" defer></script>
   <script src="comm-read-contract.js?v=2" defer></script>
   <script src="docx-reader.js?v=1" defer></script>
   <script src="worldbook.js?v=3-chat-reply-1" defer></script>
@@ -48,8 +48,8 @@
 <script defer src="vendor/qrcode.js?v=1"></script>
 <script defer src="profiles.js?v=ref-1"></script>
 <script defer src="masks.js?v=1"></script>
-<script defer src="nav.js?v=chat-search-1"></script>
-<script defer src="chat-tools.js?v=chat-location-transfer-1"></script>
+<script defer src="nav.js?v=chat-message-actions-1"></script>
+<script defer src="chat-tools.js?v=chat-message-actions-1"></script>
 <link rel="stylesheet" href="desktop.css?v=fit-2">
 <script defer src="music.js?v=vinyl-1"></script>
 <script defer src="desktop-widgets.js?v=tap-2"></script>
@@ -65,7 +65,7 @@
 <script defer src="gomoku.js?v=1"></script>
 <script defer src="image-picker.js?v=pick-2"></script>
 <link rel="stylesheet" href="html-apps.css?v=2">
-<link rel="stylesheet" href="ins.css?v=chat-location-transfer-1-colorfix">
+<link rel="stylesheet" href="ins.css?v=chat-message-actions-1">
 <link rel="stylesheet" href="schedule-widget.css?v=1">
 <script defer src="modules/history-nav/index.js?v=1"></script>
 </head>
@@ -121,6 +121,8 @@
       <header><button class="back" data-go="home" aria-label="返回桌面">‹</button><div><b>阿遥</b><small><span id="chatStatus" role="status">演示模式 · 尚未配置接口</span></small></div><button id="chatEditRole" class="header-action" type="button" hidden>资料</button></header>
       <div class="scroll chat-messages" id="messages" aria-live="polite"></div>
       <div class="chat-action-area">
+        <div id="chatActionFeedback" class="chat-action-feedback" role="status" hidden></div>
+        <div id="chatQuote" class="chat-quote" hidden><span id="chatQuoteText"></span><button id="chatQuoteCancel" type="button" aria-label="取消引用">×</button></div>
         <form id="chatForm" class="composer">
           <button id="chatPlus" type="button" aria-label="更多聊天功能" aria-expanded="false" aria-controls="chatActions">+</button>
           <input id="chatInput" aria-label="聊天消息" placeholder="给阿遥发消息…" autocomplete="off" maxlength="1000">
@@ -135,6 +137,16 @@
         </div>
         <div id="chatEmojiPanel" class="chat-emoji-panel" aria-label="表情选择" hidden></div>
       </div>
+    </section>
+    <dialog id="chatMessageActionsDialog" aria-label="角色消息操作">
+      <div class="chat-message-actions">
+        <button id="chatFavoriteAction" type="button">收藏</button>
+        <button id="chatQuoteAction" type="button">引用</button>
+      </div>
+    </dialog>
+    <section class="screen" id="commFavorites">
+      <header><button class="back" data-go="communications" aria-label="返回通讯">‹</button><b>收藏</b></header>
+      <div class="scroll chat-favorites-list" id="commFavoritesList"></div>
     </section>
     <dialog id="chatLocationDialog" aria-labelledby="chatLocationTitle">
       <form id="chatLocationForm" class="api-form">

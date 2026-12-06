@@ -35,6 +35,45 @@ message=function(text,mine,replace){
   return true;
 };
 
+/* ---------- 角色消息：收藏 / 引用 ---------- */
+let messageActionContext=null,feedbackTimer=null;
+function openMessageActions(contact,entry){
+ const dialog=$('chatMessageActionsDialog');
+ if(!contact||chatBusy||!chatIsOpen()||contact!==chatContact()||!contact.messages.includes(entry)||entry.mine||dialog.open)return;
+ messageActionContext={contact,entry};
+ chatSetActions(false);chatClearTimer();dialog.showModal();
+}
+function bindRoleMessageActions(bubble,contact,entry){
+ bubble.classList.add('chat-role-actionable');
+ bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
+ let timer=null,start=null;
+ function cancel(){clearTimeout(timer);timer=null;start=null}
+ bubble.addEventListener('pointerdown',e=>{
+  cancel();if(!e.isPrimary||e.button!==0)return;
+  start={x:e.clientX,y:e.clientY};
+  timer=setTimeout(()=>{cancel();if(bubble.isConnected)openMessageActions(contact,entry)},500);
+ });
+ bubble.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)cancel()});
+ for(const name of ['pointerup','pointercancel','pointerleave','lostpointercapture'])bubble.addEventListener(name,cancel);
+ bubble.addEventListener('contextmenu',e=>{e.preventDefault();cancel();openMessageActions(contact,entry)});
+ bubble.addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' '||(e.shiftKey&&e.key==='F10')){e.preventDefault();openMessageActions(contact,entry)}
+ });
+}
+function initMessageActions(){
+ const dialog=$('chatMessageActionsDialog'),feedback=$('chatActionFeedback');
+ function take(){const selection=messageActionContext;messageActionContext=null;dialog.close();return selection}
+ dialog.addEventListener('close',()=>{if(!dialog.open)messageActionContext=null});
+ dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+ $('chatFavoriteAction').onclick=()=>{
+  const selection=take();if(!selection)return;
+  const result=chatSaveFavorite(selection.contact,selection.entry);
+  if(!result)return;
+  clearTimeout(feedbackTimer);feedback.textContent=result==='exists'?'已在收藏中':'已收藏';feedback.hidden=false;
+  feedbackTimer=setTimeout(()=>{feedback.hidden=true},1600);
+ };
+ $('chatQuoteAction').onclick=()=>{const selection=take();if(selection)chatSetQuote(selection.contact,selection.entry)};
+}
 /* ---------- 头像 + 时间 + 已读 ---------- */
 const fmt=t=>{const d=new Date(t||Date.now()),now=new Date();const hm=d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   if(d.toDateString()===now.toDateString())return hm;const y=new Date(now);y.setDate(now.getDate()-1);if(d.toDateString()===y.toDateString())return '昨天 '+hm;
@@ -48,6 +87,7 @@ renderMessages=function(options){
   state.messages.forEach((m,i)=>{const b=bubbles[i];if(!b)return;
     if(m.mine&&String(m.text).startsWith('【虚拟红包】¥'))b.classList.add('chat-gift-bubble');
     if(m.tr&&!m.mine&&!(c&&c.tr&&c.tr.hide)){const t=el('div','bubble-tr',m.tr);b.insertBefore(t,b.querySelector('small')||null)}
+    if(!m.mine&&c)bindRoleMessageActions(b,c,m);
     const small=b.querySelector(':scope>small');if(small)small.remove();
     // 隔了 5 分钟以上，中间显示一行时间（真实聊天 App 的样子）
     if(!prevTime||(m.time||0)-prevTime>5*60*1000)box.insertBefore(el('div','msg-divider',fmt(m.time)),b);prevTime=m.time||prevTime;
@@ -288,7 +328,7 @@ function initActions(){
     }
   });
 }
-function init(){const b=$('chatEditRole');if(!b)return;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';b.setAttribute('aria-label','聊天设置');b.classList.add('chat-more');b.onclick=open;initActions();renderMessages()}
+function init(){const b=$('chatEditRole');if(!b)return;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';b.setAttribute('aria-label','聊天设置');b.classList.add('chat-more');b.onclick=open;initActions();initMessageActions();renderMessages()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.snowTranslate=translate;window.snowChatSettings=open;
 })();
