@@ -92,9 +92,74 @@ function replySection(c,body){
   body.append(el('h4','cs-h','回复'),card);
   refresh();
 }
+// Search is local to the current conversation; do not create or persist a search index.
+function openHistorySearch(){
+  const contactId=chatContact()?.id;
+  if(!contactId)return;
+  let s=$('chatHistorySearch');
+  if(!s){
+    s=el('section','screen');s.id='chatHistorySearch';
+    s.innerHTML='<header><button class="back" type="button" aria-label="返回聊天设置">‹</button><b>搜索聊天记录</b></header><div class="scroll chat-history-body"><input id="chatHistoryQuery" type="search" aria-label="搜索聊天记录" placeholder="搜索聊天记录" autocomplete="off"><p id="chatHistoryStatus" role="status"></p><div id="chatHistoryResults"></div></div>';
+    document.querySelector('.phone').append(s);
+  }
+  const input=$('chatHistoryQuery'),status=$('chatHistoryStatus'),results=$('chatHistoryResults');
+  const pageSize=50;
+  let ready=false,limit=pageSize,active=true;
+  const current=()=>active&&s.classList.contains('active')&&chatContact()?.id===contactId;
+  function refresh(){
+    results.replaceChildren();
+    if(!current())return;
+    if(!ready){status.textContent='正在读取聊天记录…';return}
+    if(window.snowfallCommStore.mode()==='blocked'){status.textContent='聊天记录暂时无法完整读取，请保留原数据。';return}
+    const query=input.value.trim().toLocaleLowerCase();
+    if(!query){status.textContent='输入关键词，搜索当前聊天记录。';return}
+    const contact=chatContact(),messages=contact.messages;
+    let count=0;
+    for(let i=messages.length-1;i>=0;i--){
+      const m=messages[i];
+      if(!String(m?.text||'').toLocaleLowerCase().includes(query))continue;
+      count++;
+      if(count>limit)continue;
+      const item=el('button','chat-history-result');item.type='button';
+      const who=m.mine?'我':contact.name;
+      item.append(el('span','chat-history-meta',who+' · '+fmt(m.time)),el('span','chat-history-text',m.text));
+      item.onclick=()=>{
+        if(!current()||window.snowfallCommStore.mode()==='blocked')return;
+        const live=chatContact();
+        const index=live.messages.indexOf(m);
+        if(index<0||state.messages!==live.messages){refresh();return}
+        active=false;
+        go('chat');renderMessages({persist:false});
+        const box=$('messages'),target=box.querySelectorAll(':scope>.msg-row')[index];
+        if(target){
+          box.scrollTop+=target.getBoundingClientRect().top-box.getBoundingClientRect().top-12;
+          target.classList.add('chat-history-match');
+          setTimeout(()=>target.classList.remove('chat-history-match'),1800);
+        }
+      };
+      results.append(item);
+    }
+    status.textContent=count?'找到 '+count+' 条聊天记录':'没有匹配的聊天记录';
+    if(count>limit){
+      const more=el('button','chat-history-more','查看更多');more.type='button';
+      more.onclick=()=>{limit+=pageSize;refresh()};results.append(more);
+    }
+  }
+  input.value='';input.oninput=()=>{limit=pageSize;refresh()};
+  s.querySelector('.back').onclick=()=>{active=false;open()};
+  go('chatHistorySearch');refresh();
+  // Wait for IndexedDB history hydration, not just the lightweight startup snapshot.
+  Promise.resolve(window.snowfallCommStore.ready).then(()=>{
+    if(!current())return;
+    ready=true;refresh();
+  },()=>{if(current())status.textContent='聊天记录读取失败，请保留原数据。'});
+}
 function open(){
   const c=chatContact();if(!c)return;const s=screen();const b=$('csBody');b.replaceChildren();
   const head=el('div','cs-card cs-head');head.append(avatar(c.avatar,c.name,'cs-avatar'));const ht=el('div','cs-text');ht.append(el('b','',c.name),el('small','',c.group?'群聊':(c.commId?'通讯号 '+c.commId:'本机角色')));head.append(ht);b.append(head);
+  const historyCard=el('div','cs-card');
+  const historyButton=el('button','cs-row cs-link chat-history-entry','搜索聊天记录');
+  historyButton.type='button';historyButton.append(el('i','cs-chev','›'));historyButton.onclick=openHistorySearch;historyCard.append(historyButton);b.append(historyCard);
   replySection(c,b);
   // 资料
   const g1=el('div','cs-card');

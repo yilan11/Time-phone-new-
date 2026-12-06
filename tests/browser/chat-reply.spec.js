@@ -5,7 +5,7 @@ const contacts = [
   { id: 'beta', name: '小冰', messages: [], replySettings: { editorMetadata: '保留这个字段' } }
 ];
 
-async function start(page, { api = false } = {}) {
+async function start(page, { api = false, seedContacts = contacts } = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(({ contacts, api }) => {
     if (sessionStorage.getItem('chat-reply-seeded')) return;
@@ -16,7 +16,7 @@ async function start(page, { api = false } = {}) {
       enabled: true, base: location.origin + '/mock-api/v1', key: 'test-key', model: 'test-model', remember: true
     }));
     sessionStorage.setItem('chat-reply-seeded', '1');
-  }, { contacts, api });
+  }, { contacts: seedContacts, api });
   await page.goto('/index.html');
   await page.evaluate(() => window.snowfallCommStore.ready);
 }
@@ -209,4 +209,56 @@ test('the upward panel sends a virtual gift and replaces the latest reply only a
   await expect(bubbles(page)).toHaveCount(3);
   expect(requests).toHaveLength(3);
   expect(requests[2].messages.slice(1)).toEqual(requests[0].messages.slice(1));
+});
+
+test('history search is settings-only, reads full history, isolates contacts and opens the selected message', async ({ page }) => {
+  const first = { mine: false, text: '唯一旧记录 <b>原样显示</b>', time: 1700000000000 };
+  const history = [first, ...Array.from({ length: 85 }, (_, i) => ({
+    mine: i % 2 === 0, text: '普通消息 ' + i, time: first.time + (i + 1) * 60000
+  }))];
+  await start(page, { seedContacts: [
+    { id: 'kk', name: 'kk小助手', messages: history },
+    { id: 'beta', name: '小冰', messages: [{ ...first, text: '唯一旧记录 其他角色' }] }
+  ] });
+  await page.reload();
+  await page.evaluate(() => window.snowfallCommStore.ready);
+  await openComm(page);
+  await openContact(page);
+  await page.getByRole('button', { name: '更多聊天功能' }).click();
+  await expect(page.locator('#chatActions').getByText('搜索聊天记录')).toHaveCount(0);
+  await page.getByRole('button', { name: '更多聊天功能' }).click();
+  await settings(page);
+  const search = page.getByRole('button', { name: '搜索聊天记录' });
+  await search.click();
+  const screen = page.locator('#chatHistorySearch');
+  const query = screen.getByRole('searchbox', { name: '搜索聊天记录' });
+  const result = screen.locator('.chat-history-result');
+  await expect(screen).toBeVisible();
+  await query.fill('唯一旧记录');
+  await expect(result).toHaveCount(1);
+  await expect(result).toContainText(first.text);
+  await expect(result.locator('b')).toHaveCount(0);
+  await query.fill('不存在的关键词');
+  await expect(result).toHaveCount(0);
+  await expect(screen.getByRole('status')).toHaveText('没有匹配的聊天记录');
+  await query.fill('普通消息');
+  await expect(result).toHaveCount(50);
+  await screen.getByRole('button', { name: '查看更多' }).click();
+  await expect(result).toHaveCount(85);
+  await query.fill('唯一旧记录');
+  await result.click();
+  await expect(page.locator('#chat')).toBeVisible();
+  await expect(bubbles(page).first()).toHaveText(first.text);
+  await expect(page.locator('#messages')).toHaveJSProperty('scrollTop', 0);
+  await expect(bubbles(page)).toHaveCount(history.length);
+  await page.locator('#chat header .back').click();
+  await openContact(page, '小冰');
+  await settings(page);
+  await search.click();
+  await expect(query).toHaveValue('');
+  await query.fill('唯一旧记录');
+  await expect(result).toHaveCount(1);
+  await expect(result).toContainText('其他角色');
+  await screen.getByRole('button', { name: '返回聊天设置' }).click();
+  await expect(page.locator('#chatSettings')).toBeVisible();
 });
