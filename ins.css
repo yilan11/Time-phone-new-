@@ -461,3 +461,18 @@
 #chatLocationDialog{width:min(88vw,340px);padding:22px;border:1px solid var(--ins-rule);border-radius:18px;background:var(--ins-surface-solid);color:var(--ins-ink)}
 #chatLocationDialog::backdrop{background:#17273855}
 #chatLocationDialog :is(h3,p){margin:0}
+
+/* 角色消息长按及引用，仅作用于通讯界面。 */
+#chat .chat-role-actionable{-webkit-touch-callout:none;user-select:none;cursor:context-menu}
+#chatMessageActionsDialog{padding:6px;border:1px solid var(--ins-rule);border-radius:14px;background:var(--ins-surface-solid);color:var(--ins-ink);box-shadow:var(--ins-soft-shadow)}
+#chatMessageActionsDialog::backdrop{background:#17273818}
+.chat-message-actions{display:flex;gap:4px}
+.chat-message-actions button{min-width:76px;min-height:44px;padding:8px;border:0;border-radius:10px;background:var(--ins-paper-2);color:var(--ins-ink);font-size:14px}
+#chat .chat-quote{display:flex;align-items:center;gap:8px;margin:0 12px;padding:6px 10px;border-left:2px solid var(--ins-signal);background:var(--ins-paper-2);color:var(--ins-ink-2);border-radius:7px;font-size:12px}
+#chat #chatQuoteText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chat #chatQuoteCancel{border:0;background:none;color:var(--ins-ink);min-width:32px;min-height:32px}
+#chat .chat-action-feedback{position:absolute;z-index:5;left:50%;bottom:100%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;white-space:nowrap;background:var(--ins-ink);color:#fff;font-size:12px;pointer-events:none}
+#commFavorites .chat-favorites-list{display:flex;flex-direction:column;gap:10px;padding:14px}
+#commFavorites .chat-favorite-card{background:var(--ins-surface-solid);border:1px solid var(--ins-rule);border-radius:14px;padding:12px}
+#commFavorites .chat-favorite-meta{font-size:12px;color:var(--ins-ink-3)}
+#commFavorites .chat-favorite-text{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ins-ink)}

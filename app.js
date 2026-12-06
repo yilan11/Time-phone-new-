@@ -42,6 +42,61 @@ let chatBusy=false;
 let chatReplyTimer=null,chatComposing=false;
 const chatAutoAttempted=new WeakSet();
 const chatDrafts=new WeakMap();
+const chatQuoteDrafts=new WeakMap();
+function chatQuoteText(text){
+ const chars=Array.from(text);
+ return chars.length>300?chars.slice(0,300).join('')+'…':text;
+}
+function chatRenderQuote(){
+ const contact=chatContact(),quote=contact&&chatQuoteDrafts.get(contact);
+ $('chatQuote').hidden=!quote;
+ $('chatQuoteText').textContent=quote?contact.name+'：'+quote:'';
+}
+function chatSetQuote(contact,entry){
+ if(chatBusy||!chatIsOpen()||contact!==chatContact()||!contact.messages.includes(entry)||entry.mine||typeof entry.text!=='string'||!entry.text.trim())return false;
+ chatQuoteDrafts.set(contact,chatQuoteText(entry.text));
+ chatSetActions(false);chatRenderQuote();$('chatInput').focus();
+ return true;
+}
+function chatClearQuote(){
+ const contact=chatContact();
+ if(contact)chatQuoteDrafts.delete(contact);
+ chatRenderQuote();
+}
+function validChatFavorite(entry){
+ return !!entry&&typeof entry==='object'&&!Array.isArray(entry)&&typeof entry.text==='string'&&Number.isFinite(entry.time)&&Number.isFinite(entry.savedAt);
+}
+function chatSaveFavorite(contact,entry){
+ if(!chatIsOpen()||contact!==chatContact()||!comm.contacts.includes(contact)||!contact.messages.includes(entry)||entry.mine||typeof entry.text!=='string'||!Number.isFinite(entry.time))return false;
+ if(commStarting||commRestoring||commStorageUnreadable||commPersistenceBlocked){commInfo('暂时无法收藏','请等待通讯数据读取完成或先备份原有数据。');return false}
+ const old=contact.chatFavorites;
+ if(old!==undefined&&(!Array.isArray(old)||!old.every(validChatFavorite))){
+  commInfo('收藏数据无法读取','原始收藏数据保持不变，请先备份。');return false;
+ }
+ if(old?.some(item=>item.time===entry.time&&item.text===entry.text))return 'exists';
+ contact.chatFavorites=[...(old||[]),{text:entry.text,time:entry.time,savedAt:Date.now()}];
+ if(commPersist())return 'saved';
+ if(old===undefined)delete contact.chatFavorites;else contact.chatFavorites=old;
+ return false;
+}
+function renderCommFavorites(){
+ const box=$('commFavoritesList');box.replaceChildren();
+ const entries=[];
+ let invalid=false;
+ for(const contact of comm.contacts){
+  if(contact.chatFavorites===undefined)continue;
+  if(!Array.isArray(contact.chatFavorites)||!contact.chatFavorites.every(validChatFavorite)){invalid=true;continue}
+  for(const item of contact.chatFavorites)entries.push({name:contact.name,item});
+ }
+ if(invalid)box.append(el('p','hint','部分收藏数据无法读取，原始数据未修改。'));
+ entries.sort((a,b)=>b.item.savedAt-a.item.savedAt);
+ for(const {name,item} of entries){
+  const card=el('article','chat-favorite-card');
+  card.append(el('small','chat-favorite-meta',name+' · '+new Date(item.time).toLocaleString('zh-CN')),el('p','chat-favorite-text',item.text));
+  box.append(card);
+ }
+ if(!entries.length&&!invalid)box.append(el('p','comm-empty','还没有收藏。长按角色的消息即可收藏。'));
+}
 const CHAT_REPLY_DEFAULTS=Object.freeze({auto:false,seconds:5});
 const CHAT_REPLY_MAX_SECONDS=86400;
 function chatReplySettings(contact){
@@ -111,7 +166,7 @@ function chatClearTimer(){
 function chatScheduleReply(){
  chatClearTimer();
  chatRenderStatus();
- if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open||$('chatLocationDialog').open)return;
+ if(!chatIsOpen()||document.hidden||chatComposing||chatBusy||$('chatGiftDialog').open||$('chatLocationDialog').open||$('chatMessageActionsDialog').open)return;
  const contact=chatContact(),tail=state.messages.at(-1);
  const settings=chatReplySettings(contact);
  if(!contact||!settings.auto||!tail?.mine||chatAutoAttempted.has(tail))return;
@@ -162,9 +217,11 @@ $('chatForm').addEventListener('submit',e=>{
  e.preventDefault();
  if(chatComposing)return;
  const input=$('chatInput'),text=input.value.trim();
+ const contact=chatContact(),quote=contact&&chatQuoteDrafts.get(contact);
  if(text){
-  if(sendChatMessage(text))input.value='';
- }else void requestChatReply();
+  if(sendChatMessage(quote?'【引用】'+quote+'\n'+text:text)){input.value='';chatClearQuote()}
+ }else if(quote)input.focus();
+ else void requestChatReply();
 });
 $('chatInput').addEventListener('input',chatScheduleReply);
 $('chatInput').addEventListener('compositionstart',()=>{chatComposing=true;chatClearTimer()});
@@ -173,6 +230,8 @@ document.addEventListener('visibilitychange',chatScheduleReply);
 window.addEventListener('pagehide',chatClearTimer);
 $('chatGiftDialog').addEventListener('close',chatScheduleReply);
 $('chatLocationDialog').addEventListener('close',chatScheduleReply);
+$('chatMessageActionsDialog').addEventListener('close',chatScheduleReply);
+$('chatQuoteCancel').addEventListener('click',chatClearQuote);
 
 async function regenerateChatReply(){
  const selected=chatContact(),oldTail=state.messages.at(-1);
@@ -651,7 +710,7 @@ function renderComm(){
  box.append(el('div','comm-section','我的角色 · '+comm.contacts.length));comm.contacts.filter(c=>c.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN')).forEach(c=>{const b=commRow(c.name,c.group?'本机角色群聊':'本机虚构角色',c.avatar||c.name.slice(0,1),()=>commOpenChat(c));box.append(b)});
  }else{
  const card=el('div','comm-profile');const info=el('div');info.append(el('strong','',comm.profile.name),el('small','','QQ号：'+(comm.profile.account==='local-user'?'未填写':comm.profile.account)));const status=el('button','',comm.profile.status||'＋ 状态');status.onclick=()=>{const v=prompt('设置你的状态（最多30字）',comm.profile.status||'');if(v!==null){comm.profile.status=v.trim().slice(0,30);commPersist();renderComm()}};info.append(status);const qr=el('button','','▦');qr.setAttribute('aria-label','我的名片');qr.onclick=()=>go('addFriend');const myFace=el('span','comm-face',/^data:image\//.test(comm.profile.avatar||'')?'':comm.profile.name.slice(0,1));if(/^data:image\//.test(comm.profile.avatar||'')){const im=el('img');im.src=comm.profile.avatar;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';myFace.append(im)}card.append(myFace,info,qr);box.append(card);
- box.append(commRow('钱包','','',()=>walletOpen()),commRow('收藏','','',()=>commInfo('收藏','收藏功能尚未实现。')),commRow('朋友圈','','',()=>go('feed')),commRow('表情','','',()=>commInfo('表情','表情管理尚未实现。你可以在聊天输入框中使用手机键盘的表情。')),commRow('CSS 美化','跳到主题 App，返回会回到这里','',()=>window.snowOpenTheme?window.snowOpenTheme('communications','themeComm'):go('beauty')),commRow('设置','','',()=>go('settings')));
+ box.append(commRow('钱包','','',()=>walletOpen()),commRow('收藏','','',()=>go('commFavorites')),commRow('朋友圈','','',()=>go('feed')),commRow('表情','','',()=>commInfo('表情','表情管理尚未实现。你可以在聊天输入框中使用手机键盘的表情。')),commRow('CSS 美化','跳到主题 App，返回会回到这里','',()=>window.snowOpenTheme?window.snowOpenTheme('communications','themeComm'):go('beauty')),commRow('设置','','',()=>go('settings')));
  }
 }
 let contactAvatarData='';
@@ -676,13 +735,15 @@ $('friendActions').append(commRow('扫一扫','扫描二维码名片 · 暂未�
 {const ctx=$('commQr').getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,210,210);ctx.fillStyle='#777';for(let y=0;y<25;y++)for(let x=0;x<25;x++)if((x*17+y*13+x*y)%7<3)ctx.fillRect(5+x*8,5+y*8,6,6);for(const [x,y]of [[5,5],[149,5],[5,149]]){ctx.fillRect(x,y,56,56);ctx.clearRect(x+8,y+8,40,40);ctx.fillRect(x+16,y+16,24,24)}ctx.fillStyle='white';ctx.fillRect(77,77,56,56);ctx.fillStyle='#555';ctx.fillRect(85,85,40,40);ctx.fillStyle='white';ctx.font='22px sans-serif';ctx.fillText('通',94,113)}
 const originalGo=go;go=function(id){
  if(id==='communications'){if(document.querySelector('#home.active')){commTab='messages';$('commSearch').value=''}renderComm()}
+ if(id==='commFavorites')renderCommFavorites();
  if(id!=='chat'&&chatIsOpen()){
   chatClearTimer();chatSetActions(false);chatComposing=false;
   if($('chatGiftDialog').open)$('chatGiftDialog').close();
   if($('chatLocationDialog').open)$('chatLocationDialog').close();
+  if($('chatMessageActionsDialog').open)$('chatMessageActionsDialog').close();
  }
  commCloseMenu();originalGo(id);
- if(id==='chat')chatScheduleReply();
+ if(id==='chat'){chatRenderQuote();chatScheduleReply()}
 };
 $('chat').querySelector('.back').dataset.go='communications';
 const originalRenderMessages=renderMessages;renderMessages=function(options){originalRenderMessages();if(options?.persist!==false&&document.querySelector('#chat.active'))commPersist()};

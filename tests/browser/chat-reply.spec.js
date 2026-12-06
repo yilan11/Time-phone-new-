@@ -404,3 +404,61 @@ test('chat transfer reuses wallet, locks recipient, requires confirmation and re
   await expect(page.locator('#chat header b')).toHaveText('小冰');
   await expect(bubbles(page)).toHaveCount(0);
 });
+
+test('role bubble long press shows only favorite and quote, favorites survive reload, quote stays in the current draft',async({page})=>{
+  await start(page);await openComm(page);await openContact(page);
+  const original=bubbles(page).first(),dialog=page.getByRole('dialog',{name:'角色消息操作'});
+  const bounds=await original.boundingBox();
+  await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  await page.mouse.down();
+  await expect(dialog).toBeVisible();
+  await page.mouse.up();
+  await expect(dialog.getByRole('button')).toHaveText(['收藏','引用']);
+  await dialog.getByRole('button',{name:'收藏',exact:true}).click();
+  await expect(page.locator('#chatActionFeedback')).toHaveText('已收藏');
+  await expect(bubbles(page)).toHaveCount(1);
+  await original.click({button:'right'});
+  await dialog.getByRole('button',{name:'收藏',exact:true}).click();
+  await expect(page.locator('#chatActionFeedback')).toHaveText('已在收藏中');
+  await original.click({button:'right'});
+  await dialog.getByRole('button',{name:'引用',exact:true}).click();
+  await expect(page.locator('#chatQuote')).toBeVisible();
+  await expect(page.locator('#chatQuoteText')).toContainText('你好，先聊一句。');
+  await expect(bubbles(page)).toHaveCount(1);
+  await input(page).fill('我的回复');
+  await page.locator('#chat header .back').click();await openContact(page,'小冰');
+  await expect(page.locator('#chatQuote')).toBeHidden();
+  await expect(input(page)).toHaveValue('');
+  await page.locator('#chat header .back').click();await openContact(page);
+  await expect(page.locator('#chatQuote')).toBeVisible();
+  await expect(input(page)).toHaveValue('我的回复');
+  await send(page).click();
+  await expect(bubbles(page).last()).toHaveText('【引用】你好，先聊一句。\n我的回复');
+  await expect(page.locator('#chatQuote')).toBeHidden();
+  await bubbles(page).last().click({button:'right'});
+  await expect(dialog).toBeHidden();
+  await page.reload();await page.evaluate(()=>window.snowfallCommStore.ready);
+  await openComm(page);await page.locator('[data-comm-tab="me"]').click();
+  await page.locator('#commContent').getByRole('button',{name:'收藏',exact:true}).click();
+  const favorites=page.locator('#commFavoritesList .chat-favorite-card');
+  await expect(favorites).toHaveCount(1);
+  await expect(favorites.first()).toContainText('kk小助手');
+  await expect(favorites.first()).toContainText('你好，先聊一句。');
+});
+test('favorite write failure preserves the original record and does not claim success',async({page})=>{
+  await start(page);await openComm(page);await openContact(page);
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='little-phone-communications-v1')throw new DOMException('test quota','QuotaExceededError');
+      return original.call(this,key,value);
+    };
+  });
+  await bubbles(page).first().click({button:'right'});
+  await page.getByRole('dialog',{name:'角色消息操作'}).getByRole('button',{name:'收藏',exact:true}).click();
+  await expect(page.locator('#commDialog')).toBeVisible();
+  await expect(page.locator('#chatActionFeedback')).toBeHidden();
+  const data=await page.evaluate(async()=>JSON.parse(await window.snowfallCommStore.exportRaw()));
+  expect(data.contacts.find(c=>c.id==='kk').chatFavorites).toBeUndefined();
+  await expect(bubbles(page)).toHaveCount(1);
+});

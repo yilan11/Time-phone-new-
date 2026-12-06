@@ -3,7 +3,7 @@
    之后在那个 App 里一路返回，原本要回桌面的那一步，会改成回到记下的通讯页面。 */
 (function(){
 if(/[?&]preview=/.test(location.search))return;
-const COMM=new Set(['communications','chat','chatSettings','chatHistorySearch','addFriend','commEditor']);
+const COMM=new Set(['communications','chat','chatSettings','chatHistorySearch','commFavorites','addFriend','commEditor']);
 let back=null;
 const active=()=>{const s=document.querySelector('.screen.active');return s?s.id:''};
 const orig=go;
